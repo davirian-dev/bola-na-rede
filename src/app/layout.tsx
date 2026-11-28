@@ -93,6 +93,7 @@ export default function RootLayout({
       <body
         className={`${inter.variable} font-sans antialiased bg-background text-foreground min-h-screen overflow-x-hidden selection:bg-emerald-500 selection:text-white`}
       >
+        <div className="profitize-aurora" aria-hidden="true" />
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"

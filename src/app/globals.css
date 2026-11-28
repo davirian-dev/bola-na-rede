@@ -106,6 +106,77 @@ button, .no-select {
 
 h1, h2, h3, .font-display {
   font-family: var(--font-display), var(--font-inter), Impact, sans-serif;
+  letter-spacing: -0.025em;
+  font-feature-settings: "ss01", "cv01";
+}
+
+::selection {
+  background: rgba(16, 185, 129, 0.32);
+  color: #ffffff;
+}
+
+/* Profitize Visual & Motion System — Sports Simulator */
+.profitize-aurora {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(640px circle at 14% 12%, rgba(16, 185, 129, 0.13), transparent 55%),
+    radial-gradient(520px circle at 86% 18%, rgba(251, 191, 36, 0.09), transparent 55%),
+    radial-gradient(600px circle at 50% 90%, rgba(16, 185, 129, 0.08), transparent 60%);
+  animation: profitizeAuroraDrift 18s ease-in-out infinite alternate;
+}
+
+@keyframes profitizeAuroraDrift {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(0, -14px, 0) scale(1.03); }
+}
+
+.profitize-spotlight {
+  position: relative;
+  overflow: hidden;
+}
+
+.profitize-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  background: radial-gradient(
+    460px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+    rgba(16, 185, 129, 0.14),
+    rgba(251, 191, 36, 0.05) 35%,
+    transparent 60%
+  );
+  z-index: 1;
+}
+
+.profitize-spotlight:hover::before {
+  opacity: 1;
+}
+
+button, a[role="button"], .btn {
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+button:active, a[role="button"]:active, .btn:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profitize-aurora {
+    animation: none;
+  }
+  .profitize-spotlight::before {
+    transition: none;
+  }
+  button:active, a[role="button"]:active, .btn:active {
+    transform: none;
+  }
 }
 
 /* Correção definitiva de Select e Option em Dark Mode (Linux / Chromium / WebKit) */
