@@ -116,6 +116,34 @@ h1, h2, h3, .font-display {
 }
 
 /* Profitize Visual & Motion System — Sports Simulator */
+.font-heading, .font-display, .price, .score, .stat, [data-price], [data-score], [data-stat] {
+  font-variant-numeric: tabular-nums;
+}
+
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  opacity: 0.04;
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(16, 185, 129, 0.9) 0px,
+      rgba(16, 185, 129, 0.9) 1px,
+      transparent 1px,
+      transparent 48px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.85) 0px,
+      rgba(255, 255, 255, 0.85) 1px,
+      transparent 1px,
+      transparent 48px
+    );
+}
+
 .profitize-aurora {
   position: fixed;
   inset: 0;
@@ -137,6 +165,8 @@ h1, h2, h3, .font-display {
 .profitize-spotlight {
   position: relative;
   overflow: hidden;
+  border-top: 1px solid rgba(251, 191, 36, 0.35);
+  box-shadow: inset 0 1px 0 rgba(16, 185, 129, 0.28);
 }
 
 .profitize-spotlight::before {
