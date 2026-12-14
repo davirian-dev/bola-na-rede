@@ -114,6 +114,14 @@ const OPPONENT_POOL: OpponentData[] = [
     division: 'Prata',
     avatarIcon: '❄️',
   },
+  { id: 'opp-7', name: 'Enzo "Foguete" Almeida', clubName: 'Bahia', clubShortName: 'BAH', primaryColor: '#005ca9', secondaryColor: '#ffffff', overall: 72, elo: 1050, division: 'Bronze', avatarIcon: '🚀' },
+  { id: 'opp-8', name: 'Rafael "Paredão" Lima', clubName: 'Vitória', clubShortName: 'VIT', primaryColor: '#e30613', secondaryColor: '#000000', overall: 70, elo: 980, division: 'Bronze', avatarIcon: '🧱' },
+  { id: 'opp-9', name: 'Caio "Maestro" Ferreira', clubName: 'Atlético-MG', clubShortName: 'CAM', primaryColor: '#000000', secondaryColor: '#ffffff', overall: 80, elo: 1320, division: 'Ouro', avatarIcon: '🎩' },
+  { id: 'opp-10', name: 'Pedro "Artilheiro" Rocha', clubName: 'Botafogo', clubShortName: 'BOT', primaryColor: '#000000', secondaryColor: '#ffffff', overall: 81, elo: 1410, division: 'Ouro', avatarIcon: '⚽' },
+  { id: 'opp-11', name: 'João "Trovão" Mendes', clubName: 'Internacional', clubShortName: 'INT', primaryColor: '#e30613', secondaryColor: '#ffffff', overall: 76, elo: 1160, division: 'Prata', avatarIcon: '⛈️' },
+  { id: 'opp-12', name: 'Felipe "Gênio" Duarte', clubName: 'Cruzeiro', clubShortName: 'CRU', primaryColor: '#003399', secondaryColor: '#ffffff', overall: 83, elo: 1480, division: 'Diamante', avatarIcon: '💎' },
+  { id: 'opp-13', name: 'Bruno "Tanque" Vieira', clubName: 'Fortaleza', clubShortName: 'FOR', primaryColor: '#003399', secondaryColor: '#e30613', overall: 74, elo: 1110, division: 'Prata', avatarIcon: '🦁' },
+  { id: 'opp-14', name: 'André "Lenda" Barros', clubName: 'Vasco', clubShortName: 'VAS', primaryColor: '#000000', secondaryColor: '#ffffff', overall: 86, elo: 1600, division: 'Diamante', avatarIcon: '👑' },
 ];
 
 export function OnlinePvPArena() {
@@ -186,9 +194,11 @@ export function OnlinePvPArena() {
       seconds += 1;
       setSearchTimer(seconds);
 
-      if (seconds >= 3) {
+      if (seconds >= 2 + Math.floor(Math.random() * 4)) {
         clearInterval(interval);
-        const randomOpp = OPPONENT_POOL[Math.floor(Math.random() * OPPONENT_POOL.length)];
+        const meuElo = onlineStats.elo || 1200;
+        const proximos = [...OPPONENT_POOL].sort((a, b) => Math.abs(a.elo - meuElo) - Math.abs(b.elo - meuElo)).slice(0, 4);
+        const randomOpp = proximos[Math.floor(Math.random() * proximos.length)];
         setCurrentOpponent(randomOpp);
         setArenaState('match_found');
         sound.playWhistle();
