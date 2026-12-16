@@ -22,7 +22,7 @@ export function GuestBanner() {
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <Link
-          href="/"
+          href="/entrar"
           className="font-bold text-amber-600 dark:text-amber-400 hover:underline flex items-center gap-0.5 whitespace-nowrap text-[11px] sm:text-xs"
         >
           <span>Criar Conta</span>
