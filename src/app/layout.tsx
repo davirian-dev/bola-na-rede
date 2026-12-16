@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import Script from 'next/script';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
@@ -88,6 +89,14 @@ export default function RootLayout({
               },
             }),
           }}
+        />
+        {/* Google tag (gtag.js) - carregamento leve */}
+        <Script id="gtag-init" strategy="afterInteractive">
+          {`window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}gtag('js', new Date());gtag('config', 'GTM-WW9ZW6DM');`}
+        </Script>
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=GTM-WW9ZW6DM"
+          strategy="lazyOnload"
         />
       </head>
       <body
