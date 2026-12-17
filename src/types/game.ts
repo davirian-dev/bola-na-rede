@@ -981,6 +981,8 @@ export interface GameState {
   achievements?: AchievementBadge[];
   challenges?: GameChallenge[];
   soundMuted?: boolean;
+  /** Qualidade gráfica dos lances (Onda A). Save antigo sem o campo = 'auto'. */
+  graphicsQuality?: 'auto' | 'basico' | 'equilibrado' | 'alto' | 'ultra';
   freeProTrialUsed?: boolean;
   lastRoundResult?: {
     week: number;

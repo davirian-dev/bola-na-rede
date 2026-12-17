@@ -30,6 +30,7 @@ import { NSSHeaderMinigame } from '@/components/game/NSSHeaderMinigame';
 import { NSSInsideBoxMinigame } from '@/components/game/NSSInsideBoxMinigame';
 import { NSSDefenseMinigame } from '@/components/game/NSSDefenseMinigame';
 import { NSSPassMinigame } from '@/components/game/NSSPassMinigame';
+import { MomentPlayMinigame, type MomentPlayResult } from '@/components/game/MomentPlayMinigame';
 import { DribbleMinigame } from '@/components/match/DribbleMinigame';
 import { GoalkeeperMinigame } from '@/components/match/GoalkeeperMinigame';
 import { DefenseMinigame } from '@/components/match/DefenseMinigame';
@@ -150,6 +151,9 @@ export function LiveMatchModal({
     | 'defense_interception'
     | 'defense_aerial'
     | 'phaser_arena'
+    | 'moment_play'
+    | 'continuity_play'
+    | 'swipe_play'
     | 'rpg_decision'
   >('none');
   const [momentResolved, setMomentResolved] = useState(false);
@@ -1041,6 +1045,25 @@ export function LiveMatchModal({
     ]);
   };
 
+  // Onda A: lance com física / continuidade / deslize. Seed = fixture+minuto
+  // (anti-reroll: fechar e reabrir no mesmo minuto não sorteia de novo).
+  const handleMomentPlayResult = (result: MomentPlayResult) => {
+    if (result.goal) {
+      handleScoreGoalMinigame(Math.max(0.45, result.ratingBonus));
+    } else if (result.pass) {
+      handleCompletePassMinigame(Math.max(0.3, result.ratingBonus));
+    } else if (result.success) {
+      closeMoment();
+      addRatingBonus(Math.max(0.15, result.ratingBonus));
+      setComments((c) => [
+        { minute, text: `✨ ${result.label} ${userActorName} mantém a jogada viva (${result.points} pts).`, type: 'chance' },
+        ...c,
+      ]);
+    } else {
+      handleMissMinigame();
+    }
+  };
+
   /** Pular lance defensivo/de goleiro conta como falha (sem fuga do risco). */
   const handleSkipDefensiveMoment = () => {
     closeMoment();
@@ -1547,6 +1570,44 @@ export function LiveMatchModal({
                         </span>
                       </button>
 
+                      {/* Onda A: física / continuidade / deslize */}
+                      <button
+                        type="button"
+                        onClick={() => setActiveMoment('moment_play')}
+                        className="p-3 rounded-xl bg-gradient-to-br from-cyan-950/80 to-zinc-900 border-2 border-cyan-500/50 hover:border-cyan-300 hover:scale-[1.02] transition flex flex-col items-center text-center gap-1.5 cursor-pointer shadow-lg"
+                      >
+                        <span className="text-2xl p-1.5 rounded-xl bg-cyan-500/20">🎯</span>
+                        <div>
+                          <h4 className="text-xs font-black text-white">Chutes e Passes</h4>
+                          <p className="text-[10px] text-zinc-400">18 tipos com física da bola</p>
+                        </div>
+                        <span className="text-[9px] font-black uppercase text-cyan-300 bg-cyan-500/20 px-2 py-0.2 rounded-full mt-auto">Física</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveMoment('continuity_play')}
+                        className="p-3 rounded-xl bg-gradient-to-br from-amber-950/80 to-zinc-900 border-2 border-amber-500/50 hover:border-amber-300 hover:scale-[1.02] transition flex flex-col items-center text-center gap-1.5 cursor-pointer shadow-lg"
+                      >
+                        <span className="text-2xl p-1.5 rounded-xl bg-amber-500/20">🔁</span>
+                        <div>
+                          <h4 className="text-xs font-black text-white">Continuidade</h4>
+                          <p className="text-[10px] text-zinc-400">Combo sem a bola resetar</p>
+                        </div>
+                        <span className="text-[9px] font-black uppercase text-amber-300 bg-amber-500/20 px-2 py-0.2 rounded-full mt-auto">Combo x3</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveMoment('swipe_play')}
+                        className="p-3 rounded-xl bg-gradient-to-br from-fuchsia-950/80 to-zinc-900 border-2 border-fuchsia-500/50 hover:border-fuchsia-300 hover:scale-[1.02] transition flex flex-col items-center text-center gap-1.5 cursor-pointer shadow-lg"
+                      >
+                        <span className="text-2xl p-1.5 rounded-xl bg-fuchsia-500/20">👆</span>
+                        <div>
+                          <h4 className="text-xs font-black text-white">Deslize Contínuo</h4>
+                          <p className="text-[10px] text-zinc-400">Desenhe a jogada com o dedo</p>
+                        </div>
+                        <span className="text-[9px] font-black uppercase text-fuchsia-300 bg-fuchsia-500/20 px-2 py-0.2 rounded-full mt-auto">Deslize</span>
+                      </button>
+
                       {/* Atacante Opção 1: Cara a cara no gol */}
                       <button
                         type="button"
@@ -1636,6 +1697,21 @@ export function LiveMatchModal({
                     oppClubName: isUserHome ? awayClub.name : homeClub.name,
                     currentScore: `${homeScore} x ${awayScore}`,
                   }}
+                />
+              </div>
+            ) : activeMoment === 'moment_play' || activeMoment === 'continuity_play' || activeMoment === 'swipe_play' ? (
+              <div className="flex-1 flex flex-col justify-center overflow-y-auto py-1">
+                <MomentPlayMinigame
+                  mode="match_clutch"
+                  initialPlayMode={activeMoment === 'continuity_play' ? 'continuity' : activeMoment === 'swipe_play' ? 'swipe' : 'moment'}
+                  seed={`${fixture.id}-min-${minute}`}
+                  attributes={{ ...(playerProfile?.attributes ?? {}), overall: playerProfile?.overall }}
+                  opponentOverall={oppOverallAvg}
+                  homeColor={userClub.primaryColor}
+                  awayColor={oppClub.primaryColor}
+                  playerInitials={String(playerProfile?.jerseyNumber || 10)}
+                  onResult={handleMomentPlayResult}
+                  onClose={handleMissMinigame}
                 />
               </div>
             ) : activeMoment === 'free_kick_minigame' ? (

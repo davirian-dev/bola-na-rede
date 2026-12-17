@@ -25,6 +25,7 @@ import { NSSInsideBoxMinigame } from '@/components/game/NSSInsideBoxMinigame';
 import { NSSHeaderMinigame } from '@/components/game/NSSHeaderMinigame';
 import { NSSDefenseMinigame } from '@/components/game/NSSDefenseMinigame';
 import { NSSPassMinigame } from '@/components/game/NSSPassMinigame';
+import { MomentPlayMinigame } from '@/components/game/MomentPlayMinigame';
 import { DribbleMinigame } from '@/components/match/DribbleMinigame';
 import { DefenseMinigame, DefenseVariant } from '@/components/match/DefenseMinigame';
 import { GoalkeeperMinigame, GoalkeeperVariant } from '@/components/match/GoalkeeperMinigame';
@@ -161,6 +162,9 @@ export default function DashboardPage() {
     | 'nss_defense'
     | 'defense_pro'
     | 'goalkeeper_pro'
+    | 'moment_play'
+    | 'continuity_play'
+    | 'swipe_play'
   >('arena2d');
   const [activeDefensePro, setActiveDefensePro] = useState<DefenseVariant | null>(null);
   const [activeGkPro, setActiveGkPro] = useState<GoalkeeperVariant | null>(null);
@@ -3058,6 +3062,9 @@ export default function DashboardPage() {
                   { id: 'nss_defense', label: '🛡️ Desarme NSS' },
                   { id: 'defense_pro', label: '🛡️ Defesa Pro' },
                   { id: 'goalkeeper_pro', label: '🧤 Goleiro Pro' },
+                  { id: 'moment_play', label: '🎯 Chutes/Passes Física' },
+                  { id: 'continuity_play', label: '🔁 Continuidade' },
+                  { id: 'swipe_play', label: '👆 Deslize' },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -3105,6 +3112,26 @@ export default function DashboardPage() {
                   onClose={() => setIsTrainingModalOpen(false)}
                 />
               </div>
+            ) : trainingType === 'moment_play' || trainingType === 'continuity_play' || trainingType === 'swipe_play' ? (
+              <MomentPlayMinigame
+                mode="training"
+                initialPlayMode={trainingType === 'continuity_play' ? 'continuity' : trainingType === 'swipe_play' ? 'swipe' : 'moment'}
+                seed={`treino-${seasonYear}-${currentWeek}`}
+                attributes={{ ...(playerProfile?.attributes ?? {}), overall: playerProfile?.overall }}
+                opponentOverall={70}
+                homeColor={currentClub?.primaryColor || '#10b981'}
+                playerInitials={String(playerProfile?.jerseyNumber || 10)}
+                onResult={(res) =>
+                  res.success &&
+                  handleTrainingResult({
+                    goalsScored: res.goal ? 1 : 0,
+                    assistsProvided: res.pass ? 1 : 0,
+                    ratingBonus: Math.max(0.2, res.ratingBonus),
+                    trainingSkill: res.pass ? 'passing' : 'shooting',
+                  })
+                }
+                onClose={() => setIsTrainingModalOpen(false)}
+              />
             ) : trainingType === 'penalty' ? (
               <NSSPenaltyMinigame
                 mode="training"

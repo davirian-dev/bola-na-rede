@@ -54,7 +54,8 @@ describe('migratePersistedState', () => {
   it('migra save v0 (atual) sem perder nenhum dado da carreira', () => {
     const save = legacySave();
     const migrated = migratePersistedState(save, 0);
-    expect(migrated).toEqual(save);
+    // Onda A: só ganha o padrão de qualidade gráfica; carreira intacta.
+    expect(migrated).toEqual({ ...save, graphicsQuality: 'auto' });
   });
 
   it('não altera o objeto original', () => {
@@ -86,8 +87,14 @@ describe('migratePersistedState', () => {
   });
 
   it('preserva save de versão futura em vez de apagar', () => {
-    const future = legacySave({ campoDoFuturo: { x: 1 } });
+    const future = legacySave({ campoDoFuturo: { x: 1 }, graphicsQuality: 'ultra' });
     expect(migratePersistedState(future, SAVE_VERSION + 5)).toEqual(future);
+  });
+
+  it('qualidade gráfica: ausente/inválida vira auto, válida é preservada', () => {
+    expect(migratePersistedState(legacySave(), 1).graphicsQuality).toBe('auto');
+    expect(migratePersistedState(legacySave({ graphicsQuality: 'lixo' }), 1).graphicsQuality).toBe('auto');
+    expect(migratePersistedState(legacySave({ graphicsQuality: 'basico' }), 1).graphicsQuality).toBe('basico');
   });
 
   it('conteúdo corrompido vira estado vazio (store usa os padrões)', () => {
@@ -104,7 +111,7 @@ describe('export/import roundtrip', () => {
     const result = parseSaveFile(text);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.state).toEqual(save);
+    expect(result.state).toEqual({ ...save, graphicsQuality: 'auto' });
     expect(result.saveVersion).toBe(SAVE_VERSION);
     expect(result.source).toBe('envelope');
     expect(result.exportedAt).toBe('2026-12-17T12:00:00.000Z');

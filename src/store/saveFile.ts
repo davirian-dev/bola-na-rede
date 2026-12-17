@@ -73,6 +73,11 @@ export function migratePersistedState(persistedState: unknown, version: number):
   if (!isPlainRecord(persistedState)) return {};
 
   const migrated = stripTransientState(persistedState);
+  // Onda A: qualidade gráfica — save antigo (qualquer versão) ganha 'auto'
+  // sem tocar em nenhum outro campo da carreira.
+  if (!['auto', 'basico', 'equilibrado', 'alto', 'ultra'].includes(String(migrated.graphicsQuality))) {
+    migrated.graphicsQuality = 'auto';
+  }
 
   if (version < 1) {
     const defaults: UnknownRecord = {

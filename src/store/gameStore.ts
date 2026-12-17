@@ -160,6 +160,7 @@ interface GameStoreActions {
   // Planos e Configurações de Partida
   setPlanTier: (tier: 'free' | 'pro') => void;
   setMatchSimSystem: (system: MatchSimSystem) => void;
+  setGraphicsQuality: (quality: 'auto' | 'basico' | 'equilibrado' | 'alto' | 'ultra') => void;
 
   // Treinos e Modais
   setTrainingFocus: (focus: TrainingFocus) => void;
@@ -317,6 +318,7 @@ export const useGameStore = create<GameStore>()(
       seasonYear: 2026,
       currentWeek: 1,
       planTier: 'free',
+      graphicsQuality: 'auto',
       isGuest: true,
       clubs: initialCombinedClubs,
       realWorldVersion: REAL_WORLD_VERSION,
@@ -1228,6 +1230,9 @@ export const useGameStore = create<GameStore>()(
             },
           });
         }
+      },
+      setGraphicsQuality: (quality) => {
+        set({ graphicsQuality: quality });
       },
 
       startPlayerCareer: ({ 
