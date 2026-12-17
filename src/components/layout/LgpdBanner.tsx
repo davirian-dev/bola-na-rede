@@ -10,40 +10,44 @@ export function LgpdBanner() {
   useEffect(() => {
     if (!localStorage.getItem(STORAGE_KEY)) {
       setVisible(true);
+      document.body.classList.add('lgpd-open');
     }
+    return () => document.body.classList.remove('lgpd-open');
   }, []);
 
   function accept() {
     localStorage.setItem(STORAGE_KEY, 'accepted');
     setVisible(false);
+    document.body.classList.remove('lgpd-open');
   }
 
   function decline() {
     localStorage.setItem(STORAGE_KEY, 'declined');
     setVisible(false);
+    document.body.classList.remove('lgpd-open');
   }
 
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 sm:left-6 sm:right-auto sm:max-w-md z-50 bg-slate-900/95 border border-white/15 rounded-2xl p-4 shadow-2xl backdrop-blur-md text-xs text-slate-300">
-      <p className="mb-3 leading-relaxed">
+    <div className="fixed bottom-2 left-2 right-2 sm:bottom-4 sm:left-6 sm:right-auto sm:max-w-md z-50 bg-slate-900/95 border border-white/15 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md text-[11px] text-slate-300 flex items-center gap-3">
+      <p className="flex-1 leading-snug">
         Usamos cookies essenciais e métricas para melhorar sua experiência no Bola na Rede. Veja nossa{' '}
         <a href="/privacidade" className="text-emerald-400 underline font-semibold">
           Política de Privacidade
         </a>
         .
       </p>
-      <div className="flex items-center gap-2 justify-end">
+      <div className="flex flex-col gap-1.5 shrink-0">
         <button
           onClick={decline}
-          className="px-3 py-1.5 rounded-lg border border-white/15 text-slate-300 hover:bg-white/10 transition-colors"
+          className="px-3.5 min-h-[38px] rounded-lg border border-white/15 text-slate-300 hover:bg-white/10 transition-colors"
         >
           Recusar
         </button>
         <button
           onClick={accept}
-          className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold transition-colors"
+          className="px-3.5 min-h-[38px] rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold transition-colors"
         >
           Aceitar
         </button>
