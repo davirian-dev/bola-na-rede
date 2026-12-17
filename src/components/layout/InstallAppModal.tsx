@@ -26,7 +26,7 @@ interface InstallAppModalProps {
 export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
   const { isInstallable, isInstalled, isIOS, isStandalone, promptInstall } = usePWAInstall();
   const mounted = useIsMounted();
-  const appUrl = mounted ? window.location.origin : 'https://bola-na-rede-psi.vercel.app';
+  const appUrl = mounted ? window.location.origin : 'https://bolanarede.davirian.live';
 
   useEffect(() => {
     if (isOpen) {

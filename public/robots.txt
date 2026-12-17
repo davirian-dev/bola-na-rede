@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://bola-na-rede-psi.vercel.app/sitemap.xml
+Sitemap: https://bolanarede.davirian.live/sitemap.xml

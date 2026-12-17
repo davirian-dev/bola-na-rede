@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: 'Termos de Uso | Bola na Rede: Carreira',
   description: 'Termos de uso e condições gerais do jogo Bola na Rede: Carreira.',
   robots: { index: true, follow: true },
-  alternates: { canonical: 'https://bola-na-rede-psi.vercel.app/termos' },
+  alternates: { canonical: 'https://bolanarede.davirian.live/termos' },
 };
 
 export default function TermosPage() {

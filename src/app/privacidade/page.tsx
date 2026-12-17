@@ -6,7 +6,7 @@ export const metadata: Metadata = {
   title: 'Política de Privacidade | Bola na Rede: Carreira',
   description: 'Política de privacidade e proteção de dados pessoais (LGPD) do Bola na Rede: Carreira.',
   robots: { index: true, follow: true },
-  alternates: { canonical: 'https://bola-na-rede-psi.vercel.app/privacidade' },
+  alternates: { canonical: 'https://bolanarede.davirian.live/privacidade' },
 };
 
 export default function PrivacidadePage() {

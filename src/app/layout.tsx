@@ -13,9 +13,9 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://bola-na-rede-psi.vercel.app'),
+  metadataBase: new URL('https://bolanarede.davirian.live'),
   alternates: {
-    canonical: 'https://bola-na-rede-psi.vercel.app',
+    canonical: 'https://bolanarede.davirian.live',
   },
   title: 'Bola na Rede: Carreira | Simulador de Futebol Brasileiro',
   description: 'Modo Jogador (Sub-20 ao estrelato) e Modo Treinador com base brasileira, editor comunitário e suporte a PWA.',
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Bola na Rede: Carreira | Simulador de Futebol',
     description: 'Comece na base Sub-20 ou comande um clube da Série D até a glória nacional!',
-    url: 'https://bola-na-rede-psi.vercel.app',
+    url: 'https://bolanarede.davirian.live',
     siteName: 'Bola na Rede: Carreira',
     images: [
       {
@@ -42,13 +42,18 @@ export const metadata: Metadata = {
     locale: 'pt_BR',
     type: 'website',
   },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'Bola na Rede: Carreira | Simulador de Futebol',
+    description: 'Comece na base Sub-20 ou comande um clube da Série D até a glória nacional!',
+    images: ['/images/og-image.webp'],
+  },
 };
 
 export const viewport: Viewport = {
   themeColor: '#0c1510',
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   viewportFit: 'cover',
 };
 
@@ -76,7 +81,7 @@ export default function RootLayout({
               '@context': 'https://schema.org',
               '@type': 'VideoGame',
               name: 'Bola na Rede: Carreira',
-              url: 'https://bola-na-rede-psi.vercel.app',
+              url: 'https://bolanarede.davirian.live',
               description: 'Modo Jogador (Sub-20 ao estrelato) e Modo Treinador com base brasileira, editor comunitário e suporte a PWA.',
               genre: ['Sports', 'Simulation', 'Management'],
               gamePlatform: 'Web Browser',

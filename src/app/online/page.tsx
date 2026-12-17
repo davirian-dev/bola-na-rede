@@ -242,11 +242,11 @@ export default function OnlineModePage() {
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 rounded-full bg-emerald-500 animate-pulse" />
                 <h1 className="font-display text-2xl sm:text-3xl font-black text-foreground">
-                  Modo Online • Arena PvP & Comunidade
+                  Arena X1 & Comunidade
                 </h1>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Duelos de bola parada X1 em tempo real, ranking global no Supabase e pacotes de times da comunidade.
+                Duelos de bola parada X1 contra rivais da CPU com Elo, ranking e pacotes de times da comunidade.
               </p>
             </div>
 
@@ -317,7 +317,7 @@ export default function OnlineModePage() {
                   {onlineStats.wins}V - {onlineStats.draws}E - {onlineStats.losses}D
                 </span>
                 <span className="text-[10px] text-muted-foreground uppercase font-black block mt-0.5">
-                  Cartel PvP
+                  Cartel X1
                 </span>
               </div>
             </div>
@@ -335,7 +335,7 @@ export default function OnlineModePage() {
               }`}
             >
               <Swords className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-              <span className="hidden sm:inline">Arena PvP X1</span>
+              <span className="hidden sm:inline">Arena X1</span>
               <span className="sm:hidden">Arena X1</span>
             </button>
 
@@ -565,14 +565,14 @@ export default function OnlineModePage() {
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                         <Server className="w-4 h-4 text-emerald-400" />
-                        Servidores PvP 24/7
+                        Arena disponível 24/7
                       </span>
                       <span className="text-xs font-black text-emerald-400">85%</span>
                     </div>
                     <div className="w-full h-2 bg-secondary rounded-full overflow-hidden">
                       <div className="h-full bg-emerald-500 rounded-full" style={{ width: '85%' }} />
                     </div>
-                    <p className="text-[11px] text-muted-foreground">Matchmaking instantâneo sem fila de espera.</p>
+                    <p className="text-[11px] text-muted-foreground">Rival na hora, sem fila de espera.</p>
                   </div>
 
                   {/* Meta 2 */}

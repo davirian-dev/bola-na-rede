@@ -149,7 +149,7 @@ export function CareerCardGenerator({
     const footerY = height - pad - 60;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
     ctx.font = '500 24px sans-serif';
-    ctx.fillText('Crie sua história no futebol brasileiro: bola-na-rede-psi.vercel.app', width / 2, footerY);
+    ctx.fillText('Crie sua história no futebol brasileiro: bolanarede.davirian.live', width / 2, footerY);
   };
 
   useEffect(() => {

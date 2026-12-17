@@ -1046,7 +1046,7 @@ export default function DashboardPage() {
                         className="py-2 px-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-zinc-950 font-black text-xs flex items-center gap-1.5 transition-transform active:scale-95 cursor-pointer shadow-md shadow-emerald-500/25"
                       >
                         <Swords className="w-3.5 h-3.5 fill-current" />
-                        Arena Online X1
+                        Arena X1
                       </Link>
 
                       <button

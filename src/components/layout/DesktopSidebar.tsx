@@ -41,7 +41,7 @@ export function DesktopSidebar() {
       icon: LayoutDashboard,
     },
     {
-      label: 'Modo Online (PvP)',
+      label: 'Arena X1',
       href: '/online',
       icon: Swords,
       badge: 'ONLINE',
