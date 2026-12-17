@@ -446,6 +446,19 @@ export interface NationalTeamData {
   nextMatchOpponent?: string;
 }
 
+export interface FreestyleProgress {
+  bestScore: number;
+  bestChain: number;
+  sessions: number;
+  totalTricks?: number;
+  shells?: number;
+  battleWins?: number;
+  lastSessionId?: string;
+  lastRewardWeek?: number;
+  lastRewardSeasonYear?: number;
+  celebrationId?: string; // comemoração de gol escolhida (desbloqueio por conchas)
+}
+
 export interface PlayerCareerProfile {
   id: string;
   name: string;
@@ -538,6 +551,7 @@ export interface PlayerCareerProfile {
   trainingGainsWeek?: number;      // Semana (1-48) do contador de treino em minigame
   trainingGainsSeasonYear?: number;
   trainingGainsThisWeek?: number;  // Ganhos de atributo via minigame nesta semana
+  freestyle?: FreestyleProgress;  // Circuito da Praia: recordes/conchas do freestyle
   customChallenges?: CustomChallenge[];
   /** Onda B: acumulador fracionário do treino semanal (sem +0 eterno). */
   trainingProgress?: Record<string, number>;

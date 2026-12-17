@@ -1511,13 +1511,13 @@ export function LiveMatchModal({
                       {/* Goleiro Opção 4: Reposição Longa */}
                       <button
                         type="button"
-                        onClick={() => setActiveMoment('pass_minigame')}
+                        onClick={() => setActiveMoment('swipe_play')}
                         className="p-3 rounded-xl bg-gradient-to-br from-purple-950/80 to-zinc-900 border-2 border-purple-500/40 hover:border-purple-400 hover:scale-[1.02] transition flex flex-col items-center text-center gap-1.5 cursor-pointer shadow-lg group"
                       >
                         <span className="text-2xl p-1.5 rounded-xl bg-purple-500/20 group-hover:scale-110 transition">👟</span>
                         <div>
-                          <h4 className="text-xs font-black text-white">Lançamento</h4>
-                          <p className="text-[10px] text-zinc-400">Armar contra-ataque</p>
+                          <h4 className="text-xs font-black text-white">Reposição Desenhada</h4>
+                          <p className="text-[10px] text-zinc-400">Deslize e arme o contra-ataque</p>
                         </div>
                         <span className="text-[9px] font-black uppercase text-purple-400 bg-purple-500/20 px-2 py-0.2 rounded-full mt-auto">
                           Passe Longo
@@ -1577,13 +1577,13 @@ export function LiveMatchModal({
                       {/* Defensor Opção 4: Subida / Chute Longo */}
                       <button
                         type="button"
-                        onClick={() => setActiveMoment(Math.random() < 0.5 ? 'long_shot_minigame' : 'pass_minigame')}
+                        onClick={() => setActiveMoment('continuity_play')}
                         className="p-3 rounded-xl bg-gradient-to-br from-rose-950/80 to-zinc-900 border-2 border-rose-500/40 hover:border-rose-400 hover:scale-[1.02] transition flex flex-col items-center text-center gap-1.5 cursor-pointer shadow-lg group"
                       >
                         <span className="text-2xl p-1.5 rounded-xl bg-rose-500/20 group-hover:scale-110 transition">🚀</span>
                         <div>
-                          <h4 className="text-xs font-black text-white">Subida Surpresa</h4>
-                          <p className="text-[10px] text-zinc-400">Bomba ou passe</p>
+                          <h4 className="text-xs font-black text-white">Saída em Continuidade</h4>
+                          <p className="text-[10px] text-zinc-400">Combo sem a bola resetar</p>
                         </div>
                         <span className="text-[9px] font-black uppercase text-rose-400 bg-rose-500/20 px-2 py-0.2 rounded-full mt-auto">
                           Apoio

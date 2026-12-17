@@ -126,9 +126,12 @@ import {
   sponsorWeeklyIncome,
   TRAINING_SKILL_TO_ATTRIBUTE,
   TRAINING_WEEKLY_GAIN_LIMIT,
+  FREESTYLE_REWARD_SCORE,
+  FREESTYLE_REWARD_CHAIN,
   trainingAttributeCap,
   TRANSFER_PROBE_COOLDOWN_WEEKS,
 } from '@/engine/economyRules';
+import { CELEBRATIONS } from '@/engine/freestyle';
 import { LegendArchetypeId } from '@/types/game';
 
 interface GameStoreActions {
@@ -197,6 +200,8 @@ interface GameStoreActions {
   fireStaffMember: (role: 'agent' | 'physio' | 'press') => { success: boolean; message: string };
   signSponsorContract: (contract: SponsorContract) => { success: boolean; message: string };
   applyMinigameResult: (params: { goalsScored: number; assistsProvided?: number; ratingBonus: number; isMatchClutch?: boolean; trainingSkill?: string }) => { success: boolean; message: string; remainingThisWeek: number };
+  applyFreestyleResult: (params: { sessionId: string; score: number; bestChain: number; tricks: number; shells: number; wonBattle?: boolean }) => { success: boolean; message: string };
+  setCelebration: (celebrationId: string) => { success: boolean; message: string };
 
   // Polêmicas e Coletivas de Imprensa
   answerControversy: (optionId: string) => void;
@@ -1182,6 +1187,63 @@ export const useGameStore = create<GameStore>()(
           message: `Treino rendeu +1 em ${attributeKey}. Restam ${remaining - 1} ganho(s) de treino nesta semana.`,
           remainingThisWeek: remaining - 1,
         };
+      },
+
+      applyFreestyleResult: ({ sessionId, score, bestChain, tricks, shells, wonBattle }) => {
+        const state = get();
+        const player = state.playerProfile;
+        if (!player) return { success: false, message: 'Freestyle é do Modo Jogador.' };
+        const prev = player.freestyle ?? { bestScore: 0, bestChain: 0, sessions: 0 };
+        if (prev.lastSessionId === sessionId) return { success: true, message: 'Sessão de freestyle já registrada.' };
+        const safeScore = Math.max(0, Math.min(20000, Math.floor(score || 0)));
+        const safeChain = Math.max(0, Math.min(99, Math.floor(bestChain || 0)));
+        const eligible = safeScore >= FREESTYLE_REWARD_SCORE || safeChain >= FREESTYLE_REWARD_CHAIN;
+        const rewardedThisWeek = prev.lastRewardWeek === state.currentWeek && prev.lastRewardSeasonYear === state.seasonYear;
+        const freestyle = {
+          bestScore: Math.max(prev.bestScore || 0, safeScore),
+          bestChain: Math.max(prev.bestChain || 0, safeChain),
+          sessions: (prev.sessions || 0) + 1,
+          totalTricks: (prev.totalTricks || 0) + Math.max(0, Math.floor(tricks || 0)),
+          shells: (prev.shells || 0) + Math.max(0, Math.min(3, Math.floor(shells || 0))),
+          battleWins: (prev.battleWins || 0) + (wonBattle ? 1 : 0),
+          lastSessionId: sessionId,
+          lastRewardWeek: eligible && !rewardedThisWeek ? state.currentWeek : prev.lastRewardWeek,
+          lastRewardSeasonYear: eligible && !rewardedThisWeek ? state.seasonYear : prev.lastRewardSeasonYear,
+          celebrationId: prev.celebrationId,
+        };
+        set({
+          playerProfile: {
+            ...player,
+            freestyle,
+            reputation: eligible && !rewardedThisWeek ? Math.min(100, player.reputation + 1) : player.reputation,
+          },
+          lastSavedAt: new Date().toISOString(),
+        });
+        let message = `Freestyle: ${safeScore} pts, sequência x${safeChain}, +${freestyle.shells - (prev.shells || 0)} concha(s). Recorde ${freestyle.bestScore}.`;
+        if (eligible && !rewardedThisWeek) {
+          const train = get().applyMinigameResult({ goalsScored: 0, ratingBonus: 0, trainingSkill: 'dribbling' });
+          message += ` Reputação +1. ${train.message}`;
+        } else if (eligible) {
+          message += ' Recompensa da semana já resgatada — recorde e conchas valem.';
+        }
+        if (!state.isGuest) get().syncWithSupabase();
+        return { success: true, message };
+      },
+
+      setCelebration: (celebrationId) => {
+        const state = get();
+        const player = state.playerProfile;
+        if (!player) return { success: false, message: 'Comemoração é do Modo Jogador.' };
+        const shells = player.freestyle?.shells ?? 0;
+        const celebration = CELEBRATIONS.find((c) => c.id === celebrationId);
+        if (!celebration) return { success: false, message: 'Comemoração não encontrada.' };
+        if (shells < celebration.unlockShells) return { success: false, message: `"${celebration.name}" libera com ${celebration.unlockShells} conchas (você tem ${shells}).` };
+        set({
+          playerProfile: { ...player, freestyle: { bestScore: 0, bestChain: 0, sessions: 0, ...player.freestyle, celebrationId } },
+          lastSavedAt: new Date().toISOString(),
+        });
+        if (!state.isGuest) get().syncWithSupabase();
+        return { success: true, message: `Comemoração escolhida: ${celebration.name} ${celebration.icon}` };
       },
 
       dismissControversy: () => set({ pendingControversy: undefined }),

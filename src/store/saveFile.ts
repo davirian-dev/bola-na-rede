@@ -96,6 +96,23 @@ export function migratePersistedState(persistedState: unknown, version: number):
         promotedToSenior: profile.isYouthTeam === false,
       };
     }
+    // Freestyle: só saneia se presente (save antigo intacto).
+    if (profile.freestyle !== undefined) {
+      if (isPlainRecord(profile.freestyle)) {
+        const f = profile.freestyle as UnknownRecord;
+        const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+        profile.freestyle = {
+          bestScore: num(f.bestScore), bestChain: num(f.bestChain), sessions: num(f.sessions),
+          totalTricks: num(f.totalTricks), shells: num(f.shells), battleWins: num(f.battleWins),
+          lastSessionId: typeof f.lastSessionId === 'string' ? f.lastSessionId : undefined,
+          lastRewardWeek: typeof f.lastRewardWeek === 'number' ? f.lastRewardWeek : undefined,
+          lastRewardSeasonYear: typeof f.lastRewardSeasonYear === 'number' ? f.lastRewardSeasonYear : undefined,
+          celebrationId: typeof f.celebrationId === 'string' ? f.celebrationId.slice(0, 40) : undefined,
+        };
+      } else {
+        delete profile.freestyle;
+      }
+    }
     if (isPlainRecord(profile.stats) && typeof profile.stats.averageRating === 'number') {
       profile.stats.averageRating = Math.max(0, Math.min(10, profile.stats.averageRating));
     }

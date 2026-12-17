@@ -26,6 +26,7 @@ import { NSSHeaderMinigame } from '@/components/game/NSSHeaderMinigame';
 import { NSSDefenseMinigame } from '@/components/game/NSSDefenseMinigame';
 import { NSSPassMinigame } from '@/components/game/NSSPassMinigame';
 import { MomentPlayMinigame } from '@/components/game/MomentPlayMinigame';
+import { FreestyleMinigame } from '@/components/game/FreestyleMinigame';
 import { DribbleMinigame } from '@/components/match/DribbleMinigame';
 import { DefenseMinigame, DefenseVariant } from '@/components/match/DefenseMinigame';
 import { GoalkeeperMinigame, GoalkeeperVariant } from '@/components/match/GoalkeeperMinigame';
@@ -129,6 +130,8 @@ export default function DashboardPage() {
   const buyLifestyleAsset = useGameStore((s) => s.buyLifestyleAsset);
   const drinkEnergyCan = useGameStore((s) => s.drinkEnergyCan);
   const applyMinigameResult = useGameStore((s) => s.applyMinigameResult);
+  const applyFreestyleResult = useGameStore((s) => s.applyFreestyleResult);
+  const setCelebration = useGameStore((s) => s.setCelebration);
   const togglePlayerTacticalRole = useGameStore((s) => s.togglePlayerTacticalRole);
   const pendingDilemma = useGameStore((s) => s.pendingDilemma);
   const dismissDilemma = useGameStore((s) => s.dismissDilemma);
@@ -166,6 +169,7 @@ export default function DashboardPage() {
     | 'moment_play'
     | 'continuity_play'
     | 'swipe_play'
+    | 'freestyle'
   >('arena2d');
   const [activeDefensePro, setActiveDefensePro] = useState<DefenseVariant | null>(null);
   const [activeGkPro, setActiveGkPro] = useState<GoalkeeperVariant | null>(null);
@@ -3058,7 +3062,7 @@ export default function DashboardPage() {
                       Centro de Treinamento • Todos os Minigames
                     </h3>
                     <span className="text-[10px] text-muted-foreground uppercase font-bold">
-                      Pratique os 13 fundamentos: até 3 ganhos de atributo por semana (treino não conta gol/assistência de carreira)
+                      Pratique os 14 fundamentos (inclui freestyle na praia): até 3 ganhos de atributo por semana (treino não conta gol/assistência de carreira)
                     </span>
                   </div>
                 </div>
@@ -3092,6 +3096,7 @@ export default function DashboardPage() {
                   { id: 'moment_play', label: '🎯 Chutes/Passes Física' },
                   { id: 'continuity_play', label: '🔁 Continuidade' },
                   { id: 'swipe_play', label: '👆 Deslize' },
+                  { id: 'freestyle', label: '🏖️ Freestyle' },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -3157,6 +3162,23 @@ export default function DashboardPage() {
                     trainingSkill: res.pass ? 'passing' : 'shooting',
                   })
                 }
+                onClose={() => setIsTrainingModalOpen(false)}
+              />
+            ) : trainingType === 'freestyle' ? (
+              <FreestyleMinigame
+                seed={`freestyle-${seasonYear}-${currentWeek}`}
+                attributes={{ ...(playerProfile?.attributes ?? {}), overall: playerProfile?.overall }}
+                homeColor={currentClub?.primaryColor || '#10b981'}
+                playerInitials={String(playerProfile?.jerseyNumber || 10)}
+                shells={playerProfile?.freestyle?.shells ?? 0}
+                celebrationId={playerProfile?.freestyle?.celebrationId}
+                playerName={playerProfile?.name}
+                onSelectCelebration={(id) => setTrainingFeedback(setCelebration(id).message)}
+                bestScore={playerProfile?.freestyle?.bestScore ?? 0}
+                onResult={(res) => {
+                  const applied = applyFreestyleResult(res);
+                  setTrainingFeedback(applied.message);
+                }}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'penalty' ? (

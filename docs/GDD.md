@@ -26,3 +26,6 @@
 2. **Estado Centralizado:** Alterações de estado persistente passam por `src/store/gameStore.ts` e respeitam `src/types/game.ts`.
 3. **Tarefas Atômicas:** Ao pedir novas mecânicas ou correções para a IA, quebre em etapas pequenas (ex.: 1. Tipo em `types/game.ts` -> 2. Regra em `engine/` -> 3. Ação no `gameStore.ts` -> 4. UI em `components/`).
 4. **Verificação Obrigatória:** Após cada bloco de alteração, rodar `npm run lint` e `npm run build` para garantir zero erros de TypeScript/Next.js.
+
+## Freestyle — Circuito da Praia
+Futebol arte em pista praia/rua (cenário próprio inspirado em Itapuã/Salvador, sem copiar arte/nomes de jogos de freestyle): joystick MOVE à esquerda + gesto SKILL à direita, cones/bonecos/portões até o gol, Sequência da Resenha (variar truque sobe o multiplicador, repetir esfria), Caderno da Pelada com truques desbloqueáveis por conchas, modos Circuito/Embaixadinha/Batalha 1x1 contra CPU e ranking de estilo local. Engine puro em `src/engine/freestyle.ts`, UI em `FreestyleMinigame.tsx`, progresso em `playerProfile.freestyle`, recompensa semanal pelo pool de treino (anti-farm).
