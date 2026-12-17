@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Player, Position, Club } from '@/types/game';
+import { FREE_AGENTS } from '@/data/freeAgentsSeed';
+import { isTransferWindowOpen, MAX_SQUAD_SIZE } from '@/engine/economyRules';
 import { Search, Eye, DollarSign, Sprout, X, Filter, Check, AlertCircle, ArrowUpRight } from 'lucide-react';
 
 interface ManagerTransferModalProps {
@@ -16,6 +18,8 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
     managerProfile,
     buyPlayerForClub,
     sellPlayerFromClub,
+    currentWeek,
+    signedFreeAgentIds,
   } = useGameStore();
 
   const [activeTab, setActiveTab] = useState<'search' | 'scouts' | 'sales' | 'youth'>('search');
@@ -37,86 +41,10 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
     if (!isOpen || !currentClub) return [];
     const list: { player: Player; club: Club | null }[] = [];
 
-    // Jogadores livres no mercado
-    const freeAgents: Player[] = [
-      {
-        id: 'free-1',
-        name: 'Lucas Ramos',
-        age: 29,
-        position: 'PD',
-        overall: 81,
-        potential: 81,
-        energy: 100,
-        morale: 80,
-        marketValue: 0,
-        wage: 45000,
-        contractWeeks: 0,
-        isYouth: false,
-        attributes: { pace: 84, dribbling: 83, tackling: 40, defending: 42, attacking: 82, finishing: 81, passing: 77, positioning: 79, heading: 68, crossing: 80, shooting: 80, jumping: 74, playmaker: 76, elasticity: 60, physical: 74, vision: 76, composure: 78 },
-      },
-      {
-        id: 'free-2',
-        name: 'Felipe Ribeiro',
-        age: 26,
-        position: 'ZAG',
-        overall: 77,
-        potential: 80,
-        energy: 100,
-        morale: 78,
-        marketValue: 0,
-        wage: 38000,
-        contractWeeks: 0,
-        isYouth: false,
-        attributes: { pace: 70, dribbling: 60, tackling: 80, defending: 79, attacking: 40, finishing: 35, passing: 65, positioning: 78, heading: 82, crossing: 50, shooting: 40, jumping: 82, playmaker: 55, elasticity: 60, physical: 80, vision: 62, composure: 72 },
-      },
-      {
-        id: 'free-3',
-        name: 'Alisson Mendes',
-        age: 28,
-        position: 'ATA',
-        overall: 76,
-        potential: 76,
-        energy: 100,
-        morale: 75,
-        marketValue: 0,
-        wage: 35000,
-        contractWeeks: 0,
-        isYouth: false,
-        attributes: { pace: 78, dribbling: 74, tackling: 35, defending: 38, attacking: 79, finishing: 78, passing: 66, positioning: 78, heading: 76, crossing: 65, shooting: 77, jumping: 76, playmaker: 68, elasticity: 55, physical: 75, vision: 68, composure: 75 },
-      },
-      {
-        id: 'free-4',
-        name: 'Hugo Ramos',
-        age: 27,
-        position: 'GOL',
-        overall: 75,
-        potential: 77,
-        energy: 100,
-        morale: 82,
-        marketValue: 0,
-        wage: 30000,
-        contractWeeks: 0,
-        isYouth: false,
-        attributes: { pace: 50, dribbling: 45, tackling: 30, defending: 77, attacking: 20, finishing: 20, passing: 68, positioning: 76, heading: 50, crossing: 30, shooting: 25, jumping: 78, playmaker: 50, elasticity: 80, physical: 76, vision: 60, composure: 74 },
-      },
-      {
-        id: 'free-5',
-        name: 'Jean Azevedo',
-        age: 30,
-        position: 'LD',
-        overall: 71,
-        potential: 71,
-        energy: 100,
-        morale: 74,
-        marketValue: 0,
-        wage: 25000,
-        contractWeeks: 0,
-        isYouth: false,
-        attributes: { pace: 74, dribbling: 68, tackling: 71, defending: 72, attacking: 65, finishing: 50, passing: 70, positioning: 71, heading: 64, crossing: 72, shooting: 55, jumping: 70, playmaker: 66, elasticity: 60, physical: 70, vision: 66, composure: 68 },
-      },
-    ];
-
-    freeAgents.forEach(p => list.push({ player: p, club: null }));
+    // Agentes livres do catálogo, sem quem já assinou (não renascem)
+    FREE_AGENTS
+      .filter((p) => !(signedFreeAgentIds || []).includes(p.id))
+      .forEach((p) => list.push({ player: p, club: null }));
 
     // Jogadores dos demais clubes
     Object.values(clubs).forEach((otherClub) => {
@@ -127,7 +55,7 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
     });
 
     return list;
-  }, [clubs, currentClub, isOpen]);
+  }, [clubs, currentClub, isOpen, signedFreeAgentIds]);
 
   // Filtros aplicados
   const filteredPlayers = useMemo(() => {
@@ -162,7 +90,9 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
 
   const handleProposeClick = (item: { player: Player; club: Club | null }) => {
     setNegotiatingPlayer(item);
-    setOfferFee(item.player.marketValue || 500000);
+    // Começa no valor de mercado (clube) ou nas luvas mínimas (agente livre);
+    // proposta abaixo de 80% do valor é recusada pelo vendedor.
+    setOfferFee(item.club ? item.player.marketValue : Math.max(500000, item.player.wage * 2));
     setFeedbackMsg(null);
   };
 
@@ -315,16 +245,22 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
               <div className="border-l border-zinc-800 pl-4">
                 <span className="text-zinc-500 block text-[10px] uppercase font-bold">Elenco</span>
                 <strong className="text-zinc-200 text-sm font-black">
-                  {myRoster.length}/30
+                  {myRoster.length}/{MAX_SQUAD_SIZE}
                 </strong>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold text-xs flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                Janela Aberta
-              </span>
+              {isTransferWindowOpen(currentWeek) ? (
+                <span className="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold text-xs flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  Janela Aberta (semana {currentWeek})
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-full bg-red-500/20 text-red-400 border border-red-500/30 font-bold text-xs flex items-center gap-1.5">
+                  Janela Fechada (semana {currentWeek}) · abre nas semanas 1–6 e 22–26
+                </span>
+              )}
             </div>
           </div>
 

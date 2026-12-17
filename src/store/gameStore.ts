@@ -73,11 +73,11 @@ import { INITIAL_TIERED_ACHIEVEMENTS } from '@/data/tieredAchievementsSeed';
 import { generateBrazilDatabase } from '@/data/brazilSeed';
 import { generateEuropeanClubs } from '@/data/europeanLeaguesSeed';
 import { generateGlobalClubs } from '@/data/globalLeaguesSeed';
-import { applyRealWorldData, REAL_WORLD_VERSION } from '@/data/realWorldIntegration';
+import { applyRealWorldData, REAL_WORLD_VERSION, resolveLegacyClubId, hasLegacyClubs as hasLegacyDuplicateClubs } from '@/data/realWorldIntegration';
 import { HISTORICAL_CONTROVERSIES } from '@/data/controversiesSeed';
 import { LIFESTYLE_CATALOG } from '@/data/lifestyleSeed';
 import { getPlayStyleGoldById } from '@/data/playStylesSeed';
-import { calculateOverall } from '@/lib/calculations';
+import { calculateMarketValue, calculateOverall } from '@/lib/calculations';
 import { generateAnnualCalendar } from '@/engine/calendar';
 import { simulateWeekMatches } from '@/engine/quickSim';
 import { progressPlayerAttributes } from '@/engine/progression';
@@ -91,6 +91,25 @@ import { evaluateDilemmaTrigger, applyDilemmaResolution, DilemmaEvaluationContex
 import { DILEMMAS_DATABASE } from '@/data/dilemmas';
 import { applyRosterPatch2026, ROSTER_PATCH_2026 } from '@/data/rosterPatch2026';
 import { getLegendArchetype } from '@/data/legendArchetypesSeed';
+import { SPONSOR_OFFERS } from '@/data/nssCatalogSeed';
+import { FREE_AGENTS } from '@/data/freeAgentsSeed';
+import {
+  absoluteWeek,
+  checkClubInterest,
+  checkManagerBuy,
+  checkManagerSell,
+  checkSponsorEligibility,
+  divisionRank,
+  isTransferWindowOpen,
+  offeredWageFor,
+  resolveStartingClub,
+  signingBonusFor,
+  sponsorWeeklyIncome,
+  TRAINING_SKILL_TO_ATTRIBUTE,
+  TRAINING_WEEKLY_GAIN_LIMIT,
+  trainingAttributeCap,
+  TRANSFER_PROBE_COOLDOWN_WEEKS,
+} from '@/engine/economyRules';
 import { LegendArchetypeId } from '@/types/game';
 
 interface GameStoreActions {
@@ -157,7 +176,7 @@ interface GameStoreActions {
   hireStaffMember: (member: StaffMember) => { success: boolean; message: string };
   fireStaffMember: (role: 'agent' | 'physio' | 'press') => { success: boolean; message: string };
   signSponsorContract: (contract: SponsorContract) => { success: boolean; message: string };
-  applyMinigameResult: (params: { goalsScored: number; assistsProvided?: number; ratingBonus: number; isMatchClutch?: boolean; trainingSkill?: string }) => void;
+  applyMinigameResult: (params: { goalsScored: number; assistsProvided?: number; ratingBonus: number; isMatchClutch?: boolean; trainingSkill?: string }) => { success: boolean; message: string; remainingThisWeek: number };
 
   // Polêmicas e Coletivas de Imprensa
   answerControversy: (optionId: string) => void;
@@ -167,7 +186,7 @@ interface GameStoreActions {
   // Mercado da Bola & Propostas de Transferência
   acceptTransferOffer: () => void;
   rejectTransferOffer: () => void;
-  triggerTransferOffer: () => void;
+  triggerTransferOffer: () => { success: boolean; message: string };
 
   // Editor da Comunidade
   updateClub: (clubId: string, clubData: Partial<Club>) => void;
@@ -352,7 +371,7 @@ export const useGameStore = create<GameStore>()(
 
       initDatabaseIfEmpty: () => {
         const state = get();
-        const hasLegacyClubs = state.clubs && Object.values(state.clubs).some((c) => 
+        const hasFictionalLegacyClubs = state.clubs && Object.values(state.clubs).some((c) => 
           c.name.includes('Xavante Pelotense') || 
           c.name.includes('Urubu da Guanabara') || 
           c.name.includes('Dourado do Pantanal') ||
@@ -364,7 +383,9 @@ export const useGameStore = create<GameStore>()(
         );
 
         const needsEuropeanUpgrade = !state.clubs?.['mci'] || !state.leagues?.['PL'];
-        const needsGlobalUpgrade = !state.clubs?.['mia'] || !state.clubs?.['aln'] || !state.leagues?.['MLS'];
+        // IDs reais vigentes (mia/aln legados saíram na limpeza do mundo).
+        const needsGlobalUpgrade = !state.clubs?.['inter_miami'] || !state.clubs?.['al_nassr'] || !state.leagues?.['MLS'];
+        const hasLegacyDuplicates = hasLegacyDuplicateClubs(state.clubs);
         const hasGenericAthletes = Object.values(state.clubs || {}).some((c) =>
           c.roster?.some((p) => p.name && (p.name.startsWith('Atleta ') || /^Atleta [A-Z]{2,5} \d+$/i.test(p.name)))
         );
@@ -375,39 +396,31 @@ export const useGameStore = create<GameStore>()(
           hasGenericAthletes ||
           hasUnderleveledEuro ||
           !state.clubs?.['san']?.roster?.some((p) => p.name.includes('Neymar')) ||
-          state.clubs?.['hil']?.roster?.some((p) => p.name.includes('Neymar'));
+          state.clubs?.['al_hilal']?.roster?.some((p) => p.name.includes('Neymar'));
 
-        if (!state.clubs || Object.keys(state.clubs).length === 0 || !state.allFixtures || state.allFixtures.length === 0 || hasLegacyClubs || needsEuropeanUpgrade || needsGlobalUpgrade) {
+        if (!state.clubs || Object.keys(state.clubs).length === 0 || !state.allFixtures || state.allFixtures.length === 0 || hasFictionalLegacyClubs || needsEuropeanUpgrade || needsGlobalUpgrade) {
           const freshDb = generateBrazilDatabase();
           const freshEuropean = generateEuropeanClubs();
           const freshGlobal = generateGlobalClubs();
           const rawCombined = { ...freshDb.clubs, ...freshEuropean, ...freshGlobal };
           const combinedClubs = applyRealWorldData(applyRosterPatch2026(rawCombined));
-          const freshCal = generateAnnualCalendar(combinedClubs, state.seasonYear || 2026);
-          
-          let updatedPlayerProfile = state.playerProfile;
-          if (updatedPlayerProfile) {
-            let newClubId = updatedPlayerProfile.clubId;
-            if (newClubId === 'xav' || !combinedClubs[newClubId]) {
-              newClubId = 'brasil_pel';
-            }
-            updatedPlayerProfile = {
-              ...updatedPlayerProfile,
-              clubId: newClubId,
-            };
-          }
 
-          let updatedManagerProfile = state.managerProfile;
-          if (updatedManagerProfile) {
-            let newClubId = updatedManagerProfile.clubId;
-            if (newClubId === 'xav' || !combinedClubs[newClubId]) {
-              newClubId = 'brasil_pel';
-            }
-            updatedManagerProfile = {
-              ...updatedManagerProfile,
-              clubId: newClubId,
-            };
-          }
+          // Clube legado removido migra p/ o equivalente real (for→fortaleza,
+          // campinense→treze_pb...); só cai no fallback se não houver equivalente.
+          const migrateClubId = (clubId: string) => {
+            const resolved = resolveLegacyClubId(clubId) || clubId;
+            return combinedClubs[resolved] ? resolved : 'brasil_pel';
+          };
+          const updatedPlayerProfile = state.playerProfile
+            ? { ...state.playerProfile, clubId: migrateClubId(state.playerProfile.clubId) }
+            : state.playerProfile;
+          const updatedManagerProfile = state.managerProfile
+            ? { ...state.managerProfile, clubId: migrateClubId(state.managerProfile.clubId) }
+            : state.managerProfile;
+          const freshCal = generateAnnualCalendar(combinedClubs, state.seasonYear || 2026, {
+            userClubId: state.mode === 'player' ? updatedPlayerProfile?.clubId : updatedManagerProfile?.clubId,
+            isYouthTeam: Boolean(updatedPlayerProfile?.isYouthTeam),
+          });
 
           set({
             clubs: combinedClubs,
@@ -422,43 +435,62 @@ export const useGameStore = create<GameStore>()(
             managerProfile: updatedManagerProfile,
             lastSavedAt: new Date().toISOString(),
           });
-        } else if (needsRosterPatch || state.realWorldVersion !== REAL_WORLD_VERSION) {
-          // Migração automática: Patch 2026 + dados reais (425 times/seleções),
-          // preservando IDs e a carreira em andamento; calendário regenerado
-          // só quando a base real ainda não estava no save.
+        } else if (needsRosterPatch || state.realWorldVersion !== REAL_WORLD_VERSION || hasLegacyDuplicates) {
+          // Migração automática: Patch 2026 + dados reais (425 times/seleções
+          // + 2ª divisões EU), preservando IDs e a carreira em andamento.
+          // Clube legado duplicado/removido sai do mundo e o perfil migra p/
+          // o equivalente real; calendário regenerado quando a base mudou ou
+          // ainda havia duplicado (fixtures/tabelas apontavam p/ ele).
           const patchedClubs = applyRealWorldData(applyRosterPatch2026(state.clubs));
-          if (state.playerProfile && !state.playerProfile.isYouthTeam && patchedClubs[state.playerProfile.clubId]) {
-            const pClub = patchedClubs[state.playerProfile.clubId];
-            const isReserve = (state.playerProfile.squadStatus || 'reserve') === 'reserve';
+          const migrateClubId = (clubId: string) => {
+            const resolved = resolveLegacyClubId(clubId) || clubId;
+            return patchedClubs[resolved] ? resolved : 'brasil_pel';
+          };
+          const updatedPlayerProfile = state.playerProfile
+            ? { ...state.playerProfile, clubId: migrateClubId(state.playerProfile.clubId) }
+            : state.playerProfile;
+          const updatedManagerProfile = state.managerProfile
+            ? { ...state.managerProfile, clubId: migrateClubId(state.managerProfile.clubId) }
+            : state.managerProfile;
+          if (updatedPlayerProfile && !updatedPlayerProfile.isYouthTeam && patchedClubs[updatedPlayerProfile.clubId]) {
+            const pClub = patchedClubs[updatedPlayerProfile.clubId];
+            const isReserve = (updatedPlayerProfile.squadStatus || 'reserve') === 'reserve';
             const organized = organizeRosterForFormation(pClub.roster || [], pClub.tactics?.formation || '4-3-3', {
-              reservePlayerId: isReserve ? state.playerProfile.id : undefined,
-              forceStarterId: !isReserve ? state.playerProfile.id : undefined,
-              userSecondaryPositions: state.playerProfile.secondaryPositions,
-              userAdaptability: state.playerProfile.positionAdaptability,
+              reservePlayerId: isReserve ? updatedPlayerProfile.id : undefined,
+              forceStarterId: !isReserve ? updatedPlayerProfile.id : undefined,
+              userSecondaryPositions: updatedPlayerProfile.secondaryPositions,
+              userAdaptability: updatedPlayerProfile.positionAdaptability,
             });
-            patchedClubs[state.playerProfile.clubId] = {
+            patchedClubs[updatedPlayerProfile.clubId] = {
               ...pClub,
               roster: organized,
               lineup: organized.slice(0, 11).map((p) => p.id),
             };
           }
-          if (state.realWorldVersion !== REAL_WORLD_VERSION) {
-            const freshCal = generateAnnualCalendar(patchedClubs, state.seasonYear || 2026);
+          if (state.realWorldVersion !== REAL_WORLD_VERSION || hasLegacyDuplicates) {
+            const freshCal = generateAnnualCalendar(patchedClubs, state.seasonYear || 2026, {
+              userClubId: state.mode === 'player' ? updatedPlayerProfile?.clubId : updatedManagerProfile?.clubId,
+              isYouthTeam: Boolean(updatedPlayerProfile?.isYouthTeam),
+            });
             set({
               clubs: patchedClubs,
               rosterPatchVersion: ROSTER_PATCH_2026.version,
-            realWorldVersion: REAL_WORLD_VERSION,
+              realWorldVersion: REAL_WORLD_VERSION,
               leagues: freshCal.leagues,
               copaDoBrasil: freshCal.copaDoBrasil,
               sub20Tournament: freshCal.sub20Tournament,
               allFixtures: freshCal.allFixtures,
+              playerProfile: updatedPlayerProfile,
+              managerProfile: updatedManagerProfile,
               lastSavedAt: new Date().toISOString(),
             });
           } else {
             set({
               clubs: patchedClubs,
               rosterPatchVersion: ROSTER_PATCH_2026.version,
-            realWorldVersion: REAL_WORLD_VERSION,
+              realWorldVersion: REAL_WORLD_VERSION,
+              playerProfile: updatedPlayerProfile,
+              managerProfile: updatedManagerProfile,
               lastSavedAt: new Date().toISOString(),
             });
           }
@@ -466,15 +498,26 @@ export const useGameStore = create<GameStore>()(
       },
 
       syncOfficialClubNames: () => {
+        const state = get();
         const freshDb = generateBrazilDatabase();
         const freshEuropean = generateEuropeanClubs();
         const freshGlobal = generateGlobalClubs();
         const rawCombined = { ...freshDb.clubs, ...freshEuropean, ...freshGlobal };
         const patchedClubs = applyRealWorldData(applyRosterPatch2026(rawCombined));
-        set({ 
+        const migrateClubId = (clubId: string) => {
+          const resolved = resolveLegacyClubId(clubId) || clubId;
+          return patchedClubs[resolved] ? resolved : 'brasil_pel';
+        };
+        set({
           clubs: patchedClubs,
           rosterPatchVersion: ROSTER_PATCH_2026.version,
-            realWorldVersion: REAL_WORLD_VERSION,
+          realWorldVersion: REAL_WORLD_VERSION,
+          playerProfile: state.playerProfile
+            ? { ...state.playerProfile, clubId: migrateClubId(state.playerProfile.clubId) }
+            : state.playerProfile,
+          managerProfile: state.managerProfile
+            ? { ...state.managerProfile, clubId: migrateClubId(state.managerProfile.clubId) }
+            : state.managerProfile,
           lastSavedAt: new Date().toISOString(),
         });
       },
@@ -776,16 +819,18 @@ export const useGameStore = create<GameStore>()(
         const player = state.playerProfile;
         if (!player) return { success: false, message: 'Apenas no Modo Jogador.' };
 
-        const existingSponsors = player.sponsors || [];
-        if (existingSponsors.some((s) => s.id === contract.id)) {
-          return { success: false, message: 'Você já possui contrato ativo com esta marca!' };
-        }
+        // Oferta canônica do catálogo: valores vindos da UI não são confiáveis.
+        const offer = SPONSOR_OFFERS.find((o) => o.id === contract.id);
+        if (!offer) return { success: false, message: 'Oferta de patrocínio desconhecida.' };
+
+        const eligibility = checkSponsorEligibility(offer, player);
+        if (!eligibility.ok) return { success: false, message: eligibility.message };
 
         set({
           playerProfile: {
             ...player,
-            sponsors: [...existingSponsors, contract],
-            reputation: Math.min(100, player.reputation + 4),
+            sponsors: [...(player.sponsors || []), { ...offer }],
+            reputation: Math.min(100, player.reputation + 2),
           },
           newsFeed: [
             {
@@ -793,8 +838,8 @@ export const useGameStore = create<GameStore>()(
               week: state.currentWeek,
               seasonYear: state.seasonYear,
               category: 'achievement',
-              headline: `${player.name} assina contrato com a marca ${contract.brandName}!`,
-              body: `O atleta agora recebe R$ ${contract.weeklyPay}/semana mais bônus de R$ ${contract.goalBonus} por gol marcado.`,
+              headline: `${player.name} assina contrato com a marca ${offer.brandName}!`,
+              body: `O atleta agora recebe R$ ${offer.weeklyPay}/semana mais bônus de R$ ${offer.goalBonus} por gol marcado.`,
               clubId: player.clubId,
             },
             ...state.newsFeed,
@@ -802,51 +847,64 @@ export const useGameStore = create<GameStore>()(
           lastSavedAt: new Date().toISOString(),
         });
         if (!state.isGuest) get().syncWithSupabase();
-        return { success: true, message: `Contrato assinado com ${contract.brandName}! R$ ${contract.weeklyPay}/sem + R$ ${contract.goalBonus}/gol.` };
+        return { success: true, message: `Contrato assinado com ${offer.brandName}! R$ ${offer.weeklyPay}/sem + R$ ${offer.goalBonus}/gol.` };
       },
 
-      applyMinigameResult: ({ goalsScored, assistsProvided, ratingBonus, isMatchClutch, trainingSkill }) => {
+      applyMinigameResult: ({ trainingSkill }) => {
         const state = get();
         const player = state.playerProfile;
-        if (!player) return;
+        if (!player) return { success: false, message: 'Apenas no Modo Jogador.', remainingThisWeek: 0 };
 
-        const updatedStats = { ...player.stats };
-        const hasImpact = (goalsScored > 0) || ((assistsProvided || 0) > 0);
-        const updatedMorale = Math.min(100, player.morale + (hasImpact ? 8 : 2));
-        const updatedRep = Math.min(100, player.reputation + (hasImpact ? 4 : 1));
-        const updatedAttrs = { ...player.attributes };
+        // Minigame de treino NÃO gera gol/assistência de carreira: só treina
+        // atributo, com limite semanal de ganhos (anti-farm).
+        const sameWeek =
+          player.trainingGainsWeek === state.currentWeek &&
+          player.trainingGainsSeasonYear === state.seasonYear;
+        const gainsThisWeek = sameWeek ? (player.trainingGainsThisWeek || 0) : 0;
+        const remaining = Math.max(0, TRAINING_WEEKLY_GAIN_LIMIT - gainsThisWeek);
 
-        if (assistsProvided && assistsProvided > 0) {
-          updatedStats.assists = (updatedStats.assists || 0) + assistsProvided;
+        const attributeKey = trainingSkill ? TRAINING_SKILL_TO_ATTRIBUTE[trainingSkill] : undefined;
+        if (!attributeKey) {
+          return { success: false, message: 'Treino sem fundamento válido.', remainingThisWeek: remaining };
+        }
+        if (remaining <= 0) {
+          return {
+            success: false,
+            message: `Limite semanal de treino atingido (${TRAINING_WEEKLY_GAIN_LIMIT} ganhos). Volte na próxima semana.`,
+            remainingThisWeek: 0,
+          };
         }
 
-        if (goalsScored > 0) {
-          updatedStats.goals = (updatedStats.goals || 0) + goalsScored;
+        const updatedAttrs = { ...player.attributes } as unknown as Record<string, number | undefined>;
+        const currentValue = updatedAttrs[attributeKey] || 50;
+        const cap = trainingAttributeCap(player.potential || 90);
+        if (currentValue >= cap) {
+          return {
+            success: false,
+            message: `Atributo já no teto de treino (${cap}). Evolua jogando partidas.`,
+            remainingThisWeek: remaining,
+          };
         }
-
-        if (isMatchClutch && hasImpact) {
-          updatedStats.averageRating = Math.min(10.0, Number((updatedStats.averageRating + ratingBonus).toFixed(1)));
-        }
-
-        if (trainingSkill) {
-          if (trainingSkill === 'shooting') updatedAttrs.shooting = Math.min(99, updatedAttrs.shooting + 1);
-          if (trainingSkill === 'passing') updatedAttrs.passing = Math.min(99, updatedAttrs.passing + 1);
-          if (trainingSkill === 'dribbling') updatedAttrs.dribbling = Math.min(99, updatedAttrs.dribbling + 1);
-          if (trainingSkill === 'pace') updatedAttrs.pace = Math.min(99, updatedAttrs.pace + 1);
-        }
+        updatedAttrs[attributeKey] = Math.min(cap, currentValue + 1);
 
         set({
           playerProfile: {
             ...player,
-            stats: updatedStats,
-            morale: updatedMorale,
-            reputation: updatedRep,
-            attributes: updatedAttrs,
-            overall: calculateOverall(player.position, updatedAttrs),
+            attributes: updatedAttrs as unknown as PlayerAttributes,
+            overall: calculateOverall(player.position, updatedAttrs as unknown as PlayerAttributes),
+            morale: Math.min(100, player.morale + 2),
+            trainingGainsWeek: state.currentWeek,
+            trainingGainsSeasonYear: state.seasonYear,
+            trainingGainsThisWeek: gainsThisWeek + 1,
           },
           lastSavedAt: new Date().toISOString(),
         });
         if (!state.isGuest) get().syncWithSupabase();
+        return {
+          success: true,
+          message: `Treino rendeu +1 em ${attributeKey}. Restam ${remaining - 1} ganho(s) de treino nesta semana.`,
+          remainingThisWeek: remaining - 1,
+        };
       },
 
       dismissControversy: () => set({ pendingControversy: undefined }),
@@ -943,14 +1001,69 @@ export const useGameStore = create<GameStore>()(
         const offer = state.pendingTransferOffer;
         if (!offer) return;
 
+        const targetClub = state.clubs[offer.fromClubId];
+        // Proposta só vale dentro da janela e para clube de verdade (sem seleção).
+        if (!targetClub || targetClub.isNationalTeam || !isTransferWindowOpen(state.currentWeek)) {
+          set({ pendingTransferOffer: undefined });
+          return;
+        }
+
         if (state.mode === 'player' && state.playerProfile) {
+          const profile = state.playerProfile;
+          const oldClub = state.clubs[profile.clubId];
+          if (!oldClub || oldClub.id === targetClub.id) {
+            set({ pendingTransferOffer: undefined });
+            return;
+          }
+
           const updatedPlayer = {
-            ...state.playerProfile,
-            clubId: offer.fromClubId,
+            ...profile,
+            clubId: targetClub.id,
             isYouthTeam: false,
             weeklyWage: offer.weeklyWageOffer,
-            bankBalance: state.playerProfile.bankBalance + offer.signingBonus,
-            reputation: Math.min(99, state.playerProfile.reputation + 6),
+            bankBalance: profile.bankBalance + offer.signingBonus,
+            reputation: Math.min(99, profile.reputation + 6),
+          };
+
+          // Move o atleta de verdade: sai do elenco/base do clube antigo
+          // (sem fantasma marcando pelo clube anterior) e entra no novo.
+          const userEntry: Player = {
+            id: profile.id,
+            name: profile.name,
+            nickname: profile.nickname,
+            age: profile.age,
+            position: profile.position,
+            attributes: profile.attributes,
+            overall: profile.overall,
+            potential: profile.potential,
+            energy: profile.energy,
+            morale: profile.morale,
+            marketValue: 1500000,
+            wage: offer.weeklyWageOffer,
+            contractWeeks: offer.contractDurationYears * 48,
+            isYouth: false,
+            jerseyNumber: profile.jerseyNumber,
+            stats: {
+              goals: profile.stats?.goals || 0,
+              assists: profile.stats?.assists || 0,
+              matches: profile.stats?.matchesPlayed || 0,
+              averageRating: profile.stats?.averageRating || 6.0,
+            },
+          };
+          const stripUser = (list: Player[] | undefined) => (list || []).filter((pl) => pl.id !== profile.id);
+          const updatedClubs = {
+            ...state.clubs,
+            [oldClub.id]: {
+              ...oldClub,
+              roster: stripUser(oldClub.roster),
+              youthRoster: stripUser(oldClub.youthRoster),
+              lineup: (oldClub.lineup || []).filter((id) => id !== profile.id),
+            },
+            [targetClub.id]: {
+              ...targetClub,
+              roster: [...stripUser(targetClub.roster), userEntry],
+              youthRoster: stripUser(targetClub.youthRoster),
+            },
           };
 
           const newsItem: NewsItem = {
@@ -958,10 +1071,10 @@ export const useGameStore = create<GameStore>()(
             week: state.currentWeek,
             seasonYear: state.seasonYear,
             category: 'club',
-            headline: `BOMBA NO MERCADO! ${updatedPlayer.name} assina com o ${offer.fromClubName}!`,
-            body: `Em uma das transferências mais comentadas da janela, o ${offer.fromClubName} confirmou a chegada do atleta com luvas de R$ ${offer.signingBonus.toLocaleString('pt-BR')} e contrato de ${offer.contractDurationYears} temporadas.`,
+            headline: `BOMBA NO MERCADO! ${updatedPlayer.name} assina com o ${targetClub.name}!`,
+            body: `Em uma das transferências mais comentadas da janela, o ${targetClub.name} confirmou a chegada do atleta com luvas de R$ ${offer.signingBonus.toLocaleString('pt-BR')} e contrato de ${offer.contractDurationYears} temporadas.`,
             imageUrl: '/images/news/mercado.webp',
-            imageCaption: `${updatedPlayer.name} veste o manto do ${offer.fromClubName} em apresentação oficial`,
+            imageCaption: `${updatedPlayer.name} veste o manto do ${targetClub.name} em apresentação oficial`,
             portalName: 'GE Globo Esporte',
             authorName: 'André Rizek',
             likesCount: 5200,
@@ -969,14 +1082,16 @@ export const useGameStore = create<GameStore>()(
           };
 
           set({
+            clubs: updatedClubs,
             playerProfile: updatedPlayer,
             pendingTransferOffer: undefined,
             newsFeed: [newsItem, ...state.newsFeed],
+            lastSavedAt: new Date().toISOString(),
           });
         } else if (state.mode === 'manager' && state.managerProfile) {
           const updatedManager = {
             ...state.managerProfile,
-            clubId: offer.fromClubId,
+            clubId: targetClub.id,
             reputation: Math.min(99, state.managerProfile.reputation + 5),
           };
 
@@ -985,8 +1100,8 @@ export const useGameStore = create<GameStore>()(
             week: state.currentWeek,
             seasonYear: state.seasonYear,
             category: 'club',
-            headline: `NOVO COMANDANTE! ${updatedManager.name} assume a prancheta do ${offer.fromClubName}!`,
-            body: `A diretoria agiu rápido no mercado e anunciou ${updatedManager.name} para liderar o novo projeto na Série ${offer.division}.`,
+            headline: `NOVO COMANDANTE! ${updatedManager.name} assume a prancheta do ${targetClub.name}!`,
+            body: `A diretoria agiu rápido no mercado e anunciou ${updatedManager.name} para liderar o novo projeto.`,
             imageUrl: '/images/news/coletiva.webp',
             imageCaption: 'Apresentação do novo treinador em coletiva de imprensa',
             portalName: 'UOL Esporte',
@@ -999,6 +1114,7 @@ export const useGameStore = create<GameStore>()(
             managerProfile: updatedManager,
             pendingTransferOffer: undefined,
             newsFeed: [newsItem, ...state.newsFeed],
+            lastSavedAt: new Date().toISOString(),
           });
         }
 
@@ -1008,41 +1124,70 @@ export const useGameStore = create<GameStore>()(
       },
 
       rejectTransferOffer: () => {
+        // Recusar não libera sondagem imediata: o cooldown da sondagem vale.
         set({ pendingTransferOffer: undefined });
       },
 
       triggerTransferOffer: () => {
         const state = get();
-        const currentClubId = state.mode === 'player' ? state.playerProfile?.clubId : state.managerProfile?.clubId;
-        const currentClub = currentClubId ? state.clubs[currentClubId] : null;
-        
-        // Clubes candidatos de divisão igual ou superior
-        const candidateClubs = Object.values(state.clubs).filter((c) => {
-          if (c.id === currentClubId) return false;
-          if (!currentClub) return true;
-          const rank: Record<Division, number> = {
-            A: 4, B: 3, C: 2, D: 1, EUROPA: 5,
-            PL: 5, CHAMPIONSHIP: 4,
-            LALIGA: 5, SEGUNDA_ESP: 4,
-            SERIE_A_ITA: 5, SERIE_B_ITA: 4,
-            BUNDESLIGA: 5, BUNDESLIGA_2: 4,
-            LIGUE_1: 5, LIGUE_2: 4,
-            MLS: 4, SAUDI_PRO: 5, PORTUGAL: 5, HOLANDA: 4, ARGENTINA: 4, MEXICO: 4, SELECOES: 5, MUNDO: 4,
+        if (state.pendingTransferOffer) {
+          return { success: true, message: 'Você já tem uma proposta na mesa.' };
+        }
+        if (!isTransferWindowOpen(state.currentWeek)) {
+          return {
+            success: false,
+            message: 'Janela de transferências fechada. Sondagens só nas semanas 1–6 e 22–26.',
           };
-          return (rank[c.division] || 1) >= (rank[currentClub.division] || 1);
+        }
+        const nowAbs = absoluteWeek(state.seasonYear, state.currentWeek);
+        if (state.lastTransferProbeWeek !== undefined && state.lastTransferProbeSeasonYear !== undefined) {
+          const lastAbs = absoluteWeek(state.lastTransferProbeSeasonYear, state.lastTransferProbeWeek);
+          const wait = TRANSFER_PROBE_COOLDOWN_WEEKS - (nowAbs - lastAbs);
+          if (wait > 0) {
+            return {
+              success: false,
+              message: `Seu empresário já sondou o mercado há pouco. Nova sondagem em ${wait} semana(s).`,
+            };
+          }
+        }
+
+        const isPlayerMode = state.mode === 'player' && !!state.playerProfile;
+        const currentClubId = isPlayerMode ? state.playerProfile?.clubId : state.managerProfile?.clubId;
+        const currentClub = currentClubId ? state.clubs[currentClubId] : undefined;
+        const athleteOverall = isPlayerMode
+          ? (state.playerProfile?.overall || 50)
+          : (state.managerProfile?.reputation || 50);
+        const currentWage = isPlayerMode ? (state.playerProfile?.weeklyWage || 1200) : 0;
+
+        // Só clubes com interesse real: nível compatível com o OVR, sem
+        // seleção nacional e com teto salarial acima do salário atual.
+        // No modo treinador, o "OVR" é a reputação e não há salário em jogo.
+        const candidates = Object.values(state.clubs).filter((club) => {
+          if (currentClub && divisionRank(club.division) < divisionRank(currentClub.division)) return false;
+          const interest = checkClubInterest(club, {
+            overall: athleteOverall,
+            weeklyWage: isPlayerMode ? currentWage : 0,
+            currentClubId,
+          });
+          return interest.interested;
         });
 
-        const targetClub = candidateClubs[Math.floor(Math.random() * candidateClubs.length)] || state.clubs['rma'] || state.clubs['fla'];
-        if (!targetClub) return;
+        // A sondagem consome o cooldown mesmo sem proposta (anti-reroll).
+        const probeStamp = {
+          lastTransferProbeWeek: state.currentWeek,
+          lastTransferProbeSeasonYear: state.seasonYear,
+        };
 
-        const isEuropaTarget = targetClub.division === 'EUROPA';
-        const currentWage = state.playerProfile?.weeklyWage || 15000;
-        const offerWage = isEuropaTarget
-          ? Math.round(Math.max(currentWage * 2.8, 120000 + Math.random() * 250000))
-          : Math.round(currentWage * (1.6 + Math.random() * 0.8));
-        const signingBonus = Math.round(offerWage * (isEuropaTarget ? (14 + Math.random() * 16) : (8 + Math.random() * 10)));
+        if (candidates.length === 0) {
+          set(probeStamp);
+          return {
+            success: false,
+            message: 'Nenhum clube demonstrou interesse agora. Suba seu OVR/reputação e tente na próxima janela.',
+          };
+        }
 
-        const divisionLabel = isEuropaTarget ? 'Champions League / Europa' : `Série ${targetClub.division}`;
+        const targetClub = candidates[Math.floor(Math.random() * candidates.length)];
+        const offerWage = isPlayerMode ? offeredWageFor(targetClub, currentWage) : 0;
         const offer: TransferOffer = {
           id: `offer-${Date.now()}`,
           fromClubId: targetClub.id,
@@ -1052,15 +1197,14 @@ export const useGameStore = create<GameStore>()(
           secondaryColor: targetClub.secondaryColor,
           shortName: targetClub.shortName,
           weeklyWageOffer: offerWage,
-          signingBonus,
-          contractDurationYears: isEuropaTarget ? 4 : 3,
-          roleOffered: isEuropaTarget ? 'Estrela Internacional' : 'Titular Absoluto',
-          reason: isEuropaTarget
-            ? `Olheiros e diretoria do ${targetClub.name} enviaram uma comitiva ao Brasil após analisarem seus dados e enxergam em você o próximo astro do futebol mundial na Champions League.`
-            : `A diretoria e comissão técnica do ${targetClub.name} monitoram suas atuações de destaque e enxergam em você a peça que faltava para os objetivos do clube na ${divisionLabel}.`,
+          signingBonus: isPlayerMode ? signingBonusFor(offerWage) : 0,
+          contractDurationYears: divisionRank(targetClub.division) >= 5 ? 4 : 3,
+          roleOffered: divisionRank(targetClub.division) >= 5 ? 'Estrela Internacional' : 'Titular Absoluto',
+          reason: `A diretoria e comissão técnica do ${targetClub.name} monitoram suas atuações e enxergam em você a peça que faltava para os objetivos do clube.`,
         };
 
-        set({ pendingTransferOffer: offer });
+        set({ pendingTransferOffer: offer, ...probeStamp });
+        return { success: true, message: `Proposta do ${targetClub.name} na mesa!` };
       },
 
       setPlanTier: (tier: 'free' | 'pro') => {
@@ -1114,9 +1258,16 @@ export const useGameStore = create<GameStore>()(
         const needsPatchOnCreate =
           state.rosterPatchVersion !== ROSTER_PATCH_2026.version ||
           ['rma', 'mci', 'bar'].some((id) => rawClubs[id]?.roster?.some((p) => !p.id.includes('-star-') && p.overall < 70));
-        const availableClubs = needsPatchOnCreate ? applyRosterPatch2026(rawClubs) : rawClubs;
+        // Mundo limpo mesmo se a carreira nasce de save antigo sem passar
+        // pela migração do dashboard; clube legado escolhido vira o equivalente.
+        const availableClubs = applyRealWorldData(
+          needsPatchOnCreate ? applyRosterPatch2026(rawClubs) : rawClubs
+        );
 
-        const club = availableClubs[clubId] || Object.values(availableClubs)[0];
+        // Clube legado de save antigo vira o equivalente no mundo limpo e
+        // o gate free/pro valida na store: free só começa na Série D,
+        // mesmo se a busca da UI entregar um gigante (ex.: Real Madrid).
+        const club = resolveStartingClub(availableClubs, resolveLegacyClubId(clubId) || clubId, state.planTier) || Object.values(availableClubs)[0];
         const archetypeDef = getLegendArchetype(legendArchetype);
 
         // 1. Calibração do Overall pela Idade Inicial (14 Atributos Oficiais)
@@ -1461,10 +1612,12 @@ export const useGameStore = create<GameStore>()(
           },
         };
 
-        // Gera calendário se ainda não existir
-        const cal = (state.allFixtures && state.allFixtures.length > 0)
-          ? { leagues: state.leagues, copaDoBrasil: state.copaDoBrasil, sub20Tournament: state.sub20Tournament, allFixtures: state.allFixtures }
-          : generateAnnualCalendar(updatedClubs, 2026);
+        // Calendário novo da carreira (não herda fixtures da anterior), com
+        // partida do usuário garantida na semana 1 — base Sub-20 inclusa.
+        const cal = generateAnnualCalendar(updatedClubs, 2026, {
+          userClubId: club.id,
+          isYouthTeam: playerProfile.isYouthTeam,
+        });
 
         const initialMissions = generateFlashMissions('player', playerProfile.position, false);
         const initialRivalry = initializeSeasonRivalry(2026, 'player', club, updatedClubs);
@@ -1518,9 +1671,16 @@ export const useGameStore = create<GameStore>()(
         const needsPatchOnCreate =
           state.rosterPatchVersion !== ROSTER_PATCH_2026.version ||
           ['rma', 'mci', 'bar'].some((id) => rawClubs[id]?.roster?.some((p) => !p.id.includes('-star-') && p.overall < 70));
-        const availableClubs = needsPatchOnCreate ? applyRosterPatch2026(rawClubs) : rawClubs;
+        // Mundo limpo mesmo se a carreira nasce de save antigo sem passar
+        // pela migração do dashboard; clube legado escolhido vira o equivalente.
+        const availableClubs = applyRealWorldData(
+          needsPatchOnCreate ? applyRosterPatch2026(rawClubs) : rawClubs
+        );
 
-        const club = availableClubs[clubId] || Object.values(availableClubs)[0];
+        // Clube legado de save antigo vira o equivalente no mundo limpo e
+        // o gate free/pro valida na store: free só começa na Série D,
+        // mesmo se a busca da UI entregar um gigante (ex.: Real Madrid).
+        const club = resolveStartingClub(availableClubs, resolveLegacyClubId(clubId) || clubId, state.planTier) || Object.values(availableClubs)[0];
 
         // Arquétipos conferem bônus iniciais
         let initialBoard = 80;
@@ -1621,9 +1781,11 @@ export const useGameStore = create<GameStore>()(
           },
         };
 
-        const cal = (state.allFixtures && state.allFixtures.length > 0)
-          ? { leagues: state.leagues, copaDoBrasil: state.copaDoBrasil, sub20Tournament: state.sub20Tournament, allFixtures: state.allFixtures }
-          : generateAnnualCalendar(clubsWithManagerFormation, 2026);
+        // Calendário novo da carreira, com partida do clube na semana 1.
+        const cal = generateAnnualCalendar(clubsWithManagerFormation, 2026, {
+          userClubId: club.id,
+          isYouthTeam: false,
+        });
 
         const initialMissions = generateFlashMissions('manager', 'ATA', false);
         const initialRivalry = initializeSeasonRivalry(2026, 'manager', clubsWithManagerFormation[club.id], clubsWithManagerFormation);
@@ -1940,27 +2102,75 @@ export const useGameStore = create<GameStore>()(
       },
 
       buyPlayerForClub: (targetClubId, player, fee) => {
-        const { clubs, newsFeed, seasonYear, currentWeek } = get();
-        const club = clubs[targetClubId];
-        if (!club) return { success: false, message: 'Clube não encontrado.' };
-        if (club.budget < fee) {
-          return { 
-            success: false, 
-            message: `Orçamento insuficiente! Você precisa de R$ ${fee.toLocaleString('pt-BR')} e o clube tem R$ ${club.budget.toLocaleString('pt-BR')}.` 
+        const state = get();
+        const { clubs, newsFeed, seasonYear, currentWeek } = state;
+        const buyer = clubs[targetClubId];
+        if (!buyer) return { success: false, message: 'Clube não encontrado.' };
+
+        // Registro canônico: elenco do vendedor ou catálogo de agentes livres.
+        // O objeto vindo da UI (valor/OVR adulterável) nunca é a fonte.
+        let seller: Club | null = null;
+        let canonical: Player | undefined;
+        for (const club of Object.values(clubs)) {
+          const found = [...(club.roster || []), ...(club.youthRoster || [])].find((pl) => pl.id === player.id);
+          if (found) {
+            seller = club;
+            canonical = found;
+            break;
+          }
+        }
+        const isFreeAgent = !canonical;
+        if (isFreeAgent) {
+          canonical = FREE_AGENTS.find((pl) => pl.id === player.id);
+        }
+        if (!canonical) {
+          return { success: false, message: 'Jogador não está no mercado (já foi negociado ou não existe).' };
+        }
+
+        const check = checkManagerBuy({
+          buyer,
+          seller,
+          player: canonical,
+          fee,
+          week: currentWeek,
+          alreadySignedFreeAgent: isFreeAgent && (state.signedFreeAgentIds || []).includes(canonical.id),
+        });
+        if (!check.ok) return { success: false, message: check.message };
+
+        const signedPlayer: Player = {
+          ...canonical,
+          isYouth: false,
+          contractWeeks: 96,
+          // Agente livre ganha valor de mercado ao assinar (não sai de graça depois).
+          marketValue: canonical.marketValue > 0
+            ? canonical.marketValue
+            : calculateMarketValue(canonical.overall, canonical.potential, canonical.age),
+        };
+        const updatedClubs: Record<string, Club> = {
+          ...clubs,
+          [buyer.id]: {
+            ...buyer,
+            budget: buyer.budget - fee,
+            roster: [...(buyer.roster || []), signedPlayer],
+          },
+        };
+        if (seller) {
+          // Sai do vendedor de verdade (sem clone) e o vendedor recebe o valor.
+          updatedClubs[seller.id] = {
+            ...seller,
+            budget: seller.budget + fee,
+            roster: (seller.roster || []).filter((pl) => pl.id !== canonical!.id),
+            youthRoster: (seller.youthRoster || []).filter((pl) => pl.id !== canonical!.id),
+            lineup: (seller.lineup || []).filter((id) => id !== canonical!.id),
           };
         }
 
-        const updatedBudget = club.budget - fee;
-        const newPlayer: Player = {
-          ...player,
-          id: `transf-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-        };
-        const updatedRoster = [...club.roster, newPlayer];
-
         const newsItem: NewsItem = {
           id: `news-transf-${Date.now()}`,
-          headline: `💣 BOMBA NO MERCADO! ${club.name} anuncia a contratação de ${player.name}!`,
-          body: `O clube desembolsou R$ ${fee.toLocaleString('pt-BR')} para reforçar seu elenco com o atleta de overall ${player.overall}.`,
+          headline: `💣 BOMBA NO MERCADO! ${buyer.name} anuncia a contratação de ${canonical.name}!`,
+          body: seller
+            ? `O clube desembolsou R$ ${fee.toLocaleString('pt-BR')} junto ao ${seller.name} para reforçar seu elenco com o atleta de overall ${canonical.overall}.`
+            : `Agente livre, o atleta de overall ${canonical.overall} assinou com luvas de R$ ${fee.toLocaleString('pt-BR')}.`,
           category: 'transfer',
           week: currentWeek,
           seasonYear: seasonYear || 2026,
@@ -1968,21 +2178,17 @@ export const useGameStore = create<GameStore>()(
         };
 
         set({
-          clubs: {
-            ...clubs,
-            [targetClubId]: {
-              ...club,
-              budget: updatedBudget,
-              roster: updatedRoster,
-            },
-          },
+          clubs: updatedClubs,
+          signedFreeAgentIds: isFreeAgent
+            ? [...(state.signedFreeAgentIds || []), canonical.id]
+            : state.signedFreeAgentIds,
           newsFeed: [newsItem, ...(newsFeed || [])],
           lastSavedAt: new Date().toISOString(),
         });
 
-        return { 
-          success: true, 
-          message: `Contratação de ${player.name} confirmada por R$ ${fee.toLocaleString('pt-BR')}!` 
+        return {
+          success: true,
+          message: `Contratação de ${canonical.name} confirmada por R$ ${fee.toLocaleString('pt-BR')}!`,
         };
       },
 
@@ -1991,11 +2197,11 @@ export const useGameStore = create<GameStore>()(
         const club = clubs[clubId];
         if (!club) return { success: false, message: 'Clube não encontrado.' };
 
-        const playerToSell = club.roster.find((p) => p.id === playerId);
+        const playerToSell = (club.roster || []).find((pl) => pl.id === playerId);
         if (!playerToSell) return { success: false, message: 'Jogador não encontrado no elenco.' };
 
-        const updatedRoster = club.roster.filter((p) => p.id !== playerId);
-        const updatedBudget = club.budget + fee;
+        const check = checkManagerSell({ club, player: playerToSell, fee, week: currentWeek });
+        if (!check.ok) return { success: false, message: check.message };
 
         const newsItem: NewsItem = {
           id: `news-sold-${Date.now()}`,
@@ -2012,17 +2218,18 @@ export const useGameStore = create<GameStore>()(
             ...clubs,
             [clubId]: {
               ...club,
-              budget: updatedBudget,
-              roster: updatedRoster,
+              budget: club.budget + fee,
+              roster: (club.roster || []).filter((pl) => pl.id !== playerId),
+              lineup: (club.lineup || []).filter((id) => id !== playerId),
             },
           },
           newsFeed: [newsItem, ...(newsFeed || [])],
           lastSavedAt: new Date().toISOString(),
         });
 
-        return { 
-          success: true, 
-          message: `${playerToSell.name} foi vendido com sucesso por R$ ${fee.toLocaleString('pt-BR')}!` 
+        return {
+          success: true,
+          message: `${playerToSell.name} foi vendido com sucesso por R$ ${fee.toLocaleString('pt-BR')}!`,
         };
       },
 
@@ -2108,8 +2315,10 @@ export const useGameStore = create<GameStore>()(
         // sem coletiva/dilema novo e sem sync a cada semana (só no fim).
         const silent = Boolean(options?.silent);
 
-        // 1. CHECAGEM DE VIRADA DE TEMPORADA (Após a semana 48)
-        if (state.currentWeek >= 48) {
+        // 1. VIRADA DE TEMPORADA: a semana 48 é simulada como qualquer outra
+        // (final do Mundial de Seleções); só depois dela (semana 49) a
+        // temporada encerra, com todas as tabelas completas.
+        if (state.currentWeek > 48) {
           const { nextState } = processSeasonEnd(state);
           set(silent ? { ...nextState, seasonSummaryModalOpen: false } : nextState);
           if (!state.isGuest && !silent) {
@@ -2257,17 +2466,15 @@ export const useGameStore = create<GameStore>()(
             (updatedPlayerProfile.staff?.press?.weeklyCost || 0)
           );
 
-          // Rendimentos de Patrocínio
-          let sponsorWeeklyIncome = 0;
-          const userGoalsThisWeek = userClubMatch 
+          // Rendimentos de Patrocínio: 1 contrato pago por categoria
+          // (saves antigos com vários da mesma categoria não somam tudo).
+          const userGoalsThisWeek = userClubMatch
             ? (userClubMatch.scorers || []).filter((s) => s.playerId === updatedPlayerProfile?.id).length
             : 0;
+          const sponsorIncome = sponsorWeeklyIncome(updatedPlayerProfile.sponsors, userGoalsThisWeek);
 
           const updatedSponsors = (updatedPlayerProfile.sponsors || [])
-            .map((s) => {
-              sponsorWeeklyIncome += s.weeklyPay + (s.goalBonus * userGoalsThisWeek);
-              return { ...s, weeksRemaining: s.weeksRemaining - 1 };
-            })
+            .map((s) => ({ ...s, weeksRemaining: s.weeksRemaining - 1 }))
             .filter((s) => s.weeksRemaining > 0);
 
           // Desgaste da Chuteira
@@ -2287,7 +2494,7 @@ export const useGameStore = create<GameStore>()(
             updatedEnergy = Math.min(100, updatedEnergy + 12);
           }
 
-          const netWeeklyEarnings = effectiveWeeklyWage + sponsorWeeklyIncome - staffWeeklyCost;
+          const netWeeklyEarnings = effectiveWeeklyWage + sponsorIncome - staffWeeklyCost;
 
           // Progressão da Disputa pela Vaga (Reserva -> Titular -> Estrela)
           let currentContention = updatedPlayerProfile.starterContention ?? 50;
@@ -2483,7 +2690,7 @@ export const useGameStore = create<GameStore>()(
         }
 
         const nextWeek = state.currentWeek + 1;
-        const isTransferWindowOpen = (nextWeek >= 1 && nextWeek <= 6) || (nextWeek >= 22 && nextWeek <= 26);
+        const windowOpenNextWeek = isTransferWindowOpen(nextWeek);
         const nextFlashMissions = generateFlashMissions(
           state.mode,
           updatedPlayerProfile?.position || 'ATA',
@@ -2525,8 +2732,37 @@ export const useGameStore = create<GameStore>()(
               morale: Math.min(100, updatedPlayerProfile.morale + resSpecial.bonusMorale),
             };
           }
-          if (resSpecial.transferOfferToTrigger) {
-            newTransferOffer = resSpecial.transferOfferToTrigger;
+          if (resSpecial.transferOfferToTrigger && !newTransferOffer) {
+            // Olheiro não fura as regras: proposta só na janela, com
+            // interesse real do clube pelo OVR e respeitando o cooldown.
+            const scoutOffer = resSpecial.transferOfferToTrigger;
+            const scoutClub = state.clubs[scoutOffer.fromClubId];
+            const cooldownActive =
+              state.lastTransferProbeWeek !== undefined &&
+              state.lastTransferProbeSeasonYear !== undefined &&
+              absoluteWeek(state.seasonYear, state.currentWeek) -
+                absoluteWeek(state.lastTransferProbeSeasonYear, state.lastTransferProbeWeek) <
+                TRANSFER_PROBE_COOLDOWN_WEEKS;
+            const scoutInterest = scoutClub && updatedPlayerProfile
+              ? checkClubInterest(scoutClub, {
+                  overall: updatedPlayerProfile.overall,
+                  weeklyWage: updatedPlayerProfile.weeklyWage,
+                  currentClubId: updatedPlayerProfile.clubId,
+                }).interested
+              : false;
+            if (scoutClub && scoutInterest && !cooldownActive && isTransferWindowOpen(nextWeek)) {
+              const scoutWage = offeredWageFor(scoutClub, updatedPlayerProfile?.weeklyWage || 1200);
+              newTransferOffer = {
+                ...scoutOffer,
+                fromClubName: scoutClub.name,
+                division: scoutClub.division,
+                primaryColor: scoutClub.primaryColor,
+                secondaryColor: scoutClub.secondaryColor,
+                shortName: scoutClub.shortName,
+                weeklyWageOffer: scoutWage,
+                signingBonus: signingBonusFor(scoutWage),
+              };
+            }
           }
         }
 
@@ -2629,7 +2865,7 @@ export const useGameStore = create<GameStore>()(
 
         set({
           currentWeek: nextWeek,
-          transferWindowStatus: isTransferWindowOpen ? 'open' : 'closed',
+          transferWindowStatus: windowOpenNextWeek ? 'open' : 'closed',
           clubs: healedClubs,
           allFixtures: updatedFixtures,
           leagues: updatedLeagues,
@@ -2640,7 +2876,10 @@ export const useGameStore = create<GameStore>()(
           managerProfile: updatedManagerProfile,
           pendingControversy: nextPendingControversy,
           pendingDilemma: nextDilemma,
-          pendingTransferOffer: newTransferOffer,
+          // Proposta expira quando a janela fecha.
+          pendingTransferOffer: isTransferWindowOpen(nextWeek) ? newTransferOffer : undefined,
+          // Partida da semana resolvida: snapshot ao vivo não sobrevive.
+          liveMatchSnapshot: undefined,
           recentDilemmaIds: updatedRecentDilemmas,
           recentNewsTemplates: updatedRecentTemplates,
           flashMissions: nextFlashMissions,
@@ -2732,8 +2971,10 @@ export const useGameStore = create<GameStore>()(
               matchesSimulated += Math.max(0, playedAfter - playedBefore);
               preEnd = stateAfterWeek;
             } else {
+              // Virada de ano (advance na semana 49): não é semana simulada.
+              // A semana 48 já foi contada no avanço anterior, quando ela é
+              // jogada como qualquer outra (calendário de 48 semanas).
               completedSeason = true;
-              weeksSimulated += 1; // a semana da virada também foi pulada
             }
 
             // Progresso + respiro para a UI (celular não trava): 2 semanas

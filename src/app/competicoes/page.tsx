@@ -4,7 +4,13 @@ import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Division, CompetitionType } from '@/types/game';
 import { DIVISION_TABS, DIVISION_COMPETITION } from '@/data/divisionTabs';
-import { REAL_COMPETITIONS } from '@/data/realWorldSeed';
+import {
+  allGroupStandings,
+  competitionChampion,
+  fixtureSideLabel,
+  KNOCKOUT_STAGES,
+  STAGE_LABEL,
+} from '@/engine/calendar';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -24,7 +30,7 @@ import {
 export default function CompeticoesPage() {
   const leagues = useGameStore((s) => s.leagues);
   const sub20Tournament = useGameStore((s) => s.sub20Tournament);
-  const copaDoBrasil = useGameStore((s) => s.copaDoBrasil);
+  const allFixtures = useGameStore((s) => s.allFixtures || []);
   const topScorers = useGameStore((s) => s.topScorers);
   const clubs = useGameStore((s) => s.clubs);
   const seasonYear = useGameStore((s) => s.seasonYear);
@@ -46,12 +52,46 @@ export default function CompeticoesPage() {
     DIVISION_COMPETITION[activeTab];
 
   const currentScorers = topScorers?.[compKey] || [];
-  const libertadoresStandings = (REAL_COMPETITIONS['libertadores'] || [])
-    .map((id) => clubs[id]).filter(Boolean)
-    .map((club) => ({ clubId: club.id, clubName: club.name, shortName: club.shortName, primaryColor: club.primaryColor, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0, points: 0 }));
-  const activeStandings = activeTab === 'sub_20' ? sub20Tournament?.standings
+  // Libertadores: tabela real derivada dos fixtures de grupo (não há objeto
+  // de liga para ela); demais competições de grupos usam o campo group.
+  const libertadoresStandings = allGroupStandings(allFixtures, 'libertadores', clubs)
+    .flatMap(({ rows }) => rows);
+  const rawStandings = activeTab === 'sub_20' ? sub20Tournament?.standings
     : activeTab === 'libertadores' ? libertadoresStandings
     : activeTab === 'copa' ? [] : leagues[activeTab]?.standings;
+  // Save antigo pode não ter grupo nas tabelas: só agrupa se o dado existe.
+  const isGrouped = ['D', 'EUROPA', 'SELECOES', 'libertadores'].includes(activeTab)
+    && (rawStandings || []).some((row) => row.group);
+  const activeStandings = isGrouped
+    ? [...(rawStandings || [])].sort((a, b) =>
+        (a.group || '').localeCompare(b.group || '') ||
+        b.points - a.points || b.wins - a.wins ||
+        b.goalDifference - a.goalDifference || b.goalsFor - a.goalsFor)
+    : rawStandings;
+  const positionInGroup = new Map<string, number>();
+  if (isGrouped) {
+    const counters: Record<string, number> = {};
+    (activeStandings || []).forEach((row) => {
+      const g = row.group || '';
+      counters[g] = (counters[g] || 0) + 1;
+      positionInGroup.set(row.clubId, counters[g]);
+    });
+  }
+
+  // Mata-mata visível: Copa, Libertadores, Champions, Seleções e Série D.
+  const bracketCompetition: CompetitionType | null =
+    activeTab === 'copa' ? 'copa_brasil'
+    : activeTab === 'libertadores' ? 'libertadores'
+    : activeTab === 'EUROPA' ? 'champions_league'
+    : activeTab === 'SELECOES' ? 'selecoes'
+    : activeTab === 'D' ? 'serie_d'
+    : null;
+  const bracketFixtures = bracketCompetition
+    ? allFixtures.filter((f) => f.competition === bracketCompetition && f.stage && (KNOCKOUT_STAGES as readonly string[]).includes(f.stage))
+    : [];
+  const bracketChampion = bracketCompetition
+    ? competitionChampion(allFixtures, bracketCompetition)
+    : undefined;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -78,7 +118,7 @@ export default function CompeticoesPage() {
 
             <div className="flex items-center gap-2 text-xs font-semibold px-3 py-1.5 rounded-xl bg-secondary text-secondary-foreground">
               <Calendar className="w-4 h-4 text-emerald-500" />
-              <span>Semana {currentWeek} de 48</span>
+              <span>Semana {Math.min(currentWeek, 48)} de 48</span>
             </div>
           </div>
 
@@ -175,6 +215,18 @@ export default function CompeticoesPage() {
               >
                 Artilharia & Assistências
               </button>
+              {bracketCompetition && (
+                <button
+                  onClick={() => setSubTab('mata_mata')}
+                  className={`pb-1 transition-colors cursor-pointer ${
+                    subTab === 'mata_mata'
+                      ? 'text-emerald-500 border-b-2 border-emerald-500 font-extrabold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  Mata-mata
+                </button>
+              )}
             </div>
           )}
 
@@ -191,9 +243,11 @@ export default function CompeticoesPage() {
                   <div className="flex items-center gap-3 text-[11px] text-muted-foreground mt-0.5">
                     <span className="flex items-center gap-1">
                       <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                      {['A', 'PL', 'LALIGA', 'SERIE_A_ITA', 'BUNDESLIGA', 'LIGUE_1'].includes(activeTab)
+                      {isGrouped
+                        ? (activeTab === 'SELECOES' ? '1ºs, 2ºs e 8 melhores 3ºs avançam ao mata-mata' : '2 primeiros de cada grupo avançam ao mata-mata')
+                        : ['A', 'PL', 'LALIGA', 'SERIE_A_ITA', 'BUNDESLIGA', 'LIGUE_1'].includes(activeTab)
                         ? 'G4 (Continental / Título)'
-                        : activeTab === 'EUROPA' || activeTab === 'sub_20'
+                        : activeTab === 'sub_20'
                         ? 'G4 (Mata-Mata / Semifinais)'
                         : activeTab === 'MLS' || activeTab === 'SAUDI_PRO'
                         ? 'G4 (Playoffs / Título)'
@@ -214,6 +268,7 @@ export default function CompeticoesPage() {
                   <thead className="border-b border-border text-muted-foreground font-bold uppercase tracking-wider">
                     <tr>
                       <th className="py-2.5 px-2 text-center">#</th>
+                      {isGrouped && <th className="py-2.5 px-2 text-center">Grupo</th>}
                       <th className="py-2.5 px-3">Clube</th>
                       <th className="py-2.5 px-2 text-center font-black">P</th>
                       <th className="py-2.5 px-2 text-center">J</th>
@@ -228,7 +283,7 @@ export default function CompeticoesPage() {
                   <tbody className="divide-y divide-border">
                     {activeStandings?.map((team, idx) => {
                       const isMyTeam = team.clubId === userClubId;
-                      const isG4 = idx < 4;
+                      const isG4 = isGrouped ? (positionInGroup.get(team.clubId) || 99) <= 2 : idx < 4;
                       const totalTeams = activeStandings?.length || 20;
                       const isZ4 = ['A', 'B', 'C', 'PL', 'LALIGA', 'SERIE_A_ITA', 'BUNDESLIGA', 'LIGUE_1'].includes(activeTab) && idx >= totalTeams - 4;
 
@@ -251,9 +306,12 @@ export default function CompeticoesPage() {
                                 isG4 ? 'bg-emerald-500 text-zinc-950 font-black' : isZ4 ? 'bg-destructive text-white font-bold' : 'text-muted-foreground'
                               }`}
                             >
-                              {idx + 1}
+                              {isGrouped ? positionInGroup.get(team.clubId) : idx + 1}
                             </span>
                           </td>
+                          {isGrouped && (
+                            <td className="py-2.5 px-2 text-center font-mono font-bold text-muted-foreground">{team.group}</td>
+                          )}
                           <td className="py-2.5 px-3 flex items-center gap-2">
                             <ClubBadge
                               primaryColor={team.primaryColor}
@@ -338,74 +396,81 @@ export default function CompeticoesPage() {
           )}
 
           {/* ============================================================ */}
-          {/* CHAVEAMENTO DA COPA DO BRASIL (MATA-MATA) */}
+          {/* CHAVEAMENTO (MATA-MATA) — Copa, continentais, Seleções, Série D */}
           {/* ============================================================ */}
-          {activeTab === 'copa' && (
+          {bracketCompetition && bracketFixtures.length > 0 && (activeTab === 'copa' || subTab === 'mata_mata') && (
             <div className="p-5 sm:p-6 rounded-2xl bg-card border border-border shadow-sm space-y-6">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-display text-xl font-black text-foreground flex items-center gap-2">
                     <Trophy className="w-5 h-5 text-amber-500" />
-                    Copa do Brasil • Mata-Mata
+                    {activeTab === 'copa' ? 'Copa do Brasil' : activeTab === 'libertadores' ? 'Libertadores' : activeTab === 'EUROPA' ? 'Champions League' : activeTab === 'SELECOES' ? 'Mundial de Seleções' : 'Série D'} • Mata-mata
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    16 clubes das 4 divisões em jogos eliminatórios até a grande final.
+                    Chaveamento vivo: as vagas são preenchidas pelos vencedores reais de cada fase.
                   </p>
+                  {bracketChampion && clubs[bracketChampion.winnerId] && (
+                    <p className="text-sm font-black text-amber-500 mt-1">
+                      🏆 Campeão: {clubs[bracketChampion.winnerId].name}
+                    </p>
+                  )}
                 </div>
               </div>
 
-              {/* Fases: Oitavas, Quartas, Semi e Final */}
-              {(['oitavas', 'quartas', 'semi', 'final'] as const).map((stage) => {
-                const stageFixtures = copaDoBrasil?.fixtures?.filter((f) => f.stage === stage) || [];
-                const stageNames = {
-                  oitavas: 'Oitavas de Final (Semanas 10 e 15)',
-                  quartas: 'Quartas de Final (Semanas 22 e 28)',
-                  semi: 'Semifinais (Semanas 34 e 39)',
-                  final: 'Grande Final (Semanas 42 e 45)',
-                };
-
+              {KNOCKOUT_STAGES.map((stage) => {
+                const stageFixtures = bracketFixtures
+                  .filter((f) => f.stage === stage)
+                  .sort((a, b) => a.week - b.week || a.id.localeCompare(b.id));
+                if (stageFixtures.length === 0) return null;
+                const weeks = [...new Set(stageFixtures.map((f) => f.week))].sort((a, b) => a - b);
                 return (
                   <div key={stage} className="space-y-3">
                     <span className="text-xs font-black uppercase tracking-wider text-emerald-500 block">
-                      {stageNames[stage]}
+                      {STAGE_LABEL[stage]} (Semana{weeks.length > 1 ? 's' : ''} {weeks.join(' e ')})
                     </span>
-
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       {stageFixtures.map((fixture) => {
                         const home = clubs[fixture.homeClubId];
                         const away = clubs[fixture.awayClubId];
-
                         return (
                           <div
                             key={fixture.id}
-                            className="p-3.5 rounded-xl bg-secondary/60 border border-border flex items-center justify-between text-xs"
+                            className="p-3.5 rounded-xl bg-secondary/60 border border-border text-xs space-y-1.5"
                           >
-                            <div className="flex items-center gap-2 flex-1 truncate">
-                              <ClubBadge
-                                primaryColor={home?.primaryColor || '#10b981'}
-                                secondaryColor={home?.secondaryColor || '#ffffff'}
-                                shortName={home?.shortName || 'CAS'}
-                                size="sm"
-                              />
-                              <span className="font-bold text-foreground truncate">
-                                {home?.name}
-                              </span>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2 flex-1 truncate">
+                                <ClubBadge
+                                  primaryColor={home?.primaryColor || '#10b981'}
+                                  secondaryColor={home?.secondaryColor || '#ffffff'}
+                                  shortName={home?.shortName || '???'}
+                                  size="sm"
+                                />
+                                <span className={`font-bold truncate ${fixture.winnerClubId === fixture.homeClubId ? 'text-emerald-500' : 'text-foreground'}`}>
+                                  {fixtureSideLabel(fixture, 'home', clubs)}
+                                </span>
+                              </div>
+                              <div className="px-3 py-1 rounded bg-card border border-border font-mono font-black text-sm shrink-0">
+                                {fixture.isPlayed ? `${fixture.homeGoals} x ${fixture.awayGoals}` : 'vs'}
+                              </div>
+                              <div className="flex items-center justify-end gap-2 flex-1 truncate text-right">
+                                <span className={`font-bold truncate ${fixture.winnerClubId === fixture.awayClubId ? 'text-emerald-500' : 'text-foreground'}`}>
+                                  {fixtureSideLabel(fixture, 'away', clubs)}
+                                </span>
+                                <ClubBadge
+                                  primaryColor={away?.primaryColor || '#0284c7'}
+                                  secondaryColor={away?.secondaryColor || '#ffffff'}
+                                  shortName={away?.shortName || '???'}
+                                  size="sm"
+                                />
+                              </div>
                             </div>
-
-                            <div className="px-3 py-1 rounded bg-card border border-border font-mono font-black text-sm">
-                              {fixture.isPlayed ? `${fixture.homeGoals} x ${fixture.awayGoals}` : 'vs'}
-                            </div>
-
-                            <div className="flex items-center justify-end gap-2 flex-1 truncate text-right">
-                              <span className="font-bold text-foreground truncate">
-                                {away?.name}
-                              </span>
-                              <ClubBadge
-                                primaryColor={away?.primaryColor || '#0284c7'}
-                                secondaryColor={away?.secondaryColor || '#ffffff'}
-                                shortName={away?.shortName || 'VIS'}
-                                size="sm"
-                              />
+                            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+                              <span>Semana {fixture.week}{fixture.leg ? ` • ${fixture.leg === 1 ? 'Ida' : 'Volta'}` : ''}</span>
+                              {fixture.decidedOnPenalties && fixture.winnerClubId && (
+                                <span className="text-amber-500 font-bold">
+                                  {clubs[fixture.winnerClubId]?.name} venceu nos pênaltis
+                                </span>
+                              )}
                             </div>
                           </div>
                         );

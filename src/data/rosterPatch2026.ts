@@ -6,6 +6,7 @@
 import { Club, Player, Position, PlayerAttributes } from '@/types/game';
 import { calculateOverall, calculateMarketValue, calculateWeeklyWage } from '@/lib/calculations';
 import { organizeRosterForFormation } from '@/engine/positionEngine';
+import { resolveLegacyClubId } from './realWorldIntegration';
 
 export interface RosterMove {
   playerName: string;
@@ -537,7 +538,11 @@ export function applyRosterPatch2026(clubs: Record<string, Club>): Record<string
 
   // 1. Processa cada movimentação do Patch 2026
   ROSTER_PATCH_2026.moves.forEach((move) => {
-    const targetClubId = move.toClub;
+    // Patch roda antes (seeds legados: hil) e depois (mundo limpo: al_hilal)
+    // da integração real — aceita o ID que existir no mundo recebido.
+    const targetClubId = patchedClubs[move.toClub]
+      ? move.toClub
+      : (resolveLegacyClubId(move.toClub) || move.toClub);
     const targetClub = patchedClubs[targetClubId];
     if (!targetClub) return;
 
@@ -678,7 +683,10 @@ export function applyRosterPatch2026(clubs: Record<string, Club>): Record<string
 
   // 1.4 Processa saídas, transferências para o exterior e aposentadorias oficiais
   (ROSTER_PATCH_2026.departures || []).forEach((dep) => {
-    const fromClub = patchedClubs[dep.fromClub];
+    const fromClubId = patchedClubs[dep.fromClub]
+      ? dep.fromClub
+      : (resolveLegacyClubId(dep.fromClub) || dep.fromClub);
+    const fromClub = patchedClubs[fromClubId];
     if (!fromClub || !fromClub.roster) return;
 
     const filteredRoster = fromClub.roster.filter((p) => {
@@ -697,7 +705,7 @@ export function applyRosterPatch2026(clubs: Record<string, Club>): Record<string
         else break;
       }
 
-      patchedClubs[dep.fromClub] = {
+      patchedClubs[fromClubId] = {
         ...fromClub,
         roster: filteredRoster,
         lineup: updatedLineup,

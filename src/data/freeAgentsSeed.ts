@@ -1,0 +1,86 @@
+// ==============================================================================
+// BOLA NA REDE: CARREIRA - AGENTES LIVRES (src/data/freeAgentsSeed.ts)
+// Catálogo canônico dos jogadores sem clube do mercado do treinador.
+// A store valida compras contra esta lista e registra quem já assinou
+// (signedFreeAgentIds) para o agente não renascer no mercado a cada abertura.
+// ==============================================================================
+
+import type { Player } from '@/types/game';
+
+export const FREE_AGENTS: Player[] = [
+    {
+      id: 'free-1',
+      name: 'Lucas Ramos',
+      age: 29,
+      position: 'PD',
+      overall: 81,
+      potential: 81,
+      energy: 100,
+      morale: 80,
+      marketValue: 0,
+      wage: 45000,
+      contractWeeks: 0,
+      isYouth: false,
+      attributes: { pace: 84, dribbling: 83, tackling: 40, defending: 42, attacking: 82, finishing: 81, passing: 77, positioning: 79, heading: 68, crossing: 80, shooting: 80, jumping: 74, playmaker: 76, elasticity: 60, physical: 74, vision: 76, composure: 78 },
+    },
+    {
+      id: 'free-2',
+      name: 'Felipe Ribeiro',
+      age: 26,
+      position: 'ZAG',
+      overall: 77,
+      potential: 80,
+      energy: 100,
+      morale: 78,
+      marketValue: 0,
+      wage: 38000,
+      contractWeeks: 0,
+      isYouth: false,
+      attributes: { pace: 70, dribbling: 60, tackling: 80, defending: 79, attacking: 40, finishing: 35, passing: 65, positioning: 78, heading: 82, crossing: 50, shooting: 40, jumping: 82, playmaker: 55, elasticity: 60, physical: 80, vision: 62, composure: 72 },
+    },
+    {
+      id: 'free-3',
+      name: 'Alisson Mendes',
+      age: 28,
+      position: 'ATA',
+      overall: 76,
+      potential: 76,
+      energy: 100,
+      morale: 75,
+      marketValue: 0,
+      wage: 35000,
+      contractWeeks: 0,
+      isYouth: false,
+      attributes: { pace: 78, dribbling: 74, tackling: 35, defending: 38, attacking: 79, finishing: 78, passing: 66, positioning: 78, heading: 76, crossing: 65, shooting: 77, jumping: 76, playmaker: 68, elasticity: 55, physical: 75, vision: 68, composure: 75 },
+    },
+    {
+      id: 'free-4',
+      name: 'Hugo Ramos',
+      age: 27,
+      position: 'GOL',
+      overall: 75,
+      potential: 77,
+      energy: 100,
+      morale: 82,
+      marketValue: 0,
+      wage: 30000,
+      contractWeeks: 0,
+      isYouth: false,
+      attributes: { pace: 50, dribbling: 45, tackling: 30, defending: 77, attacking: 20, finishing: 20, passing: 68, positioning: 76, heading: 50, crossing: 30, shooting: 25, jumping: 78, playmaker: 50, elasticity: 80, physical: 76, vision: 60, composure: 74 },
+    },
+    {
+      id: 'free-5',
+      name: 'Jean Azevedo',
+      age: 30,
+      position: 'LD',
+      overall: 71,
+      potential: 71,
+      energy: 100,
+      morale: 74,
+      marketValue: 0,
+      wage: 25000,
+      contractWeeks: 0,
+      isYouth: false,
+      attributes: { pace: 74, dribbling: 68, tackling: 71, defending: 72, attacking: 65, finishing: 50, passing: 70, positioning: 71, heading: 64, crossing: 72, shooting: 55, jumping: 70, playmaker: 66, elasticity: 60, physical: 70, vision: 66, composure: 68 },
+    },
+];

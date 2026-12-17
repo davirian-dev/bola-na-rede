@@ -424,6 +424,8 @@ export interface SponsorContract {
   logo: string;
   image?: string;
   category?: 'boots' | 'energy' | 'apparel' | 'lifestyle';
+  minReputation?: number; // Reputação mínima para assinar
+  minOverall?: number;    // OVR mínimo para assinar
   targetDescription?: string; // Ex: "Marcar 10 gols na temporada"
   targetGoal?: number;
   currentProgress?: number;
@@ -529,6 +531,9 @@ export interface PlayerCareerProfile {
   family?: FamilyMember[];       // Membros da família (namorada, esposa, filhos)
   familyEvents?: FamilyEvent[];
   contractOffer?: ContractOffer; // Oferta de renovação pendente
+  trainingGainsWeek?: number;      // Semana (1-48) do contador de treino em minigame
+  trainingGainsSeasonYear?: number;
+  trainingGainsThisWeek?: number;  // Ganhos de atributo via minigame nesta semana
   customChallenges?: CustomChallenge[];
 }
 
@@ -646,6 +651,7 @@ export interface LeagueStanding {
   clubName: string;
   shortName: string;
   primaryColor: string;
+  group?: string; // Grupo em competições de grupos + mata-mata (D, Champions, Seleções)
   played: number;
   wins: number;
   draws: number;
@@ -689,7 +695,17 @@ export interface Fixture {
   week: number;
   competition: CompetitionType;
   division?: Division;
-  stage?: string; // Ex: 'oitavas', 'quartas', 'semi', 'final'
+  stage?: string; // Ex: 'grupo', '16avos', 'oitavas', 'quartas', 'semi', 'final'
+  group?: string; // Grupo da fase de grupos ('A', 'B', ...)
+  tieId?: string; // Confronto de mata-mata (ida+volta compartilham o mesmo tieId)
+  leg?: 1 | 2; // Jogo de ida (1) ou volta (2) do confronto
+  // Vaga de mata-mata ainda não definida: home/awayClubId = 'slot:...' e o
+  // rótulo explica quem entra (ex.: '1º do Grupo A', 'Vencedor Oitavas 1').
+  // O motor preenche o clube real quando a fase anterior termina.
+  homeSlotLabel?: string;
+  awaySlotLabel?: string;
+  winnerClubId?: string; // Vencedor do confronto (preenchido no jogo decisivo)
+  decidedOnPenalties?: boolean;
   homeClubId: string;
   awayClubId: string;
   homeGoals?: number;
@@ -998,11 +1014,18 @@ export interface GameState {
       serieD: string;
       copa: string;
       sub20: string;
+      championsLeague?: string;
+      libertadores?: string;
+      selecoes?: string;
     };
     promoted: Record<string, string[]>;
     relegated: Record<string, string[]>;
   };
   transferWindowStatus?: TransferWindowStatus; // Status da janela de transferências ('open' | 'closed')
+  lastTransferProbeWeek?: number;       // Última sondagem de transferência (cooldown)
+  lastTransferProbeSeasonYear?: number;
+  signedFreeAgentIds?: string[];        // Agentes livres já contratados (não renascem no mercado)
+  liveMatchSnapshot?: LiveMatchSnapshot; // Partida ao vivo em andamento (anti-reroll ao fechar/recarregar)
   familyNameInput?: string;   // Para o modal de escolher nome do filho
   lastSavedAt?: string;
   /** Resumo rico do ano simulado de uma vez (botão "Simular temporada"). */
@@ -1363,3 +1386,51 @@ export interface CustomChallenge {
 
 
 
+
+
+// Snapshot da partida ao vivo em andamento: fechar/recarregar não rerola o
+// jogo. Gravado em eventos relevantes (gol, momento resolvido, cartão) e
+// limpo ao concluir/abandonar (abandono conta o resultado atual).
+export interface LiveMatchLineupEntry {
+  id: string;
+  name: string;
+  position: string;
+  overall: number;
+  number: number;
+  isUser: boolean;
+  isCaptain: boolean;
+  isPenalty: boolean;
+  isFreeKick: boolean;
+}
+
+export interface LiveMatchSnapshot {
+  fixtureId: string;
+  week: number;
+  seasonYear: number;
+  minute: number;
+  homeScore: number;
+  awayScore: number;
+  scorers: { playerId: string; name: string; minute: number; assistPlayerId?: string; assistPlayerName?: string }[];
+  comments: { minute: number; text: string; type: 'goal' | 'chance' | 'card' | 'normal' }[];
+  effortLevel: 1 | 2 | 3;
+  tacticPosture: 'attacking' | 'balanced' | 'defensive' | 'counter' | 'possession';
+  homeLineup: LiveMatchLineupEntry[];
+  awayLineup: LiveMatchLineupEntry[];
+  homeBenchIds: string[];
+  awayBenchIds: string[];
+  subsLeft: number;
+  homeOffsides: number;
+  awayOffsides: number;
+  userRatingBonus: number;
+  userRatingPenalty: number;
+  userInjured: boolean;
+  userSentOff: boolean;
+  counters: {
+    shotsHome: number; shotsAway: number;
+    shotsOnTargetHome: number; shotsOnTargetAway: number;
+    foulsHome: number; foulsAway: number;
+    cornersHome: number; cornersAway: number;
+    possessionHomeSum: number; possessionMinutes: number;
+  };
+  isFinished: boolean;
+}

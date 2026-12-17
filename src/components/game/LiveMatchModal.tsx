@@ -3,7 +3,25 @@
 import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
-import { Club, Division, Fixture, PlayerAttributes, Position, TacticalFormation } from '@/types/game';
+import { Club, Division, Fixture, LiveMatchSnapshot, PlayerAttributes, Position, TacticalFormation } from '@/types/game';
+import {
+  concededAfterDefensiveFailChance,
+  computeNpcRating,
+  computeUserRating,
+  EFFORT_ENERGY_COST,
+  EFFORT_TRIGGER_MINUTES,
+  emptyMatchCounters,
+  goalConversionChance,
+  injuryChancePerMoment,
+  MatchEventCounters,
+  pickMvp,
+  pickWeightedScorer,
+  POSTURE_EFFECTS,
+  summarizeMatchStats,
+  TacticPosture,
+  teammateFinishChance,
+  userAttackShare,
+} from '@/engine/liveMatchRules';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { NSSPenaltyMinigame } from '@/components/game/NSSPenaltyMinigame';
 import { NSSFreeKickMinigame } from '@/components/game/NSSFreeKickMinigame';
@@ -90,17 +108,29 @@ export function LiveMatchModal({
   const managerProfile = useGameStore((s) => s.managerProfile);
   const drinkEnergyCan = useGameStore((s) => s.drinkEnergyCan);
 
+  // Anti-reroll: se há snapshot desta partida (fechou/recarregou no meio),
+  // retoma exatamente de onde parou em vez de sortear um jogo novo.
+  const [snapshot] = useState<LiveMatchSnapshot | undefined>(() => {
+    const state = useGameStore.getState();
+    const snap = state.liveMatchSnapshot;
+    return snap && snap.fixtureId === fixture.id && snap.week === state.currentWeek && snap.seasonYear === state.seasonYear
+      ? snap
+      : undefined;
+  });
+
   // Estados do Placar e Cronômetro
-  const [minute, setMinute] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [minute, setMinute] = useState(snapshot?.minute ?? 0);
+  const [isPlaying, setIsPlaying] = useState(!snapshot?.isFinished);
   const [simSpeed, setSimSpeed] = useState<number>(350); // ms por minuto
-  const [homeScore, setHomeScore] = useState(0);
-  const [awayScore, setAwayScore] = useState(0);
-  const [scorers, setScorers] = useState<{ playerId: string; name: string; minute: number; assistPlayerId?: string; assistPlayerName?: string }[]>([]);
-  const [comments, setComments] = useState<MatchComment[]>([
-    { minute: 0, text: 'Bola rolando! Início de partida com grande público no estádio!', type: 'normal' }
-  ]);
-  const [isFinished, setIsFinished] = useState(false);
+  const [homeScore, setHomeScore] = useState(snapshot?.homeScore ?? 0);
+  const [awayScore, setAwayScore] = useState(snapshot?.awayScore ?? 0);
+  const [scorers, setScorers] = useState<{ playerId: string; name: string; minute: number; assistPlayerId?: string; assistPlayerName?: string }[]>(snapshot?.scorers ?? []);
+  const [comments, setComments] = useState<MatchComment[]>(
+    snapshot?.comments?.length
+      ? snapshot.comments
+      : [{ minute: 0, text: 'Bola rolando! Início de partida com grande público no estádio!', type: 'normal' }]
+  );
+  const [isFinished, setIsFinished] = useState(snapshot?.isFinished ?? false);
 
   // Estados dos Momentos Decisivos (New Star Soccer & RPG)
   const [activeMoment, setActiveMoment] = useState<
@@ -124,13 +154,12 @@ export function LiveMatchModal({
   >('none');
   const [momentResolved, setMomentResolved] = useState(false);
 
-  // Estados Táticos (Modo Treinador e Jogador)
-  type TacticPosture = 'attacking' | 'balanced' | 'defensive' | 'counter' | 'possession';
-  const [tacticPosture, setTacticPosture] = useState<TacticPosture>('balanced');
+  // Estados Táticos (Modo Treinador e Jogador) — postura entra no motor
+  const [tacticPosture, setTacticPosture] = useState<TacticPosture>(snapshot?.tacticPosture ?? 'balanced');
   const [hasSubstituted, setHasSubstituted] = useState(false);
 
   // Estados de Substituição (Até 5 substituições na partida)
-  const [subsLeft, setSubsLeft] = useState(5);
+  const [subsLeft, setSubsLeft] = useState(snapshot?.subsLeft ?? 5);
   const [isSubModalOpen, setIsSubModalOpen] = useState(false);
   const [subOutPlayerId, setSubOutPlayerId] = useState<string | null>(null);
   const [subInPlayerId, setSubInPlayerId] = useState<string | null>(null);
@@ -141,13 +170,26 @@ export function LiveMatchModal({
   const [viewTab, setViewTab] = useState<'radar' | 'lineups'>('radar');
 
   // Estatísticas de Impedimento e VAR
-  const [homeOffsides, setHomeOffsides] = useState(0);
-  const [awayOffsides, setAwayOffsides] = useState(0);
+  const [homeOffsides, setHomeOffsides] = useState(snapshot?.homeOffsides ?? 0);
+  const [awayOffsides, setAwayOffsides] = useState(snapshot?.awayOffsides ?? 0);
   const [varReviewBanner, setVarReviewBanner] = useState<string | null>(null);
 
   // Nível de Esforço do Atleta (1: Cadenciado, 2: Equilibrado, 3: Sangue no Olho)
-  const [effortLevel, setEffortLevel] = useState<1 | 2 | 3>(2);
-  const [userInjuredInMatch, setUserInjuredInMatch] = useState(false);
+  const [effortLevel, setEffortLevel] = useState<1 | 2 | 3>(snapshot?.effortLevel ?? 2);
+  const [userInjuredInMatch, setUserInjuredInMatch] = useState(snapshot?.userInjured ?? false);
+  const [userSentOff, setUserSentOff] = useState(snapshot?.userSentOff ?? false);
+  const [userSubbedOff, setUserSubbedOff] = useState(false);
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
+
+  // Contadores de eventos (estatísticas derivadas, coerentes com o placar)
+  const [counters, setCounters] = useState<MatchEventCounters>(snapshot?.counters ?? emptyMatchCounters());
+  // Bônus/penalidades de nota vindos dos minigames
+  const [ratingBonusTotal, setRatingBonusTotal] = useState(snapshot?.userRatingBonus ?? 0);
+  const [ratingPenaltyTotal, setRatingPenaltyTotal] = useState(snapshot?.userRatingPenalty ?? 0);
+  const addRatingBonus = (value: number) => setRatingBonusTotal((v) => v + value);
+  const addRatingPenalty = (value: number) => setRatingPenaltyTotal((v) => v + value);
+  const cardsRef = useRef<Record<string, number>>({});
+  const finishedAppliedRef = useRef(false);
   const [uniformKit, setUniformKit] = useState<'home' | 'away'>('home');
 
   // Minijogos de Intervalo do Treinador
@@ -155,20 +197,8 @@ export function LiveMatchModal({
   const [isHalfTimeBoardOpen, setIsHalfTimeBoardOpen] = useState(false);
   const [halfTimeActionDone, setHalfTimeActionDone] = useState(false);
 
-  // Estatísticas Globais da Partida para o Pós-Jogo
-  const [matchStats] = useState(() => ({
-    possessionHome: Math.floor(Math.random() * 12) + 48,
-    shotsHome: Math.floor(Math.random() * 8) + 9,
-    shotsAway: Math.floor(Math.random() * 7) + 6,
-    shotsOnTargetHome: Math.floor(Math.random() * 4) + 4,
-    shotsOnTargetAway: Math.floor(Math.random() * 3) + 3,
-    passesAccHome: Math.floor(Math.random() * 8) + 81,
-    passesAccAway: Math.floor(Math.random() * 8) + 76,
-    foulsHome: Math.floor(Math.random() * 6) + 8,
-    foulsAway: Math.floor(Math.random() * 6) + 9,
-    cornersHome: Math.floor(Math.random() * 5) + 3,
-    cornersAway: Math.floor(Math.random() * 4) + 2,
-  }));
+  // Estatísticas do pós-jogo são derivadas dos eventos (summarizeMatchStats),
+  // nunca sorteadas no apito inicial.
 
   const isUserHome = mode === 'player' 
     ? playerProfile?.clubId === homeClub.id 
@@ -252,90 +282,178 @@ export function LiveMatchModal({
     };
   });
 
-  const [homeLineup, setHomeLineup] = useState(initialHomeStarters);
-  const [awayLineup, setAwayLineup] = useState(initialAwayStarters);
-  const [homeBench, setHomeBench] = useState(rawHomeRoster.slice(11, 22));
-  const [awayBench, setAwayBench] = useState(rawAwayRoster.slice(11, 22));
+  const [homeLineup, setHomeLineup] = useState(snapshot?.homeLineup ?? initialHomeStarters);
+  const [awayLineup, setAwayLineup] = useState(snapshot?.awayLineup ?? initialAwayStarters);
+  const [homeBench, setHomeBench] = useState(
+    snapshot ? rawHomeRoster.filter((p) => snapshot.homeBenchIds.includes(p.id)) : rawHomeRoster.slice(11, 22)
+  );
+  const [awayBench, setAwayBench] = useState(
+    snapshot ? rawAwayRoster.filter((p) => snapshot.awayBenchIds.includes(p.id)) : rawAwayRoster.slice(11, 22)
+  );
 
-  // Geração de Eventos e Gols durante a Simulação
+  // Refs espelho p/ o loop da partida enxergar postura/esforço/escalação atuais
+  const postureRef = useRef(tacticPosture);
+  const effortRef = useRef(effortLevel);
+  const homeLineupRef = useRef(homeLineup);
+  const awayLineupRef = useRef(awayLineup);
+  const userOutRef = useRef(false);
+  useEffect(() => { postureRef.current = tacticPosture; }, [tacticPosture]);
+  useEffect(() => { effortRef.current = effortLevel; }, [effortLevel]);
+  useEffect(() => { homeLineupRef.current = homeLineup; }, [homeLineup]);
+  useEffect(() => { awayLineupRef.current = awayLineup; }, [awayLineup]);
+  useEffect(() => {
+    userOutRef.current = userInjuredInMatch || userSentOff || userSubbedOff;
+  }, [userInjuredInMatch, userSentOff, userSubbedOff]);
+
+
+  // --- Snapshot anti-reroll -------------------------------------------------
+  const buildSnapshot = (): LiveMatchSnapshot => {
+    const state = useGameStore.getState();
+    return {
+      fixtureId: fixture.id,
+      week: state.currentWeek,
+      seasonYear: state.seasonYear,
+      minute,
+      homeScore,
+      awayScore,
+      scorers,
+      comments: comments.slice(0, 30),
+      effortLevel,
+      tacticPosture,
+      homeLineup,
+      awayLineup,
+      homeBenchIds: homeBench.map((p) => p.id),
+      awayBenchIds: awayBench.map((p) => p.id),
+      subsLeft,
+      homeOffsides,
+      awayOffsides,
+      userRatingBonus: ratingBonusTotal,
+      userRatingPenalty: ratingPenaltyTotal,
+      userInjured: userInjuredInMatch,
+      userSentOff,
+      counters: { ...counters },
+      isFinished,
+    };
+  };
+  const buildSnapshotRef = useRef(buildSnapshot);
+  useEffect(() => {
+    buildSnapshotRef.current = buildSnapshot;
+  });
+
+  // Grava em eventos relevantes (placar, fim, lesão/expulsão) e ao sair da
+  // página — não a cada minuto, para não comprimir o save inteiro no loop.
+  useEffect(() => {
+    if (!isOpen || finishedAppliedRef.current) return;
+    if (minute === 0 && homeScore === 0 && awayScore === 0 && !isFinished) return;
+    useGameStore.setState({ liveMatchSnapshot: buildSnapshotRef.current() });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, homeScore, awayScore, isFinished, userInjuredInMatch, userSentOff]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const persistOnLeave = () => {
+      if (!finishedAppliedRef.current) {
+        useGameStore.setState({ liveMatchSnapshot: buildSnapshotRef.current() });
+      }
+    };
+    window.addEventListener('beforeunload', persistOnLeave);
+    document.addEventListener('visibilitychange', persistOnLeave);
+    return () => {
+      window.removeEventListener('beforeunload', persistOnLeave);
+      document.removeEventListener('visibilitychange', persistOnLeave);
+    };
+  }, [isOpen]);
+
+  // --- Contadores de eventos ------------------------------------------------
+  const updateCounters = (mutate: (c: MatchEventCounters) => void) =>
+    setCounters((prev) => {
+      const next = { ...prev };
+      mutate(next);
+      return next;
+    });
+  const registerShot = (isHome: boolean, onTarget: boolean) =>
+    updateCounters((c) => {
+      if (isHome) {
+        c.shotsHome += 1;
+        if (onTarget) c.shotsOnTargetHome += 1;
+      } else {
+        c.shotsAway += 1;
+        if (onTarget) c.shotsOnTargetAway += 1;
+      }
+    });
+  const registerFoul = (isHome: boolean) =>
+    updateCounters((c) => {
+      if (isHome) c.foulsHome += 1;
+      else c.foulsAway += 1;
+    });
+  const registerCorner = (isHome: boolean) =>
+    updateCounters((c) => {
+      if (isHome) c.cornersHome += 1;
+      else c.cornersAway += 1;
+    });
+
+  /** Gol do time indicado com autor ponderado (sem GK, sem usuário de graça). */
+  const registerAutomaticGoal = (isHomeGoal: boolean, atMinute: number, commentPrefix?: string) => {
+    const lineup = isHomeGoal ? homeLineupRef.current : awayLineupRef.current;
+    const scorer = pickWeightedScorer(lineup) || lineup.find((p) => !p.isUser);
+    if (!scorer) return;
+    if (isHomeGoal) setHomeScore((v) => v + 1);
+    else setAwayScore((v) => v + 1);
+    registerShot(isHomeGoal, true);
+    setScorers((prev) => [...prev, { playerId: scorer.id, name: scorer.name, minute: atMinute }]);
+    const clubName = isHomeGoal ? homeClub.name : awayClub.name;
+    setComments((c) => [
+      {
+        minute: atMinute,
+        text: commentPrefix
+          ? `${commentPrefix} ${scorer.name} (${clubName}) completa para o gol!`
+          : `⚽ GOOOOOOL DO ${clubName.toUpperCase()}! ${scorer.name} finaliza no cantinho e corre para o abraço!`,
+        type: 'goal' as const,
+      },
+      ...c,
+    ]);
+  };
+
+  // Geração de Eventos e Gols durante a Simulação (postura e vermelho
+  // entram no motor: quem ataca mais e converte mais depende deles)
   const generateRandomMatchEvent = (currentMin: number) => {
-    const isHomeAttacking = Math.random() < 0.52;
+    const posture = postureRef.current;
+    const userPlayers = (isUserHome ? homeLineupRef.current : awayLineupRef.current).length;
+    const oppPlayers = (isUserHome ? awayLineupRef.current : homeLineupRef.current).length;
+    const userAttacks = Math.random() < userAttackShare({ posture, isUserHome, userPlayers, oppPlayers });
+    const isHomeAttacking = userAttacks ? isUserHome : !isUserHome;
     const attackingClub = isHomeAttacking ? homeClub : awayClub;
     const defendingClub = isHomeAttacking ? awayClub : homeClub;
+    const attackingPlayers = isHomeAttacking ? homeLineupRef.current.length : awayLineupRef.current.length;
 
-    // Movimenta a bola no mini-campo 2D
     ballPosRef.current.targetX = isHomeAttacking ? 220 + Math.random() * 60 : 30 + Math.random() * 60;
     ballPosRef.current.targetY = 30 + Math.random() * 90;
 
-    // Chance de Gol
-    if (Math.random() < 0.32) {
-      const isGoal = Math.random() < 0.40;
-      if (isGoal) {
-        const currentStarters = isHomeAttacking ? homeLineup : awayLineup;
-        const isUserTeamAttacking = isHomeAttacking ? isUserHome : isUserAway;
-        const scorer = currentStarters[Math.floor(Math.random() * currentStarters.length)] || { id: 'p-rand', name: 'Atacante' };
-
-        if (isHomeAttacking) {
-          setHomeScore((s) => s + 1);
-        } else {
-          setAwayScore((s) => s + 1);
-        }
-
-        let assistPlayerId: string | undefined = undefined;
-        let assistPlayerName: string | undefined = undefined;
-
-        if (mode === 'player' && playerProfile && isUserTeamAttacking && scorer.id !== playerProfile.id) {
-          const isPlaymaker = ['MEI', 'MC', 'PE', 'PD', 'LE', 'LD'].includes(playerProfile.position);
-          const hasPassingSpec = playerProfile.specialties?.some((s) => ['passing', 'playmaker', 'crossing'].includes(s));
-          const assistChance = hasPassingSpec ? 0.45 : isPlaymaker ? 0.35 : 0.20;
-
-          if (Math.random() < assistChance) {
-            assistPlayerId = playerProfile.id;
-            assistPlayerName = playerProfile.nickname || playerProfile.name;
-          }
-        }
-
-        setScorers((prev) => [
-          ...prev, 
-          { 
-            playerId: scorer.id, 
-            name: scorer.name, 
-            minute: currentMin,
-            assistPlayerId,
-            assistPlayerName,
-          }
-        ]);
-
-        const assistComment = assistPlayerName 
-          ? ` com passe magistral de ${assistPlayerName}` 
-          : '';
-
-        setComments((c) => [
-          { minute: currentMin, text: `⚽ GOOOOOOL DO ${attackingClub.name.toUpperCase()}! ${scorer.name} finaliza no cantinho${assistComment} e corre para o abraço!`, type: 'goal' },
-          ...c
-        ]);
+    const roll = Math.random();
+    if (roll < 0.32) {
+      // Lance perigoso: conversão depende da postura (retranca sofre -35%)
+      const conversion = goalConversionChance({ posture, attackingIsUser: userAttacks, attackingPlayers });
+      if (Math.random() < conversion) {
+        registerAutomaticGoal(isHomeAttacking, currentMin);
       } else {
+        registerShot(isHomeAttacking, true);
+        registerCorner(isHomeAttacking);
         setComments((c) => [
           { minute: currentMin, text: `Perigo! Grande finalização do ${attackingClub.name}, mas o goleiro faz defesa espetacular espalmando para escanteio!`, type: 'chance' },
           ...c
         ]);
       }
-    } else if (Math.random() < 0.16) {
-      // Evento de Impedimento Oficial & Revisão do VAR
+    } else if (roll < 0.32 + 0.16) {
       const isDisallowedGoal = Math.random() < 0.28;
-      const attackers = (isHomeAttacking ? homeLineup : awayLineup).filter(p => ['ATA', 'PD', 'PE', 'MEI'].includes(p.position));
+      const attackers = (isHomeAttacking ? homeLineupRef.current : awayLineupRef.current).filter(p => ['ATA', 'PD', 'PE', 'MEI'].includes(p.position));
       const offsidePlayer = attackers[Math.floor(Math.random() * attackers.length)] || { name: 'Atacante' };
 
-      if (isHomeAttacking) {
-        setHomeOffsides(s => s + 1);
-      } else {
-        setAwayOffsides(s => s + 1);
-      }
+      if (isHomeAttacking) setHomeOffsides(v => v + 1);
+      else setAwayOffsides(v => v + 1);
 
       if (isDisallowedGoal) {
         setVarReviewBanner(`🖥️ REVISÃO DO VAR: Gol do ${attackingClub.name} anulado por impedimento!`);
         setTimeout(() => setVarReviewBanner(null), 3500);
-
         setComments((c) => [
           { minute: currentMin, text: `🚩⚽ GOL ANULADO PELO VAR! ${offsidePlayer.name} (${attackingClub.name}) balançou a rede, mas o VAR traçou as linhas e confirmou impedimento milimétrico! Segue o jogo!`, type: 'card' },
           ...c
@@ -346,21 +464,32 @@ export function LiveMatchModal({
           ...c
         ]);
       }
-    } else if (Math.random() < 0.18) {
-      // Evento Realista de Falta Dura e Cartões Amarelos / Vermelhos
-      const isRed = Math.random() < 0.08;
-      const clubFouled = isHomeAttacking ? homeClub : awayClub;
-      const defenders = (isHomeAttacking ? homeLineup : awayLineup).filter(p => ['ZAG', 'LD', 'LE', 'VOL'].includes(p.position));
-      const foulPlayer = defenders[Math.floor(Math.random() * defenders.length)] || { name: 'Zagueiro' };
+    } else if (roll < 0.32 + 0.16 + 0.18) {
+      // Falta dura: vermelho tira o jogador de campo de verdade
+      registerFoul(isHomeAttacking);
+      const lineup = isHomeAttacking ? homeLineupRef.current : awayLineupRef.current;
+      const defenders = lineup.filter(p => ['ZAG', 'LD', 'LE', 'VOL'].includes(p.position));
+      const foulPlayer = defenders[Math.floor(Math.random() * defenders.length)] || lineup[1];
+      if (!foulPlayer) return;
+      const yellows = (cardsRef.current[foulPlayer.id] || 0) + 1;
+      cardsRef.current[foulPlayer.id] = yellows;
+      const isRed = Math.random() < 0.08 || yellows >= 2;
 
       if (isRed) {
+        const removeFromLineup = (list: typeof homeLineup) => list.filter((p) => p.id !== foulPlayer.id);
+        if (isHomeAttacking) setHomeLineup(removeFromLineup);
+        else setAwayLineup(removeFromLineup);
+        if (foulPlayer.isUser) {
+          setUserSentOff(true);
+          addRatingPenalty(0.6);
+        }
         setComments((c) => [
-          { minute: currentMin, text: `🟥 EXPULSÃO DIRETA! Cartão vermelho para ${foulPlayer.name} (${clubFouled.name}) após entrada duríssima por trás! O time jogará com 1 a menos!`, type: 'card' },
+          { minute: currentMin, text: `🟥 EXPULSÃO! Cartão vermelho para ${foulPlayer.name} (${attackingClub.name})! O time jogará com ${lineup.length - 1} em campo!`, type: 'card' },
           ...c
         ]);
       } else {
         setComments((c) => [
-          { minute: currentMin, text: `🟨 CARTÃO AMARELO! Falta tática de ${foulPlayer.name} (${clubFouled.name}) para interromper o contra-ataque perigoso!`, type: 'card' },
+          { minute: currentMin, text: `🟨 CARTÃO AMARELO! Falta tática de ${foulPlayer.name} (${attackingClub.name}) para interromper o contra-ataque perigoso!`, type: 'card' },
           ...c
         ]);
       }
@@ -373,39 +502,33 @@ export function LiveMatchModal({
 
     const timer = setInterval(() => {
       setMinute((prev) => {
-        const nextMin = prev + 1;
+        const nextMin = Math.min(90, prev + 1);
 
-        // Disparo do Momento Decisivo no Modo Jogador baseado no Nível de Esforço
-        const triggerMinutes = effortLevel === 1 
-          ? [62] 
-          : effortLevel === 2 
-          ? [35, 74] 
-          : [20, 38, 64, 82];
+        // Posse ponderada no tempo conforme a postura vigente neste minuto
+        const userPossession = POSTURE_EFFECTS[postureRef.current].possession;
+        setCounters((prev) => ({
+          ...prev,
+          possessionHomeSum: prev.possessionHomeSum + (isUserHome ? userPossession : 100 - userPossession),
+          possessionMinutes: prev.possessionMinutes + 1,
+        }));
 
-        if (mode === 'player' && !userInjuredInMatch && triggerMinutes.includes(nextMin)) {
+        // Momento decisivo conforme esforço (sem usuário lesionado/expulso/substituído)
+        const triggerMinutes = EFFORT_TRIGGER_MINUTES[effortRef.current];
+        if (mode === 'player' && !userOutRef.current && triggerMinutes.includes(nextMin)) {
           setIsPlaying(false);
 
-          // Risco de Lesão Muscular no Esforço 3 (Intensidade Máxima)
-          if (effortLevel === 3 && Math.random() < 0.12) {
+          // Lesão: probabilidade por PARTIDA (2% esforço 2, 8% esforço 3),
+          // rateada por momento. Só grava no perfil ao concluir/abandonar.
+          if (Math.random() < injuryChancePerMoment(effortRef.current)) {
             setUserInjuredInMatch(true);
             setComments((c) => [
-              { minute: nextMin, text: `🏥 LESÃO MUSCULAR! A intensidade extrema causou uma fisgada forte na coxa de ${userActorName}! O atleta sai de maca!`, type: 'card' },
+              { minute: nextMin, text: `🏥 LESÃO MUSCULAR! A intensidade causou uma fisgada forte na coxa de ${userActorName}! O atleta sai de maca!`, type: 'card' },
               ...c,
             ]);
-            if (playerProfile) {
-              useGameStore.setState({
-                playerProfile: {
-                  ...playerProfile,
-                  energy: Math.max(10, playerProfile.energy - 40),
-                  isInjured: true,
-                  injuryWeeks: Math.floor(Math.random() * 3) + 2,
-                },
-              });
-            }
+            setIsPlaying(true);
             return nextMin;
           }
 
-          // Abre a Decisão Tática do Craque (RPG Choice)
           setActiveMoment('rpg_decision');
           setComments((c) => [
             { minute: nextMin, text: `🚨 OPORTUNIDADE DECISIVA! A bola chega limpa para ${userActorName}! Qual será a sua decisão?`, type: 'chance' },
@@ -414,15 +537,13 @@ export function LiveMatchModal({
           return nextMin;
         }
 
-        // Lances e Gols Automáticos baseados na força dos elencos
         if (Math.random() < 0.08) {
           generateRandomMatchEvent(nextMin);
         }
 
-        // Intervalo do Jogo aos 45' com liderança do Capitão ou Treinador
         if (nextMin === 45 && prev === 44) {
-          const captainNote = playerProfile?.isCaptain 
-            ? ` ©️ O Capitão ${userActorName} reúne os companheiros, inflama o vestiário e cobra reação!` 
+          const captainNote = playerProfile?.isCaptain
+            ? ` ©️ O Capitão ${userActorName} reúne os companheiros, inflama o vestiário e cobra reação!`
             : '';
           setComments((c) => [
             { minute: 45, text: `⏸️ Fim do primeiro tempo! Equipes descem para os vestiários.${captainNote}`, type: 'normal' },
@@ -433,7 +554,6 @@ export function LiveMatchModal({
           }
         }
 
-        // Apito Final aos 90'
         if (nextMin >= 90) {
           setIsPlaying(false);
           setIsFinished(true);
@@ -449,7 +569,9 @@ export function LiveMatchModal({
     }, simSpeed);
 
     return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, isPlaying, isFinished, activeMoment, simSpeed, mode, momentResolved, userActorName]);
+
 
   // Executar Substituição de Jogador (Até 5 por jogo)
   const handleExecuteSubstitution = () => {
@@ -494,6 +616,7 @@ export function LiveMatchModal({
 
         setHomeLineup(newStarters);
         setHomeBench(newBench);
+        if (outPlayer.isUser) setUserSubbedOff(true);
         setSubsLeft(s => s - 1);
         setComments(c => [
           {
@@ -526,6 +649,7 @@ export function LiveMatchModal({
         const newBench = awayBench.filter(p => p.id !== subInPlayerId);
         setAwayLineup(newStarters);
         setAwayBench(newBench);
+        if (outPlayer.isUser) setUserSubbedOff(true);
         setSubsLeft(s => s - 1);
         setComments(c => [
           {
@@ -721,26 +845,26 @@ export function LiveMatchModal({
     };
   }, [isOpen, viewTab, activeMoment, homeClub, awayClub, isUserHome, isUserAway, mode]);
 
-  // Resolução do Minigame de Pênalti / Chute
-  const handleScoreGoalMinigame = (ratingBonus: number) => {
+  // --- Resolução dos momentos decisivos -------------------------------------
+  // Todo minigame alimenta a nota: ratingBonus soma, erro penaliza.
+  const closeMoment = () => {
     setActiveMoment('none');
     setMomentResolved(true);
     setIsPlaying(true);
+  };
 
-    if (isUserHome) {
-      setHomeScore((s) => s + 1);
-    } else {
-      setAwayScore((s) => s + 1);
-    }
-
+  const handleScoreGoalMinigame = (ratingBonus: number) => {
+    closeMoment();
+    addRatingBonus(Math.max(0.2, ratingBonus || 0.4));
+    if (isUserHome) setHomeScore((v) => v + 1);
+    else setAwayScore((v) => v + 1);
+    registerShot(isUserHome, true);
     const playerId = playerProfile?.id || 'player-user';
     setScorers((prev) => [...prev, { playerId, name: userActorName, minute }]);
-
     setComments((c) => [
       { minute, text: `⚽ GOLAÇOOOO! ${userActorName} converte o lance com maestria e incendeia o estádio!`, type: 'goal' },
       ...c
     ]);
-
     confetti({
       particleCount: 70,
       spread: 90,
@@ -749,57 +873,59 @@ export function LiveMatchModal({
     });
   };
 
-  // Resolução do Minigame de Passe
+  // Passe certo cria a chance; quem finaliza é o companheiro, conforme o OVR.
   const handleCompletePassMinigame = (assistBonus: number) => {
-    setActiveMoment('none');
-    setMomentResolved(true);
-    setIsPlaying(true);
-
-    if (isUserHome) {
-      setHomeScore((s) => s + 1);
+    closeMoment();
+    const myLineup = isUserHome ? homeLineupRef.current : awayLineupRef.current;
+    const forwards = myLineup.filter(
+      (pl) => !pl.isUser && ['ATA', 'CA', 'PD', 'PE', 'MEI'].includes(pl.position)
+    );
+    const teammate = pickWeightedScorer(forwards.length ? forwards : myLineup);
+    if (!teammate) return;
+    registerShot(isUserHome, true);
+    const finishChance = teammateFinishChance(teammate.overall);
+    if (Math.random() < finishChance) {
+      addRatingBonus(Math.max(0.2, assistBonus || 0.3));
+      if (isUserHome) setHomeScore((v) => v + 1);
+      else setAwayScore((v) => v + 1);
+      const myId = playerProfile?.id || 'player-user';
+      setScorers((prev) => [
+        ...prev,
+        {
+          playerId: teammate.id,
+          name: teammate.name,
+          minute,
+          assistPlayerId: myId,
+          assistPlayerName: playerProfile?.nickname || playerProfile?.name || 'Craque',
+        },
+      ]);
+      setComments((c) => [
+        { minute, text: `⚽ GOL DEPOIS DE ASSISTÊNCIA GENIAL! ${userActorName} descolou um passe espetacular para ${teammate.name} guardar no fundo da rede!`, type: 'goal' },
+        ...c
+      ]);
     } else {
-      setAwayScore((s) => s + 1);
+      // Criou a chance (bônus menor), mas o companheiro desperdiçou.
+      addRatingBonus(0.15);
+      setComments((c) => [
+        { minute, text: `😱 QUE CHANCE! ${userActorName} deixou ${teammate.name} na cara do gol, mas ele mandou por cima! Passe certo não é gol garantido...`, type: 'chance' },
+        ...c
+      ]);
     }
-
-    const myClubRoster = isUserHome ? homeLineup : awayLineup;
-    const forwardTeammate = myClubRoster.find(
-      (p) => p.id !== playerProfile?.id && ['ATA', 'CA', 'PD', 'PE', 'MEI'].includes(p.position)
-    ) || myClubRoster.find((p) => p.id !== playerProfile?.id) || { id: 'teammate-scorer', name: 'Companheiro de Ataque' };
-
-    const myId = playerProfile?.id || 'player-user';
-    const myName = playerProfile?.nickname || playerProfile?.name || 'Craque';
-
-    setScorers((prev) => [
-      ...prev, 
-      { 
-        playerId: forwardTeammate.id, 
-        name: forwardTeammate.name, 
-        minute, 
-        assistPlayerId: myId,
-        assistPlayerName: myName,
-      }
-    ]);
-
-    setComments((c) => [
-      { minute, text: `⚽ GOL DEPOIS DE ASSISTÊNCIA GENIAL! ${userActorName} descolou um passe espetacular para ${forwardTeammate.name} guardar no fundo da rede!`, type: 'goal' },
-      ...c
-    ]);
   };
 
-  // Resolução do Minigame de Drible (1 contra 1)
-  const handleDribbleSuccessMinigame = (_dribbleType: string, _ratingBonus: number) => {
+  const handleDribbleSuccessMinigame = (_dribbleType: string, ratingBonus: number) => {
+    addRatingBonus(Math.max(0.15, ratingBonus || 0.25));
     setComments((c) => [
-      { 
-        minute, 
-        text: `✨ DRIBLE DESCONCERTANTE! ${userActorName} limpou o lance com maestria e arrancou aplausos no estádio!`, 
-        type: 'chance' 
+      {
+        minute,
+        text: `✨ DRIBLE DESCONCERTANTE! ${userActorName} limpou o lance com maestria e arrancou aplausos no estádio!`,
+        type: 'chance'
       },
       ...c
     ]);
   };
 
   const handleAdvanceFromDribbleToShot = () => {
-    // Passou pelo zagueiro e emenda direto no cara a cara com o goleiro!
     setActiveMoment('inside_box_minigame');
     setComments((c) => [
       {
@@ -812,65 +938,87 @@ export function LiveMatchModal({
   };
 
   const handleDefendSuccessMinigame = (ratingBonus: number) => {
-    setActiveMoment('none');
-    setMomentResolved(true);
-    setIsPlaying(true);
+    closeMoment();
+    addRatingBonus(Math.max(0.25, ratingBonus || 0.35));
     setComments((c) => [
       { minute, text: `🛡️ CORTE PROVIDENCIAL! ${userActorName} desarma o contra-ataque adversário e salva o gol!`, type: 'chance' },
       ...c
     ]);
   };
 
+  /** Falhar na defesa custa: adversário tem chance real de converter. */
+  const applyDefensiveFail = (commentary?: string) => {
+    addRatingPenalty(0.45);
+    const oppIsHome = !isUserHome;
+    registerShot(oppIsHome, true);
+    const conceded = Math.random() < concededAfterDefensiveFailChance(oppOverallAvg, playerProfile?.overall || 60);
+    if (conceded) {
+      addRatingPenalty(0.35);
+      registerAutomaticGoal(oppIsHome, minute, `⚽ GOL DO ${oppClub.name.toUpperCase()} APÓS FALHA NA MARCAÇÃO!`);
+    } else {
+      registerCorner(oppIsHome);
+      setComments((c) => [
+        { minute, text: commentary || `⚠️ ${userActorName} falhou na marcação e o ${oppClub.name} quase marcou — a bola saiu para escanteio!`, type: 'chance' },
+        ...c
+      ]);
+    }
+  };
+
   const handleDefendFailMinigame = () => {
-    setActiveMoment('none');
-    setMomentResolved(true);
-    setIsPlaying(true);
+    closeMoment();
+    applyDefensiveFail();
   };
 
   const handleGoalkeeperResult = (result: { success: boolean; type: string; rating: number; commentary?: string }) => {
-    setActiveMoment('none');
-    setMomentResolved(true);
-    setIsPlaying(true);
+    closeMoment();
+    const oppIsHome = !isUserHome;
+    registerShot(oppIsHome, true);
     if (result.success) {
+      addRatingBonus(Math.max(0.25, (result.rating - 7) * 0.3));
+      if (result.type === 'punch') registerCorner(oppIsHome);
       setComments((c) => [
         { minute, text: result.commentary || `🧤 DEFESAÇA! ${userActorName} fecha o gol e salva o clube!`, type: 'chance' },
         ...c
       ]);
     } else {
-      if (isUserHome) {
-        setAwayScore((s) => s + 1);
-      } else {
-        setHomeScore((s) => s + 1);
-      }
-      setComments((c) => [
-        { minute, text: result.commentary || `⚽ GOL DO ADVERSÁRIO! Finalização no ângulo sem chance de defesa!`, type: 'goal' },
-        ...c
-      ]);
+      addRatingPenalty(0.6);
+      registerAutomaticGoal(oppIsHome, minute, result.commentary || '⚽ GOL DO ADVERSÁRIO!');
     }
   };
 
   const handleDefenseResult = (result: { success: boolean; type: string; rating: number; cardRisk?: boolean; commentary?: string }) => {
-    setActiveMoment('none');
-    setMomentResolved(true);
-    setIsPlaying(true);
+    closeMoment();
     if (result.success) {
+      addRatingBonus(Math.max(0.25, (result.rating - 7) * 0.3));
       setComments((c) => [
         { minute, text: result.commentary || `🛡️ DESARME LIMPO! ${userActorName} mata a jogada adversária com perfeição!`, type: 'chance' },
         ...c
       ]);
     } else {
-      setComments((c) => [
-        { minute, text: result.commentary || `⚠️ Falha na marcação! Lance perigoso contra a nossa defesa!`, type: 'chance' },
-        ...c
-      ]);
+      if (result.cardRisk) {
+        registerFoul(isUserHome);
+        const yellows = (cardsRef.current[playerProfile?.id || 'user'] || 0) + 1;
+        cardsRef.current[playerProfile?.id || 'user'] = yellows;
+        if (yellows >= 2 && playerProfile) {
+          setUserSentOff(true);
+          const removeUser = (list: typeof homeLineup) => list.filter((pl) => pl.id !== playerProfile.id);
+          if (isUserHome) setHomeLineup(removeUser);
+          else setAwayLineup(removeUser);
+          setComments((c) => [
+            { minute, text: `🟥 SEGUNDO AMARELO! ${userActorName} está expulso e o time joga com um a menos!`, type: 'card' },
+            ...c
+          ]);
+        }
+      }
+      applyDefensiveFail(result.commentary);
     }
   };
 
   const handleDribbleFailMinigame = (reason: 'tackle' | 'foul') => {
-    setActiveMoment('none');
-    setMomentResolved(true);
-    setIsPlaying(true);
+    closeMoment();
+    addRatingPenalty(reason === 'foul' ? 0.05 : 0.2);
     if (reason === 'foul') {
+      registerFoul(!isUserHome);
       setComments((c) => [
         { minute, text: `⚠️ FALTA DURA! ${userActorName} sofreu entrada violenta após o drible! Falta perigosa!`, type: 'chance' },
         ...c
@@ -884,59 +1032,143 @@ export function LiveMatchModal({
   };
 
   const handleMissMinigame = () => {
-    setActiveMoment('none');
-    setMomentResolved(true);
-    setIsPlaying(true);
+    closeMoment();
+    addRatingPenalty(0.25);
+    registerShot(isUserHome, false);
     setComments((c) => [
       { minute, text: `Inacreditável! ${userActorName} tentou o lance, mas a bola não entrou!`, type: 'chance' },
       ...c
     ]);
   };
 
+  /** Pular lance defensivo/de goleiro conta como falha (sem fuga do risco). */
+  const handleSkipDefensiveMoment = () => {
+    closeMoment();
+    applyDefensiveFail(`⚠️ ${userActorName} não foi na bola e o ${oppClub.name} ficou com a chance!`);
+  };
+
   const handlePhaserOffside = () => {
-    setActiveMoment('none');
-    setMomentResolved(true);
-    setIsPlaying(true);
-    if (isUserHome) {
-      setHomeOffsides((s) => s + 1);
-    } else {
-      setAwayOffsides((s) => s + 1);
-    }
+    closeMoment();
+    addRatingPenalty(0.15);
+    if (isUserHome) setHomeOffsides((v) => v + 1);
+    else setAwayOffsides((v) => v + 1);
     setComments((c) => [
       { minute, text: `🚩 IMPEDIMENTO! ${userActorName} fez o passe, mas o companheiro estava além da linha defensiva!`, type: 'chance' },
       ...c
     ]);
   };
 
-  // Finalização da Partida
-  const handleFinishMatchClick = () => {
+  // Notas de todos que entraram em campo (ruído determinístico por id,
+  // para a prévia do MVP ser a mesma nota entregue no fim).
+  const buildRatings = (): Record<string, number> => {
     const ratings: Record<string, number> = {};
-    const allRoster = [...(homeClub.roster || []), ...(awayClub.roster || [])];
-    
-    allRoster.forEach((p) => {
-      ratings[p.id] = Number((6.0 + Math.random() * 2.8).toFixed(1));
-    });
+    const noiseFromId = (id: string) => {
+      let hash = 0;
+      for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) % 997;
+      return ((hash % 81) - 40) / 100;
+    };
+    const sides = [
+      { lineup: homeLineup, goalsFor: homeScore, goalsAgainst: awayScore },
+      { lineup: awayLineup, goalsFor: awayScore, goalsAgainst: homeScore },
+    ];
+    for (const side of sides) {
+      for (const player of side.lineup) {
+        if (mode === 'player' && playerProfile && player.id === playerProfile.id) continue;
+        ratings[player.id] = computeNpcRating({
+          id: player.id,
+          position: player.position,
+          goals: scorers.filter((sc) => sc.playerId === player.id).length,
+          assists: scorers.filter((sc) => sc.assistPlayerId === player.id).length,
+          teamWon: side.goalsFor > side.goalsAgainst,
+          teamLost: side.goalsFor < side.goalsAgainst,
+          cleanSheet: side.goalsAgainst === 0,
+          goalsConceded: side.goalsAgainst,
+          noise: noiseFromId(player.id),
+        });
+      }
+    }
+    // Quem saiu (expulso/substituído) e marcou também recebe nota.
+    for (const scorer of scorers) {
+      if (ratings[scorer.playerId] === undefined && scorer.playerId !== playerProfile?.id) {
+        ratings[scorer.playerId] = computeNpcRating({
+          id: scorer.playerId,
+          position: 'ATA',
+          goals: scorers.filter((sc) => sc.playerId === scorer.playerId).length,
+          assists: scorers.filter((sc) => sc.assistPlayerId === scorer.playerId).length,
+          teamWon: false,
+          teamLost: false,
+          cleanSheet: false,
+          goalsConceded: 0,
+          noise: noiseFromId(scorer.playerId),
+        });
+      }
+    }
+    if (mode === 'player' && playerProfile) {
+      const goalsConceded = isUserHome ? awayScore : homeScore;
+      ratings[playerProfile.id] = computeUserRating({
+        goals: scorers.filter((sc) => sc.playerId === playerProfile.id).length,
+        assists: scorers.filter((sc) => sc.assistPlayerId === playerProfile.id).length,
+        ratingBonus: ratingBonusTotal,
+        ratingPenalty: ratingPenaltyTotal,
+        cleanSheet: goalsConceded === 0,
+        goalsConceded,
+        position: playerProfile.position,
+        sentOff: userSentOff,
+        injured: userInjuredInMatch,
+      });
+    }
+    return ratings;
+  };
+
+  const matchStats = summarizeMatchStats(counters, homeScore, awayScore);
+  const previewRatings = isFinished ? buildRatings() : {};
+  const previewMvpId = isFinished ? pickMvp(previewRatings, scorers) : undefined;
+  const previewMvpName =
+    [...homeLineup, ...awayLineup].find((pl) => pl.id === previewMvpId)?.name ||
+    scorers.find((sc) => sc.playerId === previewMvpId)?.name ||
+    userActorName;
+
+  /**
+   * Concluir ou abandonar: o resultado atual conta (sem reroll), o esforço
+   * cobra energia e a lesão, se houve, é gravada uma única vez.
+   */
+  const handleFinishMatchClick = () => {
+    if (finishedAppliedRef.current) return;
+    finishedAppliedRef.current = true;
+
+    const ratings = buildRatings();
+    const mvpPlayerId = pickMvp(ratings, scorers) || playerProfile?.id || homeLineup[0]?.id || 'mvp';
 
     if (mode === 'player' && playerProfile) {
-      const userGoals = scorers.filter((s) => s.playerId === playerProfile.id).length;
-      const userAssists = scorers.filter((s) => s.assistPlayerId === playerProfile.id).length;
-      ratings[playerProfile.id] = Number(Math.min(10.0, 6.5 + (userGoals * 1.5) + (userAssists * 1.0)).toFixed(1));
+      const energyCost = EFFORT_ENERGY_COST[effortLevel] + (userInjuredInMatch ? 20 : 0);
+      useGameStore.setState((state) => ({
+        liveMatchSnapshot: undefined,
+        playerProfile: state.playerProfile
+          ? {
+              ...state.playerProfile,
+              energy: Math.max(5, state.playerProfile.energy - energyCost),
+              ...(userInjuredInMatch
+                ? { isInjured: true, injuryWeeks: 2 + Math.floor(Math.random() * 3) }
+                : {}),
+            }
+          : state.playerProfile,
+      }));
+    } else {
+      useGameStore.setState({ liveMatchSnapshot: undefined });
     }
-
-    const mvpScorer = scorers[0]?.playerId || playerProfile?.id || allRoster[0]?.id || 'mvp';
 
     onFinishMatch({
       homeScore,
       awayScore,
-      scorers: scorers.map((s) => ({ 
-        playerId: s.playerId, 
-        minute: s.minute, 
-        assistPlayerId: s.assistPlayerId,
-        playerName: s.name,
-        assistPlayerName: s.assistPlayerName,
+      scorers: scorers.map((sc) => ({
+        playerId: sc.playerId,
+        minute: sc.minute,
+        assistPlayerId: sc.assistPlayerId,
+        playerName: sc.name,
+        assistPlayerName: sc.assistPlayerName,
       })),
       ratings,
-      mvpPlayerId: mvpScorer,
+      mvpPlayerId,
     });
     onClose();
   };
@@ -968,13 +1200,38 @@ export function LiveMatchModal({
               {simSpeed === 120 ? '2x Veloz' : '1x Normal'}
             </button>
             <button
-              onClick={onClose}
+              onClick={() => (isFinished ? handleFinishMatchClick() : setConfirmAbandon(true))}
               className="p-1.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              title="Abandonar partida (o resultado atual conta)"
             >
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
+
+        {confirmAbandon && !isFinished && (
+          <div className="mb-3 p-3 rounded-xl bg-rose-500/15 border-2 border-rose-500/50 text-rose-200 text-xs font-bold flex flex-col sm:flex-row items-center justify-between gap-2">
+            <span>
+              Abandonar aos {minute}&apos; com {homeScore} x {awayScore}? O resultado atual conta e a semana avança — não dá para rerolar a partida.
+            </span>
+            <span className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmAbandon(false)}
+                className="py-1.5 px-3 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-black cursor-pointer"
+              >
+                Continuar jogando
+              </button>
+              <button
+                type="button"
+                onClick={handleFinishMatchClick}
+                className="py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer"
+              >
+                Abandonar e contar resultado
+              </button>
+            </span>
+          </div>
+        )}
 
         {/* Banner de Revisão do VAR (Impedimento) */}
         {varReviewBanner && (
@@ -1044,7 +1301,7 @@ export function LiveMatchModal({
                       ? 'bg-blue-600 text-white font-black shadow-sm'
                       : 'bg-zinc-800 text-zinc-400 hover:text-white'
                   }`}
-                  title="Cadenciado: Cansa menos (-12%), poucas chances clutch, zero lesão"
+                  title="Cadenciado: -12 de energia, 1 momento decisivo, sem risco de lesão"
                 >
                   🍃 1: Cadenciado
                 </button>
@@ -1056,7 +1313,7 @@ export function LiveMatchModal({
                       ? 'bg-emerald-500 text-zinc-950 font-black shadow-sm'
                       : 'bg-zinc-800 text-zinc-400 hover:text-white'
                   }`}
-                  title="Normal: Cansaço equilibrado (-25%), 2 a 3 chances clutch"
+                  title="Normal: -25 de energia, 2 momentos decisivos, 2% de lesão na partida"
                 >
                   ⚽ 2: Normal
                 </button>
@@ -1068,7 +1325,7 @@ export function LiveMatchModal({
                       ? 'bg-rose-600 text-white font-black shadow-sm'
                       : 'bg-zinc-800 text-zinc-400 hover:text-white'
                   }`}
-                  title="Sangue no Olho: Cansa muito (-45%), 4 a 5 chances clutch, alto risco de lesão muscular!"
+                  title="Sangue no Olho: -45 de energia, 4 momentos decisivos, 8% de lesão na partida"
                 >
                   🔥 3: Sangue no Olho
                 </button>
@@ -1373,7 +1630,7 @@ export function LiveMatchModal({
                   onGoal={(viaPass) => (viaPass ? handleCompletePassMinigame(0.4) : handleScoreGoalMinigame(0.4))}
                   onMiss={handleMissMinigame}
                   onOffside={handlePhaserOffside}
-                  onClose={() => { setActiveMoment('none'); setIsPlaying(true); }}
+                  onClose={handleMissMinigame}
                   matchInfo={{
                     minute,
                     oppClubName: isUserHome ? awayClub.name : homeClub.name,
@@ -1501,7 +1758,7 @@ export function LiveMatchModal({
                   playerReflexes={playerProfile?.attributes?.elasticity || playerProfile?.attributes?.gkReflexes || 75}
                   playerPositioning={playerProfile?.attributes?.positioning || 75}
                   onResult={handleGoalkeeperResult}
-                  onCancel={() => { setActiveMoment('none'); setIsPlaying(true); }}
+                  onCancel={handleSkipDefensiveMoment}
                 />
               </div>
             ) : activeMoment === 'defense_tackle' || activeMoment === 'defense_interception' || activeMoment === 'defense_aerial' ? (
@@ -1516,7 +1773,7 @@ export function LiveMatchModal({
                   playerJumping={playerProfile?.attributes?.jumping || 75}
                   playerPositioning={playerProfile?.attributes?.positioning || 75}
                   onResult={handleDefenseResult}
-                  onCancel={() => { setActiveMoment('none'); setIsPlaying(true); }}
+                  onCancel={handleSkipDefensiveMoment}
                 />
               </div>
             ) : (
@@ -1545,19 +1802,7 @@ export function LiveMatchModal({
 
                   <div className="flex items-center gap-3">
                     <span className="text-[11px] font-mono text-emerald-300">
-                      Posse: {
-                        tacticPosture === 'possession' ? (isUserHome ? '68%' : '32%') :
-                        tacticPosture === 'attacking' ? (isUserHome ? '58%' : '42%') :
-                        tacticPosture === 'counter' ? (isUserHome ? '42%' : '58%') :
-                        tacticPosture === 'defensive' ? (isUserHome ? '35%' : '65%') :
-                        (isUserHome ? '52%' : '48%')
-                      } x {
-                        tacticPosture === 'possession' ? (isUserHome ? '32%' : '68%') :
-                        tacticPosture === 'attacking' ? (isUserHome ? '42%' : '58%') :
-                        tacticPosture === 'counter' ? (isUserHome ? '58%' : '42%') :
-                        tacticPosture === 'defensive' ? (isUserHome ? '65%' : '35%') :
-                        (isUserHome ? '48%' : '52%')
-                      }
+                      Posse: {isUserHome ? POSTURE_EFFECTS[tacticPosture].possession : 100 - POSTURE_EFFECTS[tacticPosture].possession}% x {isUserHome ? 100 - POSTURE_EFFECTS[tacticPosture].possession : POSTURE_EFFECTS[tacticPosture].possession}%
                     </span>
                     <span className="text-zinc-600">·</span>
                     <span className="text-[11px] font-mono text-amber-400 font-bold flex items-center gap-1">
@@ -1662,7 +1907,7 @@ export function LiveMatchModal({
                       className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
                         tacticPosture === 'defensive' ? 'bg-amber-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
                       }`}
-                      title="Linha de 5, -35% de gols sofridos"
+                      title="Linha de 5: -35% de gols sofridos e -30% de chances criadas"
                     >
                       🛡️ Retranca
                     </button>
@@ -1672,7 +1917,7 @@ export function LiveMatchModal({
                       className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
                         tacticPosture === 'counter' ? 'bg-blue-600 text-white font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
                       }`}
-                      title="Transição rápida e contra-ataque letal"
+                      title="Contra-ataque: +10% de chances criadas e -15% de gols sofridos"
                     >
                       🎯 Contra-Ataque
                     </button>
@@ -1692,7 +1937,7 @@ export function LiveMatchModal({
                       className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
                         tacticPosture === 'possession' ? 'bg-purple-600 text-white font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
                       }`}
-                      title="Toque de bola cadenciado, controle de jogo e poupa fôlego"
+                      title="Posse: 68% de posse, +5% de chances criadas e -20% de gols sofridos"
                     >
                       🪄 Posse / Tiki-Taka
                     </button>
@@ -1702,7 +1947,7 @@ export function LiveMatchModal({
                       className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
                         tacticPosture === 'attacking' ? 'bg-rose-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
                       }`}
-                      title="Linha alta e pressão total no campo adversário"
+                      title="Pressão total: +35% de chances criadas, mas +25% de gols sofridos"
                     >
                       ⚡ Pressão Total
                     </button>
@@ -1827,7 +2072,7 @@ export function LiveMatchModal({
                       📊 Estatísticas do Jogo
                     </span>
                     <span className="text-[10px] text-emerald-400 font-bold">
-                      Craque da Partida: {scorers[0]?.name || userActorName} ⭐
+                      Craque da Partida: {previewMvpName} ⭐ ({previewMvpId ? previewRatings[previewMvpId]?.toFixed(1) : '-'})
                     </span>
                   </div>
 
@@ -1886,7 +2131,9 @@ export function LiveMatchModal({
               <div className="pt-2 border-t border-border mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>{isPlaying ? 'Partida em andamento...' : 'Partida pausada para lance'}</span>
                 {mode === 'player' && playerProfile && (
-                  <span className="font-bold text-emerald-400">Energia: {playerProfile.energy}%</span>
+                  <span className="font-bold text-emerald-400">
+                    Energia: {playerProfile.energy}% (esforço cobra -{EFFORT_ENERGY_COST[effortLevel]} no fim)
+                  </span>
                 )}
               </div>
             )}

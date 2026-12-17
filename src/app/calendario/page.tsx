@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { COMPETITION_LABEL } from '@/data/divisionTabs';
 import { CompetitionType } from '@/types/game';
+import { fixtureSideLabel, STAGE_LABEL } from '@/engine/calendar';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -77,7 +78,7 @@ export default function CalendarioPage() {
                 <h1 className="text-xl md:text-2xl font-bold tracking-tight">Calendário da Temporada {seasonYear}</h1>
               </div>
               <p className="text-sm text-zinc-400 mt-1">
-                Rodada Atual: <span className="text-emerald-400 font-semibold">Semana {currentWeek} de 48</span>
+                Rodada Atual: <span className="text-emerald-400 font-semibold">Semana {Math.min(currentWeek, 48)} de 48</span>
               </p>
             </div>
 
@@ -142,6 +143,11 @@ export default function CalendarioPage() {
                         <span className={`px-2 py-0.5 rounded text-[11px] font-semibold border ${compBadge.color}`}>
                           {compBadge.label}
                         </span>
+                        {fixture.stage && (
+                          <span className="px-2 py-0.5 rounded text-[11px] font-semibold border bg-amber-500/20 text-amber-400 border-amber-500/30">
+                            {STAGE_LABEL[fixture.stage] || fixture.stage}{fixture.group ? ` ${fixture.group}` : ''}{fixture.leg ? ` • ${fixture.leg === 1 ? 'Ida' : 'Volta'}` : ''}
+                          </span>
+                        )}
                         <span className="font-medium text-zinc-300">Semana {fixture.week}</span>
                         {isCurrent && (
                           <span className="bg-emerald-500 text-zinc-950 font-bold px-1.5 py-0.2 text-[10px] rounded uppercase">
@@ -160,7 +166,7 @@ export default function CalendarioPage() {
                       {/* Mandante */}
                       <div className="flex items-center gap-3 flex-1 min-w-0 justify-end text-right">
                         <span className={`font-semibold text-sm truncate ${fixture.homeClubId === userClubId ? 'text-emerald-400 font-bold' : 'text-zinc-200'}`}>
-                          {home?.name || 'Clube Mandante'}
+                          {fixtureSideLabel(fixture, 'home', clubs)}
                         </span>
                         {home && (
                           <ClubBadge
@@ -196,11 +202,16 @@ export default function CalendarioPage() {
                           />
                         )}
                         <span className={`font-semibold text-sm truncate ${fixture.awayClubId === userClubId ? 'text-emerald-400 font-bold' : 'text-zinc-200'}`}>
-                          {away?.name || 'Clube Visitante'}
+                          {fixtureSideLabel(fixture, 'away', clubs)}
                         </span>
                       </div>
                     </div>
 
+                    {fixture.isPlayed && fixture.decidedOnPenalties && fixture.winnerClubId && (
+                      <div className="mt-2.5 pt-2 border-t border-zinc-800/60 text-[11px] text-amber-400 font-semibold">
+                        {clubs[fixture.winnerClubId]?.name} venceu nos pênaltis
+                      </div>
+                    )}
                     {fixture.isPlayed && (fixture.scorers || []).length > 0 && (
                       <div className="mt-2.5 pt-2 border-t border-zinc-800/60 text-[11px] text-zinc-400 flex flex-wrap gap-x-4 gap-y-1">
                         {fixture.scorers?.map((s, idx) => (

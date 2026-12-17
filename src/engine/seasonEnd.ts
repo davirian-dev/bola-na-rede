@@ -3,7 +3,13 @@
 // ==============================================================================
 
 import { GameState, Trophy, Club, Division, Player } from '@/types/game';
-import { generateAnnualCalendar } from './calendar';
+import {
+  competitionChampion,
+  generateAnnualCalendar,
+  isSlotId,
+  recomputeStandings,
+} from './calendar';
+import { simulateWeekMatches } from './quickSim';
 import { calculateSeasonAwards, updateClubRankings, checkAndUnlockEpicSkills } from './awardsEngine';
 
 export interface SeasonSummaryResult {
@@ -17,6 +23,9 @@ export interface SeasonSummaryResult {
       serieD: string;
       copa: string;
       sub20: string;
+      championsLeague?: string;
+      libertadores?: string;
+      selecoes?: string;
     };
     promoted: Record<string, string[]>;
     relegated: Record<string, string[]>;
@@ -31,38 +40,77 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
   const currentYear = state.seasonYear;
   const nextYear = currentYear + 1;
 
-  // 1. Identifica os campeões de cada liga
-  const aStandings = state.leagues.A.standings;
-  const bStandings = state.leagues.B.standings;
-  const cStandings = state.leagues.C.standings;
-  const dStandings = state.leagues.D.standings;
-  const europaStandings = state.leagues.EUROPA?.standings || [];
-  const sub20Standings = state.sub20Tournament.standings;
-
-  const champA = state.clubs[aStandings[0]?.clubId] || state.clubs['fla'];
-  const champB = state.clubs[bStandings[0]?.clubId] || state.clubs['spo'];
-  const champC = state.clubs[cStandings[0]?.clubId] || state.clubs['rem'];
-  const champD = state.clubs[dStandings[0]?.clubId] || state.clubs['agu_mar'];
-  const champEuropa = state.clubs[europaStandings[0]?.clubId] || state.clubs['rma'];
-  const champSub20 = state.clubs[sub20Standings[0]?.clubId] || state.clubs['pal'];
-
-  // Campeão da Copa do Brasil (vencedor da final ou fallback)
-  const finalFixture = state.copaDoBrasil.fixtures.find((f) => f.stage === 'final' && f.isPlayed);
-  let champCopa = champA;
-  let viceCopa = state.clubs['pal'] || champB;
-  if (finalFixture) {
-    const isHomeWinner = (finalFixture.homeGoals || 0) >= (finalFixture.awayGoals || 0);
-    const winnerId = isHomeWinner ? finalFixture.homeClubId : finalFixture.awayClubId;
-    const runnerId = isHomeWinner ? finalFixture.awayClubId : finalFixture.homeClubId;
-    champCopa = state.clubs[winnerId] || champA;
-    viceCopa = state.clubs[runnerId] || champB;
+  // 0. Tabela completa antes de decidir qualquer título/acesso: simula o que
+  // restou (semana 48, mata-mata pendente e até rodadas >48 de save antigo
+  // com calendário inflado), resolvendo as vagas do chaveamento no caminho.
+  let completed = state;
+  for (let guard = 0; guard < 80; guard++) {
+    const pending = (completed.allFixtures || []).filter(
+      (f) => !f.isPlayed && !isSlotId(f.homeClubId) && !isSlotId(f.awayClubId)
+        && completed.clubs[f.homeClubId] && completed.clubs[f.awayClubId],
+    );
+    if (pending.length === 0) break;
+    const week = Math.min(...pending.map((f) => f.week));
+    const sim = simulateWeekMatches({ ...completed, currentWeek: week });
+    completed = {
+      ...completed,
+      allFixtures: sim.updatedFixtures,
+      leagues: sim.updatedLeagues,
+      sub20Tournament: sim.updatedSub20,
+      copaDoBrasil: sim.updatedCopa,
+      topScorers: sim.updatedTopScorers,
+    };
+    if (sim.simulatedMatchesCount === 0) break;
   }
+  const fixtures = completed.allFixtures || [];
+
+  // 1. Campeões a partir das tabelas completas (recalculadas dos fixtures)
+  const aStandings = recomputeStandings(completed.leagues.A.standings, fixtures, 'serie_a');
+  const bStandings = recomputeStandings(completed.leagues.B.standings, fixtures, 'serie_b');
+  const cStandings = recomputeStandings(completed.leagues.C.standings, fixtures, 'serie_c');
+  const dStandings = recomputeStandings(completed.leagues.D.standings, fixtures, 'serie_d');
+  const europaStandings = recomputeStandings(
+    completed.leagues.EUROPA?.standings || [], fixtures, 'champions_league',
+  );
+  const sub20Standings = recomputeStandings(completed.sub20Tournament.standings, fixtures, 'sub_20');
+
+  const champA = completed.clubs[aStandings[0]?.clubId] || completed.clubs['fla'];
+  const champB = completed.clubs[bStandings[0]?.clubId] || completed.clubs['sport'];
+  const champC = completed.clubs[cStandings[0]?.clubId] || completed.clubs['paysandu'];
+  const champSub20 = completed.clubs[sub20Standings[0]?.clubId] || completed.clubs['pal'];
+
+  // Mata-mata: campeão é o vencedor real da final (agregado/pênaltis),
+  // nunca um fallback de outra competição.
+  const copaFinal = competitionChampion(fixtures, 'copa_brasil');
+  const champCopa = (copaFinal && completed.clubs[copaFinal.winnerId]) || champA;
+  const viceCopa = (copaFinal && completed.clubs[copaFinal.loserId]) || champB;
+
+  const serieDFinal = competitionChampion(fixtures, 'serie_d');
+  const champD = (serieDFinal && completed.clubs[serieDFinal.winnerId])
+    || completed.clubs[dStandings[0]?.clubId] || completed.clubs['agu_mar'];
+  const viceDId = serieDFinal?.loserId || dStandings[1]?.clubId || 'brasil_pel';
+  // Acesso da Série D: os 4 semifinalistas do mata-mata.
+  const serieDSemifinalists = [...new Set(
+    fixtures
+      .filter((f) => f.competition === 'serie_d' && f.stage === 'semi')
+      .flatMap((f) => [f.homeClubId, f.awayClubId])
+      .filter((id) => completed.clubs[id]),
+  )];
+
+  const championsFinal = competitionChampion(fixtures, 'champions_league');
+  const champEuropa = (championsFinal && completed.clubs[championsFinal.winnerId])
+    || completed.clubs[europaStandings[0]?.clubId] || completed.clubs['rma'];
+  const libertadoresFinal = competitionChampion(fixtures, 'libertadores');
+  const champLibertadores = libertadoresFinal
+    ? completed.clubs[libertadoresFinal.winnerId]
+    : undefined;
+  const selecoesFinal = competitionChampion(fixtures, 'selecoes');
+  const champSelecoes = selecoesFinal ? completed.clubs[selecoesFinal.winnerId] : undefined;
 
   // Vices das Ligas
   const viceAId = aStandings[1]?.clubId || 'pal';
   const viceBId = bStandings[1]?.clubId || 'san';
   const viceCId = cStandings[1]?.clubId || 'fig';
-  const viceDId = dStandings[1]?.clubId || 'brasil_pel';
   const viceSub20Id = sub20Standings[1]?.clubId || 'cor';
 
   // 2. Acesso e Rebaixamento (G4 sobem, Z4 descem)
@@ -71,7 +119,9 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
   const rebaixadosB = bStandings.slice(-4).map((s) => s.clubId);
   const promovidosC = cStandings.slice(0, 4).map((s) => s.clubId);
   const rebaixadosC = cStandings.slice(-4).map((s) => s.clubId);
-  const promovidosD = dStandings.slice(0, 4).map((s) => s.clubId);
+  const promovidosD = serieDSemifinalists.length === 4
+    ? serieDSemifinalists
+    : dStandings.slice(0, 4).map((s) => s.clubId);
 
   // Atualiza as divisões nos clubes
   const updatedClubs: Record<string, Club> = {};
@@ -136,6 +186,7 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
   checkUserTitle(champC, 'Campeão Brasileiro Série C', 'league', 'C');
   checkUserTitle(champD, 'Campeão Brasileiro Série D', 'league', 'D');
   checkUserTitle(champEuropa, 'Campeão da Champions League', 'league', 'EUROPA');
+  if (champLibertadores) checkUserTitle(champLibertadores, 'Campeão da Libertadores', 'cup');
   checkUserTitle(champCopa, 'Campeão da Copa do Brasil', 'cup');
   if (state.mode === 'player' && state.playerProfile?.isYouthTeam) {
     checkUserTitle(champSub20, 'Campeão da Copa Sub-20', 'league');
@@ -166,8 +217,11 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
 
   const finalClubs = rankingsResult.updatedClubs;
 
-  // 6. Regenera o calendário para o próximo ano
-  const nextCalendar = generateAnnualCalendar(finalClubs, nextYear);
+  // 6. Regenera o calendário para o próximo ano (semana 1 do usuário garantida)
+  const nextCalendar = generateAnnualCalendar(finalClubs, nextYear, {
+    userClubId,
+    isYouthTeam: Boolean(state.mode === 'player' && state.playerProfile?.isYouthTeam),
+  });
 
   // 7. Envelhece o atleta do usuário e checa Habilidades Épicas
   let updatedPlayerProfile = state.playerProfile;
@@ -214,6 +268,9 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       serieD: champD.name,
       copa: champCopa.name,
       sub20: champSub20.name,
+      championsLeague: champEuropa.name,
+      libertadores: champLibertadores?.name,
+      selecoes: champSelecoes?.name,
     },
     promoted: {
       paraSerieA: promovidosB.map((id) => state.clubs[id]?.name || id),

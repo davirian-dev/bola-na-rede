@@ -55,6 +55,7 @@ import { playWhistle, playKick, playGoal } from '@/lib/soundEffects';
 import { LIFESTYLE_CATALOG } from '@/data/lifestyleSeed';
 import { DIVISION_LABEL, COMPETITION_LABEL } from '@/data/divisionTabs';
 import { calculateCareerScore } from '@/engine/scoringEngine';
+import { findNextUserFixture } from '@/engine/calendar';
 import { formatCurrency } from '@/lib/calculations';
 import { getPlayStyleGoldById } from '@/data/playStylesSeed';
 import { getManagerPlayStyleGoldById } from '@/data/managerPlayStylesSeed';
@@ -166,6 +167,14 @@ export default function DashboardPage() {
   const [nrgToast, setNrgToast] = useState<string | null>(null);
   const [roleToast, setRoleToast] = useState<string | null>(null);
   const [lifestyleFeedback, setLifestyleFeedback] = useState<{ message: string; success: boolean } | null>(null);
+  const [transferFeedback, setTransferFeedback] = useState<string | null>(null);
+  const [trainingFeedback, setTrainingFeedback] = useState<string | null>(null);
+
+  // Treino em minigame: limite semanal de ganhos, sem gol de carreira.
+  const handleTrainingResult = (params: Parameters<typeof applyMinigameResult>[0]) => {
+    const res = applyMinigameResult(params);
+    setTrainingFeedback(res.message);
+  };
 
   // Novos Modais da Expansão
   const [isShareCardOpen, setIsShareCardOpen] = useState(false);
@@ -238,13 +247,10 @@ export default function DashboardPage() {
   const activeClubId = mode === 'player' ? playerProfile?.clubId : managerProfile?.clubId;
   const currentClub = activeClubId ? clubs[activeClubId] : null;
 
-  // Busca próxima partida real do clube na semana atual
+  // Próxima partida DO USUÁRIO (semana atual ou a próxima do clube);
+  // nunca mostra confronto de outro clube quando o dele folga na rodada.
   const isYouth = mode === 'player' && playerProfile?.isYouthTeam;
-  const nextFixture = allFixtures?.find((f) => 
-    f.week === currentWeek && 
-    (f.homeClubId === activeClubId || f.awayClubId === activeClubId) &&
-    (isYouth ? f.isYouth || f.competition === 'sub_20' : !f.isYouth)
-  ) || allFixtures?.find((f) => !f.isPlayed);
+  const nextFixture = findNextUserFixture(allFixtures, activeClubId, Boolean(isYouth), currentWeek);
 
   const homeClub = nextFixture ? clubs[nextFixture.homeClubId] : currentClub;
   const awayClub = nextFixture ? clubs[nextFixture.awayClubId] : currentClub;
@@ -287,7 +293,7 @@ export default function DashboardPage() {
     playKick();
     setAdvancing(true);
     advanceWeek();
-    setRoundResultModalOpen(true);
+    if (currentWeek <= 48) setRoundResultModalOpen(true);
     confetti({
       particleCount: 20,
       spread: 50,
@@ -1550,7 +1556,7 @@ export default function DashboardPage() {
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5 text-emerald-500" />
-                        Próxima Partida • Rodada {currentWeek} de 48
+                        {currentWeek > 48 ? 'Temporada encerrada' : `Próxima Partida • Rodada ${nextFixture?.week ?? currentWeek} de 48`}
                       </span>
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-secondary text-emerald-500">
                         {(nextFixture && COMPETITION_LABEL[nextFixture.competition]) || (currentClub ? DIVISION_LABEL[currentClub.division] : '')}
@@ -1660,6 +1666,17 @@ export default function DashboardPage() {
                         : 'Elenco principal pronto para o confronto.'}
                     </span>
                     <div className="flex flex-wrap items-center gap-2">
+                      {currentWeek > 48 ? (
+                        <button
+                          type="button"
+                          onClick={handleAdvanceWeek}
+                          disabled={advancing}
+                          className="py-2.5 px-5 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-transform active:scale-95 shadow-lg cursor-pointer disabled:opacity-50"
+                        >
+                          <Trophy className="w-4 h-4" />
+                          Encerrar temporada e ver campeões
+                        </button>
+                      ) : (<>
                       <button
                         type="button"
                         onClick={() => {
@@ -1683,6 +1700,7 @@ export default function DashboardPage() {
                       </button>
 
                       <SimulateSeasonButton />
+                      </>)}
                     </div>
                   </div>
                 </div>
@@ -1790,8 +1808,17 @@ export default function DashboardPage() {
 
                     <button
                       onClick={() => {
-                        if (!pendingTransferOffer) triggerTransferOffer();
-                        setIsTransferModalOpen(true);
+                        if (pendingTransferOffer) {
+                          setIsTransferModalOpen(true);
+                          return;
+                        }
+                        const res = triggerTransferOffer();
+                        if (res.success) {
+                          setTransferFeedback(null);
+                          setIsTransferModalOpen(true);
+                        } else {
+                          setTransferFeedback(res.message);
+                        }
                       }}
                       className="w-full p-2.5 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
                     >
@@ -1801,6 +1828,11 @@ export default function DashboardPage() {
                       </span>
                       <ChevronRight className="w-3.5 h-3.5 text-muted-foreground" />
                     </button>
+                    {transferFeedback && (
+                      <p className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] font-semibold text-amber-500">
+                        {transferFeedback}
+                      </p>
+                    )}
 
                     <button
                       onClick={() => setActiveTab('roster')}
@@ -2920,6 +2952,28 @@ export default function DashboardPage() {
                 <span className="text-[10px] text-muted-foreground uppercase font-bold block">Série C</span>
                 <span className="font-bold text-foreground">{lastSeasonSummary.champions.serieC}</span>
               </div>
+              <div className="p-3 rounded-xl bg-secondary border border-border">
+                <span className="text-[10px] text-muted-foreground uppercase font-bold block">Série D</span>
+                <span className="font-bold text-foreground">{lastSeasonSummary.champions.serieD}</span>
+              </div>
+              {lastSeasonSummary.champions.libertadores && (
+                <div className="p-3 rounded-xl bg-secondary border border-border">
+                  <span className="text-[10px] text-muted-foreground uppercase font-bold block">Libertadores</span>
+                  <span className="font-bold text-foreground">{lastSeasonSummary.champions.libertadores}</span>
+                </div>
+              )}
+              {lastSeasonSummary.champions.championsLeague && (
+                <div className="p-3 rounded-xl bg-secondary border border-border">
+                  <span className="text-[10px] text-muted-foreground uppercase font-bold block">Champions League</span>
+                  <span className="font-bold text-foreground">{lastSeasonSummary.champions.championsLeague}</span>
+                </div>
+              )}
+              {lastSeasonSummary.champions.selecoes && (
+                <div className="p-3 rounded-xl bg-secondary border border-border">
+                  <span className="text-[10px] text-muted-foreground uppercase font-bold block">Mundial de Seleções</span>
+                  <span className="font-bold text-foreground">{lastSeasonSummary.champions.selecoes}</span>
+                </div>
+              )}
             </div>
 
             <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-500 font-semibold text-left">
@@ -2973,7 +3027,7 @@ export default function DashboardPage() {
                       Centro de Treinamento • Todos os Minigames
                     </h3>
                     <span className="text-[10px] text-muted-foreground uppercase font-bold">
-                      Pratique os 13 fundamentos e ganhe notas bônus
+                      Pratique os 13 fundamentos: até 3 ganhos de atributo por semana (treino não conta gol/assistência de carreira)
                     </span>
                   </div>
                 </div>
@@ -2986,7 +3040,12 @@ export default function DashboardPage() {
                 </button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              {trainingFeedback && (
+              <p className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-400">
+                {trainingFeedback}
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { id: 'arena2d', label: '🏟️ Arena 2D' },
                   { id: 'penalty', label: '🎯 Pênalti' },
@@ -3036,7 +3095,7 @@ export default function DashboardPage() {
                   mode="training"
                   title="Treino Arena 2D (Phaser 3)"
                   onGoal={(viaPass) =>
-                    applyMinigameResult({
+                    handleTrainingResult({
                       goalsScored: viaPass ? 0 : 1,
                       assistsProvided: viaPass ? 1 : 0,
                       ratingBonus: 0.4,
@@ -3049,45 +3108,45 @@ export default function DashboardPage() {
             ) : trainingType === 'penalty' ? (
               <NSSPenaltyMinigame
                 mode="training"
-                onScoreGoal={() => applyMinigameResult({ goalsScored: 1, ratingBonus: 0.3, trainingSkill: 'shooting' })}
+                onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.3, trainingSkill: 'shooting' })}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'free_kick' ? (
               <NSSFreeKickMinigame
                 mode="training"
-                onScoreGoal={() => applyMinigameResult({ goalsScored: 1, ratingBonus: 0.5, trainingSkill: 'shooting' })}
+                onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.5, trainingSkill: 'shooting' })}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'long_shot' ? (
               <NSSLongShotMinigame
-                onScoreGoal={() => applyMinigameResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
+                onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'inside_box' ? (
               <NSSInsideBoxMinigame
-                onScoreGoal={() => applyMinigameResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
+                onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'header' ? (
               <NSSHeaderMinigame
-                onScoreGoal={() => applyMinigameResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
+                onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'pass' ? (
               <NSSPassMinigame
                 mode="training"
-                onCompletePass={() => applyMinigameResult({ goalsScored: 0, assistsProvided: 1, ratingBonus: 0.2, trainingSkill: 'passing' })}
+                onCompletePass={() => handleTrainingResult({ goalsScored: 0, assistsProvided: 1, ratingBonus: 0.2, trainingSkill: 'passing' })}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'dribble' ? (
               <DribbleMinigame
                 mode="training"
-                onDribbleSuccess={(_type, bonus) => applyMinigameResult({ goalsScored: 0, ratingBonus: bonus, trainingSkill: 'dribbling' })}
+                onDribbleSuccess={(_type, bonus) => handleTrainingResult({ goalsScored: 0, ratingBonus: bonus, trainingSkill: 'dribbling' })}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'nss_defense' ? (
               <NSSDefenseMinigame
-                onDefendSuccess={(bonus) => applyMinigameResult({ goalsScored: 0, ratingBonus: bonus, trainingSkill: 'physical' })}
+                onDefendSuccess={(bonus) => handleTrainingResult({ goalsScored: 0, ratingBonus: bonus, trainingSkill: 'physical' })}
                 onClose={() => setIsTrainingModalOpen(false)}
               />
             ) : trainingType === 'defense_pro' ? (
@@ -3162,7 +3221,7 @@ export default function DashboardPage() {
           onResult={(res) => {
             setActiveDefensePro(null);
             if (res.success) {
-              applyMinigameResult({ goalsScored: 0, ratingBonus: 0.35, trainingSkill: 'physical' });
+              handleTrainingResult({ goalsScored: 0, ratingBonus: 0.35, trainingSkill: 'physical' });
             }
           }}
           onCancel={() => setActiveDefensePro(null)}
@@ -3178,7 +3237,7 @@ export default function DashboardPage() {
           onResult={(res) => {
             setActiveGkPro(null);
             if (res.success) {
-              applyMinigameResult({ goalsScored: 0, ratingBonus: 0.4, trainingSkill: 'physical' });
+              handleTrainingResult({ goalsScored: 0, ratingBonus: 0.4, trainingSkill: 'physical' });
             }
           }}
           onCancel={() => setActiveGkPro(null)}

@@ -2,8 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { generateBrazilDatabase } from '@/data/brazilSeed';
 import { generateEuropeanClubs } from '@/data/europeanLeaguesSeed';
 import { generateGlobalClubs } from '@/data/globalLeaguesSeed';
-import { applyRealWorldData, REAL_COUNTS, REAL_COMPETITIONS } from '@/data/realWorldIntegration';
+import {
+  applyRealWorldData,
+  REAL_COUNTS,
+  REAL_COMPETITIONS,
+  LEGACY_CLUB_ID_MAP,
+  resolveLegacyClubId,
+  hasLegacyClubs,
+} from '@/data/realWorldIntegration';
 import { generateAnnualCalendar } from '@/engine/calendar';
+import type { Club, Player } from '@/types/game';
 
 function buildWorld() {
   return applyRealWorldData({
@@ -13,6 +21,9 @@ function buildWorld() {
   });
 }
 
+const norm = (s: string) =>
+  s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+
 describe('dados reais integrados', () => {
   const clubs = buildWorld();
   const byDivision = (div: string) => Object.values(clubs).filter((c) => c.division === div);
@@ -21,15 +32,50 @@ describe('dados reais integrados', () => {
     expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 100, coaches: 100, youthBases: 20 });
   });
 
-  it('Brasileirão A-D + seleções + ligas famosas presentes', () => {
-    expect(byDivision('A').length).toBeGreaterThanOrEqual(20);
-    expect(byDivision('C').length).toBeGreaterThanOrEqual(20);
-    expect(byDivision('D').length).toBeGreaterThanOrEqual(96);
+  it('mundo limpo: 466 = 425 reais + 41 das 2ª divisões europeias (extras fora dos 425)', () => {
+    expect(Object.keys(clubs)).toHaveLength(466);
+    // Divisões da base real, exatas (antes: A23 B32 C32 D101 por duplicados)
+    expect(byDivision('A')).toHaveLength(20);
+    expect(byDivision('B')).toHaveLength(20);
+    expect(byDivision('C')).toHaveLength(20);
+    expect(byDivision('D')).toHaveLength(96);
     expect(byDivision('SELECOES')).toHaveLength(48);
+    expect(byDivision('PL')).toHaveLength(20);
+    expect(byDivision('LALIGA')).toHaveLength(20);
+    expect(byDivision('BUNDESLIGA')).toHaveLength(18);
+    expect(byDivision('SERIE_A_ITA')).toHaveLength(20);
+    expect(byDivision('LIGUE_1')).toHaveLength(18);
     expect(byDivision('PORTUGAL')).toHaveLength(18);
     expect(byDivision('HOLANDA')).toHaveLength(18);
     expect(byDivision('ARGENTINA')).toHaveLength(16);
     expect(byDivision('MEXICO')).toHaveLength(18);
+    expect(byDivision('MLS')).toHaveLength(15);
+    expect(byDivision('SAUDI_PRO')).toHaveLength(16);
+    expect(byDivision('MUNDO')).toHaveLength(24);
+    expect(byDivision('EUROPA')).toHaveLength(0); // Champions é por referência
+    // Extras legítimos: 2ª divisões EU não existem na base de 425
+    expect(byDivision('CHAMPIONSHIP')).toHaveLength(12); // 9 + Leicester/Southampton/Ipswich rebaixados
+    expect(byDivision('SEGUNDA_ESP')).toHaveLength(8); // 7 + Las Palmas
+    expect(byDivision('SERIE_B_ITA')).toHaveLength(8); // 7 + Monza
+    expect(byDivision('BUNDESLIGA_2')).toHaveLength(6);
+    expect(byDivision('LIGUE_2')).toHaveLength(7); // 5 + Reims/Montpellier
+  });
+
+  it('sem duplicado nome+divisão e sem ID legado duplicado/removido', () => {
+    const seen = new Map<string, string>();
+    for (const club of Object.values(clubs)) {
+      const key = `${norm(club.name)}|${club.division}`;
+      expect(seen.has(key), `${club.name} duplicado em ${club.division} (${seen.get(key)} e ${club.id})`).toBe(false);
+      seen.set(key, club.id);
+      expect(club.id in LEGACY_CLUB_ID_MAP, `legado ${club.id} sobreviveu`).toBe(false);
+    }
+    // Pares que duplicavam antes da limpeza
+    expect(clubs['for']).toBeUndefined();
+    expect(clubs['fortaleza']?.division).toBe('B');
+    expect(clubs['mia']).toBeUndefined();
+    expect(clubs['inter_miami']).toBeDefined();
+    expect(clubs['juv_ita']).toBeUndefined();
+    expect(hasLegacyClubs(clubs)).toBe(false);
   });
 
   it('IDs antigos de save preservados e jogadores reais no elenco', () => {
@@ -58,11 +104,121 @@ describe('dados reais integrados', () => {
   it('calendário gera novas ligas sem explodir fixtures', () => {
     const cal = generateAnnualCalendar(clubs, 2026);
     expect(cal.leagues.SELECOES.standings).toHaveLength(48);
-    expect(cal.leagues.D.standings.length).toBeGreaterThanOrEqual(96);
+    expect(cal.leagues.A.standings).toHaveLength(20);
+    expect(cal.leagues.B.standings).toHaveLength(20);
+    expect(cal.leagues.C.standings).toHaveLength(20);
+    expect(cal.leagues.D.standings).toHaveLength(96);
     expect(cal.leagues.PORTUGAL.standings).toHaveLength(18);
     expect(cal.leagues.EUROPA.standings).toHaveLength(32);
     expect(cal.allFixtures.some((f) => f.competition === 'libertadores')).toBe(true);
-    expect(cal.sub20Tournament.standings).toHaveLength(20);
+    expect(cal.sub20Tournament.standings).toHaveLength(156); // todas as bases A/B/C/D
     expect(cal.allFixtures.length).toBeLessThan(12000);
+  });
+});
+
+describe('migração de save legado', () => {
+  const userPlayer = (isYouth: boolean): Player => ({
+    id: 'player-user-123',
+    name: 'Craque do Save',
+    age: 17,
+    position: 'ATA',
+    attributes: {
+      pace: 70, dribbling: 70, tackling: 40, defending: 40, attacking: 70,
+      finishing: 70, passing: 60, positioning: 65, heading: 55, crossing: 55,
+      shooting: 68, jumping: 55, playmaker: 60, elasticity: 30,
+    },
+    overall: 65,
+    potential: 85,
+    energy: 100,
+    morale: 90,
+    marketValue: 1000000,
+    wage: 1200,
+    contractWeeks: 52,
+    isYouth,
+  });
+
+  it('resolve ID legado p/ equivalente real (e removido p/ fallback próximo)', () => {
+    expect(resolveLegacyClubId('for')).toBe('fortaleza');
+    expect(resolveLegacyClubId('mia')).toBe('inter_miami');
+    expect(resolveLegacyClubId('campinense')).toBe('treze_pb');
+    expect(resolveLegacyClubId('hou')).toBe('austin_fc');
+    expect(resolveLegacyClubId('fla')).toBe('fla');
+    expect(resolveLegacyClubId(undefined)).toBeUndefined();
+  });
+
+  it('save pré-dados-reais (só seeds antigos): usuário da base do Fortaleza legado migra p/ fortaleza', () => {
+    const oldSave: Record<string, Club> = {
+      ...generateBrazilDatabase().clubs,
+      ...generateEuropeanClubs(),
+      ...generateGlobalClubs(),
+    };
+    // Carreira antiga: jovem no Sub-20 do 'for' (Fortaleza legado, Série A)
+    oldSave['for'] = {
+      ...oldSave['for'],
+      youthRoster: [userPlayer(true), ...(oldSave['for'].youthRoster || [])],
+    };
+    expect(hasLegacyClubs(oldSave)).toBe(true);
+
+    const migrated = applyRealWorldData(oldSave);
+    expect(migrated['for']).toBeUndefined();
+    expect(migrated['fortaleza']?.division).toBe('B');
+    expect(migrated['fortaleza']?.youthRoster.some((p) => p.id === 'player-user-123')).toBe(true);
+    expect(Object.keys(migrated)).toHaveLength(466);
+    expect(hasLegacyClubs(migrated)).toBe(false);
+    // Craque injetado no legado mia (Messi) não se perde na limpeza
+    const interMiamiNames = migrated['inter_miami']?.roster.map((p) => p.name) || [];
+    expect(interMiamiNames.some((n) => n.includes('Messi'))).toBe(true);
+  });
+
+  it('save pós-dados-reais com duplicado (535): duplicado sai, usuário migra, total volta a 466', () => {
+    const clean = buildWorld();
+    const duplicated: Record<string, Club> = {
+      ...clean,
+      for: {
+        ...clean['fortaleza'],
+        id: 'for',
+        division: 'A',
+        roster: [userPlayer(false), ...clean['fortaleza'].roster],
+      },
+      campinense: {
+        ...clean['treze_pb'],
+        id: 'campinense',
+        name: 'Campinense',
+      },
+    };
+    expect(hasLegacyClubs(duplicated)).toBe(true);
+
+    const migrated = applyRealWorldData(duplicated);
+    expect(migrated['for']).toBeUndefined();
+    expect(migrated['campinense']).toBeUndefined();
+    expect(migrated['fortaleza']?.roster.some((p) => p.id === 'player-user-123')).toBe(true);
+    expect(migrated['treze_pb']).toBeDefined();
+    expect(Object.keys(migrated)).toHaveLength(466);
+    const byDivision = (div: string) => Object.values(migrated).filter((c) => c.division === div);
+    expect(byDivision('A')).toHaveLength(20);
+    expect(byDivision('D')).toHaveLength(96);
+  });
+
+  it('mundo já limpo: rebaixado que subiu jogando não é rebaixado de volta', () => {
+    const clean = buildWorld();
+    expect(clean['lei']?.division).toBe('CHAMPIONSHIP');
+    const promoted: Record<string, Club> = {
+      ...clean,
+      lei: { ...clean['lei'], division: 'PL' },
+    };
+    expect(hasLegacyClubs(promoted)).toBe(false);
+    const again = applyRealWorldData(promoted);
+    expect(again['lei']?.division).toBe('PL');
+    expect(Object.keys(again)).toHaveLength(466);
+  });
+
+  it('clube customizado (pack/editor) não é apagado pela limpeza', () => {
+    const clean = buildWorld();
+    const withCustom: Record<string, Club> = {
+      ...clean,
+      meu_clube_custom: { ...clean['brasil_pel'], id: 'meu_clube_custom', name: 'Meu Clube Custom' },
+    };
+    const migrated = applyRealWorldData(withCustom);
+    expect(migrated['meu_clube_custom']?.name).toBe('Meu Clube Custom');
   });
 });

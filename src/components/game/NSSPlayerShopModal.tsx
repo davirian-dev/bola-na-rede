@@ -6,6 +6,7 @@ import { STAFF_CATALOG, SPONSOR_OFFERS, NRG_DRINKS_CATALOG } from '@/data/nssCat
 import { OFFICIAL_BOOTS_CATALOG, getBootById } from '@/data/boots';
 import { OFFICIAL_BALLS_CATALOG, getBallById } from '@/data/balls';
 import { formatCurrency } from '@/lib/calculations';
+import { checkSponsorEligibility } from '@/engine/economyRules';
 import { NRGType } from '@/types/game';
 import { 
   ShoppingBag, 
@@ -729,8 +730,12 @@ export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps)
           {/* ======================================================== */}
           {activeTab === 'sponsors' && (
             <div className="space-y-3">
+              <p className="text-[11px] text-muted-foreground">
+                Um patrocinador por categoria (exclusividade). Marcas maiores exigem reputação e OVR mínimos — sua reputação é {playerProfile.reputation} e seu OVR é {playerProfile.overall}.
+              </p>
               {SPONSOR_OFFERS.map((spon) => {
                 const isSigned = playerProfile.sponsors.some((s) => s.id === spon.id);
+                const eligibility = checkSponsorEligibility(spon, playerProfile);
 
                 return (
                   <div
@@ -757,7 +762,7 @@ export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps)
                           Paga <strong className="text-emerald-400 font-mono">{formatCurrency(spon.weeklyPay)}/sem</strong> + <strong className="text-amber-400 font-mono">{formatCurrency(spon.goalBonus)}</strong> por gol marcado!
                         </p>
                         <span className="text-[11px] text-muted-foreground block mt-0.5">
-                          Contrato de {spon.weeksRemaining} semanas
+                          Contrato de {spon.weeksRemaining} semanas · Categoria {spon.category} · Exige reputação {spon.minReputation ?? 0} e OVR {spon.minOverall ?? 0}
                         </span>
                       </div>
                     </div>
@@ -766,17 +771,21 @@ export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps)
                       <span className="text-xs font-black text-emerald-500 flex items-center gap-1 shrink-0">
                         <CheckCircle2 className="w-4 h-4" /> Patrocinador Ativo
                       </span>
-                    ) : (
+                    ) : eligibility.ok ? (
                       <button
                         type="button"
                         onClick={() => {
-                          signSponsorContract(spon);
-                          showFeedbackMessage(`Contrato assinado com ${spon.brandName}!`);
+                          const res = signSponsorContract(spon);
+                          showFeedbackMessage(res.message);
                         }}
                         className="py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black transition-all cursor-pointer shrink-0 shadow-md shadow-amber-500/20"
                       >
                         Assinar Patrocínio
                       </button>
+                    ) : (
+                      <span className="text-[11px] font-bold text-muted-foreground shrink-0 max-w-[220px] text-right">
+                        🔒 {eligibility.message}
+                      </span>
                     )}
                   </div>
                 );

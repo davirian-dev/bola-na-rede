@@ -19,6 +19,13 @@ import {
   OnFireStreak,
   SpecialMatchEvent
 } from '@/types/game';
+import {
+  competitionChampion,
+  countsForStandings,
+  isSlotId,
+  KNOCKOUT_STAGES,
+  resolveKnockoutSlots,
+} from './calendar';
 
 interface MatchSimResult {
   homeGoals: number;
@@ -352,7 +359,7 @@ export function simulateWeekMatches(
   simulatedMatchesCount: number;
 } {
   const currentWeek = state.currentWeek;
-  const updatedFixtures = [...state.allFixtures];
+  let updatedFixtures = [...state.allFixtures];
   const updatedLeagues = { ...state.leagues };
   const updatedSub20 = { ...state.sub20Tournament };
   const updatedCopa = { ...state.copaDoBrasil };
@@ -513,10 +520,14 @@ export function simulateWeekMatches(
 
     simulatedMatchesCount++;
 
-    // Atualiza tabela da competição correspondente (Todas as ligas nacionais, internacionais e Champions)
+    // Atualiza tabela da competição correspondente. Só pontos corridos e
+    // fase de grupos contam para a tabela — mata-mata não polui a classificação.
+    // Libertadores não tem objeto de liga (tabela derivada dos fixtures na UI).
     const isLeagueCompetition =
       fixture.competition !== 'sub_20' &&
-      fixture.competition !== 'copa_brasil';
+      fixture.competition !== 'copa_brasil' &&
+      fixture.competition !== 'libertadores' &&
+      countsForStandings(fixture);
     if (isLeagueCompetition) {
       const div: Division = (fixture.division ||
         (fixture.competition === 'champions_league'
@@ -592,6 +603,42 @@ export function simulateWeekMatches(
       }
     });
   });
+
+  // Chaveamento vivo: preenche as vagas das próximas fases com os vencedores
+  // reais (grupos encerrados, confrontos decididos) e grava o vencedor de
+  // cada confronto no fixture decisivo.
+  updatedFixtures = resolveKnockoutSlots(updatedFixtures);
+
+  // Sincroniza as cópias de fixtures (ligas, Sub-20 e Copa) com a lista
+  // principal — sem isso a UI da Copa e o campeão da temporada liam placares
+  // velhos e o título caía no fallback.
+  const fixtureById = new Map(updatedFixtures.map((f) => [f.id, f]));
+  const syncFixtures = (fixtures: Fixture[]) =>
+    fixtures.map((f) => fixtureById.get(f.id) || f);
+  (Object.keys(updatedLeagues) as Division[]).forEach((div) => {
+    if (updatedLeagues[div]) {
+      updatedLeagues[div] = {
+        ...updatedLeagues[div],
+        fixtures: syncFixtures(updatedLeagues[div].fixtures),
+      };
+    }
+  });
+  if (updatedSub20) updatedSub20.fixtures = syncFixtures(updatedSub20.fixtures);
+  if (updatedCopa) {
+    updatedCopa.fixtures = syncFixtures(updatedCopa.fixtures);
+    const copaChampion = competitionChampion(updatedFixtures, 'copa_brasil');
+    if (copaChampion && !isSlotId(copaChampion.winnerId)) {
+      updatedCopa.championClubId = copaChampion.winnerId;
+      updatedCopa.currentStage = 'encerrado';
+    } else {
+      const nextStage = KNOCKOUT_STAGES.find((stage) =>
+        updatedCopa.fixtures.some((f) => f.stage === stage && !f.isPlayed),
+      );
+      if (nextStage && nextStage !== '16avos') {
+        updatedCopa.currentStage = nextStage;
+      }
+    }
+  }
 
   // Converte mapas de artilheiros em arrays ordenados (Top 20 de cada)
   const updatedTopScorers = {} as Record<CompetitionType, TopScorer[]>;

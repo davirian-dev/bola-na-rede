@@ -80,6 +80,9 @@ describe('simular temporada / ano inteiro', () => {
     async () => {
       seedRandom(2026);
       const store = useGameStore.getState();
+      // Gate free/pro: começar no Flamengo (Série A) exige plano pro;
+      // free cairia p/ a Série D e o resumo seria de outro clube.
+      store.setPlanTier('pro');
       store.startPlayerCareer({
         name: 'Teste Temporada',
         nickname: 'Teste',
@@ -132,6 +135,7 @@ describe('simular temporada / ano inteiro', () => {
     async () => {
       seedRandom(7);
       const store = useGameStore.getState();
+      store.setPlanTier('pro'); // Palmeiras (Série A) é clube pro no gate free/pro
       store.startManagerCareer({
         name: 'Treinador Teste',
         age: 45,

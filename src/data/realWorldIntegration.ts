@@ -1,14 +1,102 @@
 // Integração dos dados reais (2026.12-base1) ao mundo do jogo.
-// Save-safe: clube que já existia mantém o ID antigo (só nome/cores/divisão/
-// elenco são atualizados); clube novo entra com ID slug estável.
+// Save-safe: clube real cujo ID já existia nos seeds antigos mantém esse ID
+// (fla, pal, mci...); clube legado duplicado (mesmo clube com ID antigo,
+// ex.: 'for' = Fortaleza) é removido e mapeado p/ o ID real equivalente
+// ('fortaleza') — ver LEGACY_CLUB_ID_MAP. Jogador do usuário e craques
+// injetados no clube legado migram junto p/ o equivalente.
+// Mundo final (a partir dos seeds): 466 clubes = 425 times/seleções reais
+// + 41 clubes das 2ª divisões europeias (Championship, La Liga 2, Serie B
+// ITA, 2. Bundesliga, Ligue 2), que NÃO fazem parte dos 425 — são conteúdo
+// pré-existente dos seeds, mantido sem duplicados. Divisões da base real
+// ficam exatas (A/B/C=20, D=96, seleções=48, PL/LaLiga/Serie A=20 etc.).
 // Visual: cores + iniciais + listras inspiradas. Sem escudo/foto/uniforme
 // oficial e sem patrocinador/fornecedor real.
 import { Club, Division, KitPattern, Player, Position } from '@/types/game';
 import { calculateMarketValue, calculateWeeklyWage } from '@/lib/calculations';
 import { organizeRosterForFormation } from '@/engine/positionEngine';
-import { REAL_TEAMS, REAL_COACHES, REAL_YOUTH_BASES } from './realWorldSeed';
+import { REAL_TEAMS, REAL_COACHES, REAL_YOUTH_BASES, REAL_WORLD_VERSION as SEED_WORLD_VERSION } from './realWorldSeed';
 
-export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL_COUNTS, REAL_WORLD_VERSION } from './realWorldSeed';
+export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL_COUNTS } from './realWorldSeed';
+
+/**
+ * Versão do mundo integrado. O sufixo '-limpo1' marca a limpeza dos clubes
+ * legados duplicados: save com versão anterior dispara a migração (mundo
+ * filtrado + calendário regenerado) em initDatabaseIfEmpty.
+ */
+export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1`;
+
+/**
+ * IDs legados (seeds pré-dados-reais) que NÃO sobrevivem no mundo limpo,
+ * mapeados p/ o clube real equivalente. Dois casos:
+ * 1. Duplicado: mesmo clube já existe na base real com outro ID
+ *    (ex.: 'for' Fortaleza na A × 'fortaleza' na B).
+ * 2. Removido sem equivalente na base (campinense, princesa_sol, hou, wehd):
+ *    cai no equivalente mais próximo (mesmo estado/cidade/liga), p/ carreira
+ *    salva nesse clube migrar em vez de quebrar.
+ * 'xav' é o ID pré-histórico do Brasil de Pelotas (fallback já existente).
+ */
+export const LEGACY_CLUB_ID_MAP: Record<string, string> = {
+  // Brasil — duplicados dos seeds antigos
+  for: 'fortaleza', cui: 'cuiaba', cric: 'criciuma', spo: 'sport',
+  cori: 'coritiba', nov: 'novorizontino', mir: 'mirassol', ope: 'operario_pr',
+  pay: 'paysandu', ama: 'amazonas', gua: 'guarani', cha: 'chapecoense',
+  itu: 'ituano', bru: 'brusque', botpb: 'botafogo_pb', rem: 'remo',
+  nau: 'nautico', csa: 'csa_al', lond: 'londrina', apa: 'aparecidense',
+  saoj: 'sao_jose_rs', tom: 'tombense', abc: 'abc_rn',
+  ame_rn: 'america_de_natal', ferr_ce: 'ferroviario', saober: 'sao_bernardo',
+  athlet_pr: 'athletic', inter_limeira: 'inter_de_limeira', mar_pr: 'maringa',
+  asa_arap: 'asa_al',
+  // Europa — duplicados (incl. EUROPA dor/juv_ita)
+  dor: 'bvb', juv_ita: 'juv', bha: 'brighton',
+  lee: 'leeds_united', bur: 'burnley', sun: 'sunderland',
+  ovi: 'real_oviedo', elc: 'elche',
+  acm: 'mil', sas: 'sassuolo', cre: 'cremonese', pis: 'pisa',
+  hsv: 'hamburger_sv', koe: '1_fc_koln',
+  fcm: 'metz', fcl: 'lorient', sco: 'angers',
+  // MLS / Saudi — duplicados
+  mia: 'inter_miami', lag: 'la_galaxy', col_crew: 'columbus_crew',
+  cin: 'fc_cincinnati', sea: 'seattle_sounders', nyrb: 'ny_red_bulls',
+  atl: 'atlanta_united', orl: 'orlando_city', por: 'portland_timbers',
+  aln: 'al_nassr', hil: 'al_hilal', itt: 'al_ittihad', ahl: 'al_ahli_sa',
+  ett: 'al_ettifaq', shb: 'al_shabab', taa: 'al_taawoun', fat: 'al_fateh',
+  khd: 'al_kholood',
+  // Removidos sem equivalente na base real → equivalente mais próximo
+  campinense: 'treze_pb', // PB, Série D
+  princesa_sol: 'manaus_am', // AM, Série D
+  hou: 'austin_fc', // Texas, MLS
+  wehd: 'al_ahli_sa', // Jeddah, Saudi Pro
+  xav: 'brasil_pel',
+};
+
+/**
+ * Rebaixados da temporada anterior: nos seeds antigos estavam na 1ª divisão,
+ * mas a base real (temporada atual) já traz os promovidos no lugar deles
+ * (Leeds/Burnley/Sunderland na PL, Oviedo/Elche na La Liga etc.). Mantêm o
+ * ID antigo (save-compatível) e descem p/ a 2ª divisão correspondente,
+ * que é extra legítimo fora dos 425.
+ */
+export const LEGACY_RELEGATED_TO_SECOND_DIVISION: Record<string, Division> = {
+  lei: 'CHAMPIONSHIP', sou: 'CHAMPIONSHIP', ips: 'CHAMPIONSHIP',
+  lpa: 'SEGUNDA_ESP',
+  mon: 'SERIE_B_ITA',
+  sdr: 'LIGUE_2', mhsc: 'LIGUE_2',
+};
+
+/** Resolve um ID de clube de save antigo p/ o ID vigente no mundo limpo. */
+export function resolveLegacyClubId(clubId: string | undefined | null): string | undefined {
+  if (!clubId) return undefined;
+  return LEGACY_CLUB_ID_MAP[clubId] || clubId;
+}
+
+/**
+ * True se o mundo ainda carrega clube legado duplicado/removido.
+ * Rebaixado (lei, lpa...) NÃO conta: depois da limpeza ele pode subir de
+ * divisão jogando, e isso não pode disparar migração de novo.
+ */
+export function hasLegacyClubs(clubs: Record<string, Club> | undefined | null): boolean {
+  if (!clubs) return false;
+  return Object.values(clubs).some((club) => club.id in LEGACY_CLUB_ID_MAP);
+}
 
 const ROSTER_POSITIONS: Position[] = ['GOL','GOL','ZAG','ZAG','ZAG','ZAG','LD','LE','VOL','VOL','MC','MC','MEI','MEI','PD','PE','ATA','ATA'];
 const YOUTH_POSITIONS: Position[] = ['GOL','LD','ZAG','ZAG','LE','VOL','MC','MEI','PD','ATA','PE'];
@@ -82,9 +170,52 @@ function youthRoster(clubId: string, reputation: number): Player[] {
 const coachByTeam = new Map(REAL_COACHES.map(([name, team, formation, style, rating]) => [norm(team), { name, formation, style, rating }]));
 const academyByClub = new Map(REAL_YOUTH_BASES.map(([clubId, , rep]) => [clubId, rep]));
 
-/** Mescla os 425 times/seleções reais no mundo existente, preservando IDs de save. */
+function isKeeperPlayer(p: Player): boolean {
+  // Jogador do usuário e craques injetados (famousStarRosters/rosterPatch)
+  // sobrevivem à troca de elenco; o resto é regenerado da base real.
+  return p.id.startsWith('player-user-') || p.id.includes('-star-') || p.id.includes('-patch-');
+}
+
+/**
+ * Mescla os 425 times/seleções reais no mundo existente, preservando IDs de
+ * save, e limpa os legados: duplicado/removido sai (keepers migram p/ o
+ * equivalente), rebaixado desce p/ a 2ª divisão, 2ª divisões europeias e
+ * clubes customizados (pack da comunidade/editor) ficam como estão.
+ */
 export function applyRealWorldData(clubs: Record<string, Club>): Record<string, Club> {
   const result: Record<string, Club> = { ...clubs };
+
+  // 1. Coleta keepers dos clubes legados que vão sair, por clube destino.
+  const legacySeniorKeepers = new Map<string, Player[]>();
+  const legacyYouthKeepers = new Map<string, Player[]>();
+  const collect = (map: Map<string, Player[]>, targetId: string, players: Player[]) => {
+    const list = map.get(targetId) || [];
+    for (const p of players) {
+      if (!list.some((q) => q.id === p.id)) list.push(p);
+    }
+    map.set(targetId, list);
+  };
+  for (const club of Object.values(clubs)) {
+    const targetId = LEGACY_CLUB_ID_MAP[club.id];
+    if (!targetId) continue;
+    collect(legacySeniorKeepers, targetId, (club.roster || []).filter(isKeeperPlayer));
+    collect(legacyYouthKeepers, targetId, (club.youthRoster || []).filter(isKeeperPlayer));
+    delete result[club.id];
+  }
+
+  // 2. Rebaixados legados descem p/ a 2ª divisão (mesmo ID) — só na
+  // limpeza de mundo legado (com duplicados). Em mundo já limpo, clube que
+  // subiu de divisão jogando não é rebaixado de volta pela integração.
+  const isLegacyWorld = Object.values(clubs).some((club) => club.id in LEGACY_CLUB_ID_MAP);
+  if (isLegacyWorld) {
+    for (const [clubId, division] of Object.entries(LEGACY_RELEGATED_TO_SECOND_DIVISION)) {
+      const club = result[clubId];
+      if (club && club.division !== division) {
+        result[clubId] = { ...club, division };
+      }
+    }
+  }
+
   // Remove patrocinador real de qualquer kit herdado dos seeds antigos.
   for (const club of Object.values(result)) {
     if (club.customKits?.home?.sponsorText) {
@@ -103,19 +234,39 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
       away: { primaryColor: c2 === '#ffffff' || c2 === '#FFFFFF' ? '#18181b' : '#ffffff', secondaryColor: c1, pattern: 'solid' as KitPattern, collarType: 'v_neck' as const },
     };
 
+    // Preserva jogador do usuário e craques já injetados que não duplicam
+    // nome real — inclusive os que estavam no clube legado duplicado.
+    const realNames = new Set(realPlayers.map((p) => norm(p.name)));
+    const dedupeKeepers = (players: Player[]) => {
+      const seen = new Set<string>();
+      return players.filter((p) => {
+        if (seen.has(p.id)) return false;
+        seen.add(p.id);
+        return p.id.startsWith('player-user-') || !realNames.has(norm(p.name));
+      });
+    };
+    const seniorKeep = dedupeKeepers([
+      ...(existing?.roster || []).filter(isKeeperPlayer),
+      ...(legacySeniorKeepers.get(gameId) || []),
+    ]);
+    const youthKeep = dedupeKeepers([
+      ...(existing?.youthRoster || []).filter(isKeeperPlayer),
+      ...(legacyYouthKeepers.get(gameId) || []),
+    ]);
+    const mergeYouth = (base: Player[]) => [
+      ...youthKeep,
+      ...base.filter((p) => !youthKeep.some((q) => q.id === p.id)),
+    ];
+
     if (existing) {
-      // Preserva jogador do usuário e craques já injetados que não duplicam nome real.
-      const realNames = new Set(realPlayers.map((p) => norm(p.name)));
-      const keep = (existing.roster || []).filter((p) =>
-        p.id.startsWith('player-user-') || (p.id.includes('-star-') && !realNames.has(norm(p.name))));
-      const merged = fillRoster(gameId, short, reputation, [...keep, ...realPlayers]);
+      const merged = fillRoster(gameId, short, reputation, [...seniorKeep, ...realPlayers]);
       result[gameId] = {
         ...existing,
         name, shortName: short, country,
         primaryColor: c1, secondaryColor: c2,
         division, reputation,
         roster: merged,
-        youthRoster: existing.youthRoster?.length ? existing.youthRoster : youthRoster(gameId, academyByClub.get(gameId) ?? reputation),
+        youthRoster: mergeYouth(existing.youthRoster?.length ? existing.youthRoster : youthRoster(gameId, academyByClub.get(gameId) ?? reputation)),
         lineup: merged.slice(0, 11).map((p) => p.id),
         captainPlayerId: merged[2]?.id || merged[0]?.id,
         customKits: kits,
@@ -123,7 +274,7 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
         isNationalTeam: division === 'SELECOES',
       };
     } else {
-      const roster = fillRoster(gameId, short, reputation, realPlayers);
+      const roster = fillRoster(gameId, short, reputation, [...seniorKeep, ...realPlayers]);
       const budget = Math.round(Math.pow(Math.max(30, reputation - 35), 2.6) * 900);
       result[gameId] = {
         id: gameId, name, shortName: short,
@@ -135,7 +286,7 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
         stadiumCapacity: reputation >= 88 ? 60000 : reputation >= 78 ? 35000 : reputation >= 65 ? 18000 : 8000,
         stadiumLevel: reputation >= 88 ? 5 : reputation >= 78 ? 4 : reputation >= 62 ? 3 : reputation >= 50 ? 2 : 1,
         roster,
-        youthRoster: youthRoster(gameId, academyByClub.get(gameId) ?? reputation),
+        youthRoster: mergeYouth(youthRoster(gameId, academyByClub.get(gameId) ?? reputation)),
         lineup: roster.slice(0, 11).map((p) => p.id),
         captainPlayerId: roster[2]?.id || roster[0]?.id,
         penaltyTakerPlayerId: roster[9]?.id || roster[8]?.id,

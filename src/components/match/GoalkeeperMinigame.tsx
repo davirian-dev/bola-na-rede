@@ -339,6 +339,7 @@ export function GoalkeeperMinigame({
     if (gameState !== 'playing' || endedRef.current) return;
     const h = crossHeightRef.current;
     const isGoodTiming = h >= 0.25 && h <= 0.65;
+    const isNearTiming = h >= 0.15 && h <= 0.8;
 
     if (isGoodTiming) {
       sound.playCheer();
@@ -349,7 +350,8 @@ export function GoalkeeperMinigame({
         'BOLA ENCAIXADA NO ALTO!',
         `${playerName} subiu no terceiro andar com segurança e ficou com a bola!`
       );
-    } else {
+    } else if (isNearTiming) {
+      // Timing imperfeito: espalma, mas cede escanteio (não é sucesso limpo).
       sound.playKick();
       finishResult(
         true,
@@ -357,6 +359,26 @@ export function GoalkeeperMinigame({
         7.3,
         'ESPALMOU PARA ESCANTEIO!',
         `${playerName} afastou o perigo dando um soco providencial na bola!`
+      );
+    } else if (Math.random() < playerPositioning / 300) {
+      // Timing muito errado: só o posicionamento salva, e mal.
+      sound.playKick();
+      finishResult(
+        true,
+        'punch',
+        6.8,
+        'ESPALMOU NO SUFOCO!',
+        `${playerName} saiu atrasado, mas conseguiu afastar no limite!`
+      );
+    } else {
+      // Cruzamento não é estratégia dominante: sair fora de hora custa gol.
+      sound.playGoal();
+      finishResult(
+        false,
+        'dropped',
+        5.4,
+        'SOLTOU A BOLA! GOL DO RIVAL...',
+        `${playerName} saiu fora de hora no cruzamento, soltou a bola e o atacante completou para o gol!`
       );
     }
   };

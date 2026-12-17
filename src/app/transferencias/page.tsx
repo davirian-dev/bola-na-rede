@@ -56,15 +56,11 @@ export default function TransferenciasPage() {
       if (c.id === activeClubId || c.isNationalTeam) return; // Nem o próprio clube, nem seleções
 
       c.roster.slice(4).forEach((p) => {
-        // Cálculo de valor de mercado realista
-        const baseValue = Math.pow(p.overall / 10, 4.2) * 850;
-        const ageFactor = p.age <= 21 ? 1.4 : p.age >= 31 ? 0.7 : 1.0;
-        const marketValue = Math.round(baseValue * ageFactor);
-
+        // Valor canônico do elenco: é contra ele que a store valida a proposta.
         list.push({
           ...p,
           clubName: c.name,
-          marketValue,
+          marketValue: p.marketValue,
         });
       });
     });
@@ -86,15 +82,7 @@ export default function TransferenciasPage() {
   // Lista do próprio elenco para venda
   const squadPlayers = useMemo(() => {
     if (!currentClub) return [];
-    return currentClub.roster.map((p) => {
-      const baseValue = Math.pow(p.overall / 10, 4.2) * 800;
-      const ageFactor = p.age <= 21 ? 1.35 : p.age >= 31 ? 0.65 : 1.0;
-      const marketValue = Math.round(baseValue * ageFactor);
-      return {
-        ...p,
-        marketValue,
-      };
-    });
+    return currentClub.roster.map((p) => ({ ...p, marketValue: p.marketValue }));
   }, [currentClub]);
 
   const handleBuy = (player: Player & { marketValue: number }) => {

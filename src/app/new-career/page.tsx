@@ -465,7 +465,22 @@ export default function NewCareerPage() {
   }, [playerHeight, playerWeight]);
 
   // Handler de Criação de Carreira
+  // Gate free/pro também na busca: resultado fora da Série D não seleciona.
+  const isClubLockedForPlan = (club: Club) => planTier === 'free' && club.division !== 'D';
+  const handleSelectClub = (club: Club) => {
+    if (isClubLockedForPlan(club)) {
+      setIsProModalOpen(true);
+      return;
+    }
+    setSelectedClubId(club.id);
+    setSelectedDivisionTab(club.division);
+  };
+
   const handleCreateCareer = async () => {
+    if (selectedClub && isClubLockedForPlan(selectedClub)) {
+      setIsProModalOpen(true);
+      return;
+    }
     if (chosenMode === 'player') {
       const finalNumber = autoJerseyNumber
         ? (playerPosition === 'GOL' ? 1 :
@@ -1566,7 +1581,7 @@ export default function NewCareerPage() {
                         <button
                           key={club.id}
                           type="button"
-                          onClick={() => { setSelectedClubId(club.id); setSelectedDivisionTab(club.division); }}
+                          onClick={() => handleSelectClub(club)}
                           className={`w-full p-2.5 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer ${
                             selectedClubId === club.id
                               ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400 font-bold'
@@ -1582,7 +1597,8 @@ export default function NewCareerPage() {
                             />
                             <span className="text-xs font-bold">{club.name}</span>
                           </div>
-                          <span className="text-[11px] text-muted-foreground font-mono">
+                          <span className="text-[11px] text-muted-foreground font-mono flex items-center gap-1">
+                            {isClubLockedForPlan(club) && <Lock className="w-3 h-3 text-amber-400" />}
                             Rep: {club.reputation}
                           </span>
                         </button>
@@ -2017,7 +2033,7 @@ export default function NewCareerPage() {
                         <button
                           key={club.id}
                           type="button"
-                          onClick={() => { setSelectedClubId(club.id); setSelectedDivisionTab(club.division); }}
+                          onClick={() => handleSelectClub(club)}
                           className={`w-full p-2.5 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer ${
                             selectedClubId === club.id
                               ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400 font-bold'
