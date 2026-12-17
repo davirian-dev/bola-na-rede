@@ -193,7 +193,7 @@ export function generateWeeklyNews(
         SERIE_A_ITA: 5, SERIE_B_ITA: 4,
         BUNDESLIGA: 5, BUNDESLIGA_2: 4,
         LIGUE_1: 5, LIGUE_2: 4,
-        MLS: 4, SAUDI_PRO: 5,
+        MLS: 4, SAUDI_PRO: 5, PORTUGAL: 5, HOLANDA: 4, ARGENTINA: 4, MEXICO: 4, SELECOES: 5, MUNDO: 4,
       };
       const homeRank = divRank[home.division] || 1;
       const awayRank = divRank[away.division] || 1;

@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Division, CompetitionType } from '@/types/game';
+import { DIVISION_TABS, DIVISION_COMPETITION } from '@/data/divisionTabs';
+import { REAL_COMPETITIONS } from '@/data/realWorldSeed';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -31,31 +33,25 @@ export default function CompeticoesPage() {
   const managerProfile = useGameStore((s) => s.managerProfile);
   const mode = useGameStore((s) => s.mode);
 
-  const [activeTab, setActiveTab] = useState<Division | 'sub_20' | 'copa'>('A');
+  const [activeTab, setActiveTab] = useState<Division | 'sub_20' | 'copa' | 'libertadores'>('A');
   const [subTab, setSubTab] = useState<'tabela' | 'artilharia' | 'mata_mata'>('tabela');
 
   const userClubId = mode === 'player' ? playerProfile?.clubId : managerProfile?.clubId;
 
   // Competição ativa para artilharia
-  const compKey: CompetitionType = 
+  const compKey: CompetitionType =
     activeTab === 'sub_20' ? 'sub_20' :
     activeTab === 'copa' ? 'copa_brasil' :
-    activeTab === 'EUROPA' ? 'champions_league' :
-    activeTab === 'PL' ? 'premier_league' :
-    activeTab === 'CHAMPIONSHIP' ? 'championship' :
-    activeTab === 'LALIGA' ? 'la_liga' :
-    activeTab === 'SEGUNDA_ESP' ? 'segunda_division' :
-    activeTab === 'SERIE_A_ITA' ? 'serie_a_ita' :
-    activeTab === 'SERIE_B_ITA' ? 'serie_b_ita' :
-    activeTab === 'BUNDESLIGA' ? 'bundesliga' :
-    activeTab === 'BUNDESLIGA_2' ? 'bundesliga_2' :
-    activeTab === 'LIGUE_1' ? 'ligue_1' :
-    activeTab === 'LIGUE_2' ? 'ligue_2' :
-    activeTab === 'MLS' ? 'mls' :
-    activeTab === 'SAUDI_PRO' ? 'saudi_pro' :
-    `serie_${activeTab.toLowerCase()}` as CompetitionType;
+    activeTab === 'libertadores' ? 'libertadores' :
+    DIVISION_COMPETITION[activeTab];
 
   const currentScorers = topScorers?.[compKey] || [];
+  const libertadoresStandings = (REAL_COMPETITIONS['libertadores'] || [])
+    .map((id) => clubs[id]).filter(Boolean)
+    .map((club) => ({ clubId: club.id, clubName: club.name, shortName: club.shortName, primaryColor: club.primaryColor, played: 0, wins: 0, draws: 0, losses: 0, goalsFor: 0, goalsAgainst: 0, goalDifference: 0, points: 0 }));
+  const activeStandings = activeTab === 'sub_20' ? sub20Tournament?.standings
+    : activeTab === 'libertadores' ? libertadoresStandings
+    : activeTab === 'copa' ? [] : leagues[activeTab]?.standings;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
@@ -88,25 +84,7 @@ export default function CompeticoesPage() {
 
           {/* Abas das Competições */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar text-xs font-bold">
-            {([
-              { id: 'A', label: 'Série A' },
-              { id: 'B', label: 'Série B' },
-              { id: 'C', label: 'Série C' },
-              { id: 'D', label: 'Série D' },
-              { id: 'PL', label: '🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League' },
-              { id: 'CHAMPIONSHIP', label: '🏴󠁧󠁢󠁥󠁮󠁧󠁿 Championship' },
-              { id: 'LALIGA', label: '🇪🇸 La Liga' },
-              { id: 'SEGUNDA_ESP', label: '🇪🇸 La Liga 2' },
-              { id: 'SERIE_A_ITA', label: '🇮🇹 Serie A' },
-              { id: 'SERIE_B_ITA', label: '🇮🇹 Serie B' },
-              { id: 'BUNDESLIGA', label: '🇩🇪 Bundesliga' },
-              { id: 'BUNDESLIGA_2', label: '🇩🇪 2. Bundesliga' },
-              { id: 'LIGUE_1', label: '🇫🇷 Ligue 1' },
-              { id: 'LIGUE_2', label: '🇫🇷 Ligue 2' },
-              { id: 'MLS', label: '🇺🇸 MLS (Messi)' },
-              { id: 'SAUDI_PRO', label: '🇸🇦 Saudita (CR7)' },
-              { id: 'EUROPA', label: '👑 Champions' },
-            ] as { id: Division; label: string }[]).map((tab) => {
+            {DIVISION_TABS.map((tab) => {
               const div = tab.id;
               const isEuropaOrGlobal = ['EUROPA', 'PL', 'LALIGA', 'MLS', 'SAUDI_PRO'].includes(div);
               const isSelected = activeTab === div;
@@ -143,6 +121,20 @@ export default function CompeticoesPage() {
               }`}
             >
               Base Sub-20 (Copinha)
+            </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('libertadores');
+                setSubTab('tabela');
+              }}
+              className={`py-2 px-3.5 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === 'libertadores'
+                  ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
+                  : 'bg-secondary text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              🏆 Libertadores
             </button>
 
             <button
@@ -194,7 +186,7 @@ export default function CompeticoesPage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-display text-xl font-black text-foreground">
-                    {activeTab === 'sub_20' ? sub20Tournament?.name : leagues[activeTab]?.name}
+                    {activeTab === 'sub_20' ? sub20Tournament?.name : activeTab === 'libertadores' ? '🏆 Libertadores (32 clubes)' : leagues[activeTab]?.name}
                   </h3>
                   <div className="flex items-center gap-3 text-[11px] text-muted-foreground mt-0.5">
                     <span className="flex items-center gap-1">
@@ -234,10 +226,10 @@ export default function CompeticoesPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {(activeTab === 'sub_20' ? sub20Tournament?.standings : leagues[activeTab]?.standings)?.map((team, idx) => {
+                    {activeStandings?.map((team, idx) => {
                       const isMyTeam = team.clubId === userClubId;
                       const isG4 = idx < 4;
-                      const totalTeams = (activeTab === 'sub_20' ? sub20Tournament?.standings : leagues[activeTab]?.standings)?.length || 20;
+                      const totalTeams = activeStandings?.length || 20;
                       const isZ4 = ['A', 'B', 'C', 'PL', 'LALIGA', 'SERIE_A_ITA', 'BUNDESLIGA', 'LIGUE_1'].includes(activeTab) && idx >= totalTeams - 4;
 
                       return (

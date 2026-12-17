@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
+import { COMPETITION_LABEL } from '@/data/divisionTabs';
+import { CompetitionType } from '@/types/game';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -52,13 +54,10 @@ export default function CalendarioPage() {
     }
   };
 
-  const getCompetitionBadge = (comp: string) => {
-    switch (comp) {
-      case 'copa_brasil': return { label: 'Copa do Brasil', color: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30' };
-      case 'sub_20': return { label: 'Sub-20', color: 'bg-purple-500/20 text-purple-400 border-purple-500/30' };
-      default: return { label: 'Campeonato Nacional', color: 'bg-blue-500/20 text-blue-400 border-blue-500/30' };
-    }
-  };
+  const getCompetitionBadge = (comp: string) => ({
+    label: COMPETITION_LABEL[comp as CompetitionType] || 'Campeonato',
+    color: comp === 'libertadores' || comp === 'champions_league' ? 'bg-amber-500/20 text-amber-400 border-amber-500/30' : comp === 'sub_20' ? 'bg-purple-500/20 text-purple-400 border-purple-500/30' : 'bg-blue-500/20 text-blue-400 border-blue-500/30',
+  });
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">

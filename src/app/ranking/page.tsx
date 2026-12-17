@@ -6,6 +6,8 @@ import { useGameStore } from '@/store/gameStore';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { EPIC_SKILLS_CATALOG } from '@/data/epicSkillsSeed';
 import { Division } from '@/types/game';
+import { DIVISION_TABS, DIVISION_LABEL, normalizeSearch } from '@/data/divisionTabs';
+import { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS } from '@/data/realWorldSeed';
 import { 
   Trophy, 
   Crown, 
@@ -34,7 +36,7 @@ export default function RankingPage() {
   const clubRankings = useGameStore((s) => s.clubRankings);
   const seasonAwardsHistory = useGameStore((s) => s.seasonAwardsHistory);
 
-  type TabType = 'melhor_do_mundo' | 'melhor_tecnico' | 'ranking_clubes' | 'habilidades_epicas';
+  type TabType = 'melhor_do_mundo' | 'melhor_tecnico' | 'ranking_clubes' | 'habilidades_epicas' | 'lendas';
   const [activeTab, setActiveTab] = useState<TabType>('melhor_do_mundo');
   const [divisionFilter, setDivisionFilter] = useState<'ALL' | Division>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
@@ -47,7 +49,7 @@ export default function RankingPage() {
     const sorted = [...allClubs].sort((a, b) => {
       const getInitialPoints = (c: typeof a) => {
         if (c.rankingPoints) return c.rankingPoints;
-        const divWeight = c.division === 'A' ? 240 : c.division === 'B' ? 140 : c.division === 'C' ? 70 : 30;
+        const divWeight = c.division === 'A' ? 240 : c.division === 'B' ? 140 : c.division === 'C' ? 70 : c.division === 'D' ? 30 : 200;
         return divWeight + c.reputation * 1.5;
       };
       return getInitialPoints(b) - getInitialPoints(a);
@@ -61,7 +63,7 @@ export default function RankingPage() {
       primaryColor: c.primaryColor,
       secondaryColor: c.secondaryColor,
       division: c.division,
-      points: Math.round(c.rankingPoints || (c.division === 'A' ? 240 : c.division === 'B' ? 140 : c.division === 'C' ? 70 : 30) + c.reputation * 1.5),
+      points: Math.round(c.rankingPoints || (c.division === 'A' ? 240 : c.division === 'B' ? 140 : c.division === 'C' ? 70 : c.division === 'D' ? 30 : 200) + c.reputation * 1.5),
       titlesCount: c.division === 'A' && idx < 5 ? 2 : 0,
       trend: 'same' as const,
     }));
@@ -71,8 +73,7 @@ export default function RankingPage() {
   const filteredRankings = useMemo(() => {
     return defaultClubRankings.filter((c) => {
       const matchDiv = divisionFilter === 'ALL' || c.division === divisionFilter;
-      const matchSearch = c.clubName.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          c.shortName.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchSearch = normalizeSearch(`${c.clubName} ${c.shortName}`).includes(normalizeSearch(searchQuery));
       return matchDiv && matchSearch;
     });
   }, [defaultClubRankings, divisionFilter, searchQuery]);
@@ -255,7 +256,13 @@ export default function RankingPage() {
         </button>
 
         <button
-          onClick={() => setActiveTab('habilidades_epicas')}
+          onClick={() => setActiveTab('lendas')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${activeTab === 'lendas' ? 'bg-amber-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
+          >
+            ⭐ Lendas & Técnicos
+          </button>
+          <button
+            onClick={() => setActiveTab('habilidades_epicas')}
           className={`py-3 px-3 rounded-xl font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer ${
             activeTab === 'habilidades_epicas'
               ? 'bg-purple-600 text-white shadow-md font-black'
@@ -496,7 +503,7 @@ export default function RankingPage() {
               <div>
                 <h3 className="font-display text-lg font-black text-foreground flex items-center gap-2">
                   <Trophy className="w-5 h-5 text-amber-500" />
-                  Ranking Nacional de Clubes (76 Clubes)
+                  Ranking de Clubes e Seleções ({defaultClubRankings.length})
                 </h3>
                 <p className="text-xs text-muted-foreground">
                   Pontuação oficial acumulada a cada temporada no estilo clássico do Brasfoot: títulos e vices somam pontos para a glória histórica.
@@ -518,19 +525,10 @@ export default function RankingPage() {
 
             {/* Filtros por Divisão */}
             <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border">
-              {(['ALL', 'A', 'B', 'C', 'D', 'EUROPA'] as const).map((div) => (
-                <button
-                  key={div}
-                  onClick={() => setDivisionFilter(div)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    divisionFilter === div
-                      ? div === 'EUROPA'
-                        ? 'bg-amber-400 text-zinc-950 font-black shadow-sm'
-                        : 'bg-blue-600 text-white font-black shadow-sm'
-                      : 'bg-secondary text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {div === 'ALL' ? 'Todos os Clubes (92)' : div === 'EUROPA' ? '👑 Europa (16)' : `Série ${div}`}
+              {(['ALL', ...DIVISION_TABS.map((t) => t.id)] as ('ALL' | Division)[]).map((div) => (
+                <button key={div} onClick={() => setDivisionFilter(div)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${divisionFilter === div ? 'bg-blue-600 text-white font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}>
+                  {div === 'ALL' ? `Todos (${defaultClubRankings.length})` : DIVISION_LABEL[div]}
                 </button>
               ))}
             </div>
@@ -618,7 +616,7 @@ export default function RankingPage() {
                             c.division === 'C' ? 'bg-amber-500/15 text-amber-400' :
                             'bg-zinc-500/15 text-zinc-400'
                           }`}>
-                            Série {c.division}
+                            {DIVISION_LABEL[c.division] || c.division}
                           </span>
                         </td>
 
@@ -770,6 +768,35 @@ export default function RankingPage() {
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'lendas' && (
+        <div className="space-y-6">
+          <div className="p-5 rounded-3xl bg-card border border-border">
+            <h3 className="font-display text-lg font-black">⭐ 100 Lendas do Futebol</h3>
+            <p className="text-xs text-muted-foreground mb-4">Desbloqueáveis jogando — nome e era reais, sem foto nem carta paga de pessoa real.</p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {REAL_LEGENDS.map(([name, era, pos, rating]) => (
+                <div key={name} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-secondary/60 border border-border">
+                  <div><div className="text-sm font-bold">{name}</div><div className="text-[11px] text-muted-foreground">{era} · {pos}</div></div>
+                  <span className="text-amber-400 font-black">{rating}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="p-5 rounded-3xl bg-card border border-border">
+            <h3 className="font-display text-lg font-black">👔 Técnicos Famosos e Lendas dos Bancos</h3>
+            <p className="text-xs text-muted-foreground mb-4">60 atuais ligados aos clubes no modo treinador + 40 lendas.</p>
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {[...REAL_COACHES, ...REAL_COACH_LEGENDS].map(([name, team, formation, style, rating]) => (
+                <div key={name} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-secondary/60 border border-border">
+                  <div><div className="text-sm font-bold">{name}</div><div className="text-[11px] text-muted-foreground">{team} · {formation} · {style}</div></div>
+                  <span className="text-emerald-400 font-black">{rating}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       )}

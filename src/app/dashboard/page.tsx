@@ -51,6 +51,7 @@ import { TacticalBoardMinigame } from '@/components/manager/TacticalBoardMinigam
 import { ManagerSpeechMinigame } from '@/components/manager/ManagerSpeechMinigame';
 import { playWhistle, playKick, playGoal } from '@/lib/soundEffects';
 import { LIFESTYLE_CATALOG } from '@/data/lifestyleSeed';
+import { DIVISION_LABEL, COMPETITION_LABEL } from '@/data/divisionTabs';
 import { calculateCareerScore } from '@/engine/scoringEngine';
 import { formatCurrency } from '@/lib/calculations';
 import { getPlayStyleGoldById } from '@/data/playStylesSeed';
@@ -610,7 +611,7 @@ export default function DashboardPage() {
                       <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
                         <span>{currentClub?.name}</span>
                         <span>•</span>
-                        <span>Série {currentClub?.division}</span>
+                        <span>{currentClub ? DIVISION_LABEL[currentClub.division] : ''}</span>
                         <span>•</span>
                         <span>
                           {mode === 'player' 
@@ -1549,7 +1550,7 @@ export default function DashboardPage() {
                         Próxima Partida • Rodada {currentWeek} de 48
                       </span>
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-secondary text-emerald-500">
-                        {nextFixture?.competition === 'sub_20' ? 'Copa Sub-20' : nextFixture?.competition === 'copa_brasil' ? 'Copa do Brasil' : `Série ${currentClub?.division}`}
+                        {(nextFixture && COMPETITION_LABEL[nextFixture.competition]) || (currentClub ? DIVISION_LABEL[currentClub.division] : '')}
                       </span>
                     </div>
 

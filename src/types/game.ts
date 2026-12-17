@@ -100,7 +100,13 @@ export type Division =
   | 'LIGUE_1'       // Ligue 1 McDonald's (França - Divisão A)
   | 'LIGUE_2'       // Ligue 2 BKT (França - Divisão B)
   | 'MLS'           // Major League Soccer (EUA - Liga do Messi)
-  | 'SAUDI_PRO';    // Saudi Pro League (Arábia Saudita - Liga do Cristiano Ronaldo)
+  | 'SAUDI_PRO'     // Saudi Pro League (Arábia Saudita - Liga do Cristiano Ronaldo)
+  | 'PORTUGAL'      // Primeira Liga (Portugal)
+  | 'HOLANDA'       // Eredivisie (Holanda)
+  | 'ARGENTINA'     // Liga Profesional Argentina
+  | 'MEXICO'        // Liga MX (México)
+  | 'SELECOES'      // Seleções nacionais (Mundial)
+  | 'MUNDO';        // Outros clubes famosos (Champions/Libertadores)
 
 export type CompetitionType = 
   | 'serie_a' 
@@ -121,7 +127,14 @@ export type CompetitionType =
   | 'ligue_1'
   | 'ligue_2'
   | 'mls'
-  | 'saudi_pro';
+  | 'saudi_pro'
+  | 'primeira_liga_pt'
+  | 'eredivisie_nl'
+  | 'argentina_primera'
+  | 'liga_mx'
+  | 'selecoes'
+  | 'libertadores'
+  | 'mundo';
 
 export type KitPattern = 
   | 'solid'           // Liso clássico
@@ -177,6 +190,8 @@ export interface Club {
     philosophy?: ManagerTacticsPhilosophy;
   };
   country?: string;      // Ex: 'Brasil', 'Inglaterra', 'Espanha', 'Itália', 'Alemanha', 'França'
+  coachName?: string;    // Técnico real atual (nome factual, sem foto)
+  isNationalTeam?: boolean; // Seleção nacional jogável
   countryFlag?: string;  // Ex: '🇧🇷', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '🇪🇸', '🇮🇹', '🇩🇪', '🇫🇷'
   customKits?: {
     home: CustomKit;
@@ -958,7 +973,8 @@ export interface GameState {
   };
   roundResultModalOpen?: boolean;
   onlineStats?: OnlineStats;
-  rosterPatchVersion?: string; // Versão do Patch de Elencos aplicado (ex: '2026.11')
+  rosterPatchVersion?: string;
+  realWorldVersion?: string; // Versão da base de dados reais integrada // Versão do Patch de Elencos aplicado (ex: '2026.11')
   // Sistema Anti-Tédio: Fila de Memória Cooldown min 10 eventos
   recentDilemmaIds?: string[];
   recentNewsTemplates?: string[];

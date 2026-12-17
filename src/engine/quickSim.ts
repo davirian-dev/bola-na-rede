@@ -378,6 +378,13 @@ export function simulateWeekMatches(
     ligue_2: {},
     mls: {},
     saudi_pro: {},
+    primeira_liga_pt: {},
+    eredivisie_nl: {},
+    argentina_primera: {},
+    liga_mx: {},
+    selecoes: {},
+    libertadores: {},
+    mundo: {},
   };
 
   // Carrega artilharia existente

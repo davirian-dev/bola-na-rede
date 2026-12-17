@@ -38,6 +38,12 @@ export const LEAGUE_TIER_CONFIG: Record<Division, LeagueTierConfig> = {
   LALIGA: { tier: 5, label: 'La Liga', benchmarkOvr: 83, leaguePressure: 0.80 },
   PL: { tier: 5, label: 'Premier League', benchmarkOvr: 84, leaguePressure: 0.82 },
   EUROPA: { tier: 5, label: 'Champions League', benchmarkOvr: 86, leaguePressure: 0.88 },
+  PORTUGAL: { tier: 4, label: 'Primeira Liga', benchmarkOvr: 79, leaguePressure: 0.70 },
+  HOLANDA: { tier: 4, label: 'Eredivisie', benchmarkOvr: 78, leaguePressure: 0.68 },
+  ARGENTINA: { tier: 4, label: 'Liga Argentina', benchmarkOvr: 78, leaguePressure: 0.68 },
+  MEXICO: { tier: 3, label: 'Liga MX', benchmarkOvr: 75, leaguePressure: 0.58 },
+  SELECOES: { tier: 5, label: 'Seleções', benchmarkOvr: 84, leaguePressure: 0.84 },
+  MUNDO: { tier: 4, label: 'Mundo', benchmarkOvr: 79, leaguePressure: 0.70 },
 };
 
 export interface MinigameDifficultyInput {

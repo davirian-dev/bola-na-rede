@@ -3,7 +3,8 @@
 // ==============================================================================
 
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
+import LZString from 'lz-string';
 import { 
   GameState, 
   Club, 
@@ -56,6 +57,7 @@ import { INITIAL_TIERED_ACHIEVEMENTS } from '@/data/tieredAchievementsSeed';
 import { generateBrazilDatabase } from '@/data/brazilSeed';
 import { generateEuropeanClubs } from '@/data/europeanLeaguesSeed';
 import { generateGlobalClubs } from '@/data/globalLeaguesSeed';
+import { applyRealWorldData, REAL_WORLD_VERSION } from '@/data/realWorldIntegration';
 import { HISTORICAL_CONTROVERSIES } from '@/data/controversiesSeed';
 import { LIFESTYLE_CATALOG } from '@/data/lifestyleSeed';
 import { getPlayStyleGoldById } from '@/data/playStylesSeed';
@@ -219,7 +221,7 @@ export type GameStore = GameState & GameStoreActions;
 const initialDb = generateBrazilDatabase();
 const initialEuropeanDb = generateEuropeanClubs();
 const initialGlobalDb = generateGlobalClubs();
-const initialCombinedClubs = { ...initialDb.clubs, ...initialEuropeanDb, ...initialGlobalDb };
+const initialCombinedClubs = applyRealWorldData({ ...initialDb.clubs, ...initialEuropeanDb, ...initialGlobalDb });
 const initialCalendar = generateAnnualCalendar(initialCombinedClubs, 2026);
 
 const defaultTopScorers: Record<CompetitionType, TopScorer[]> = {
@@ -242,6 +244,34 @@ const defaultTopScorers: Record<CompetitionType, TopScorer[]> = {
   ligue_2: [],
   mls: [],
   saudi_pro: [],
+  primeira_liga_pt: [],
+  eredivisie_nl: [],
+  argentina_primera: [],
+  liga_mx: [],
+  selecoes: [],
+  libertadores: [],
+  mundo: [],
+};
+
+
+// Save comprimido (mundo com 535 clubes passa de 10 MB em JSON puro e
+// estouraria a cota do localStorage). Lê save antigo sem compressão.
+const compressedStorage: StateStorage = {
+  getItem: (name) => {
+    const raw = localStorage.getItem(name);
+    if (!raw) return null;
+    if (raw.startsWith('LZ:')) return LZString.decompressFromUTF16(raw.slice(3));
+    return raw;
+  },
+  setItem: (name, value) => {
+    try {
+      localStorage.setItem(name, 'LZ:' + LZString.compressToUTF16(value));
+    } catch {
+      // Cota cheia: tenta sem compressão antes de desistir silenciosamente.
+      try { localStorage.setItem(name, value); } catch { /* save segue em memória */ }
+    }
+  },
+  removeItem: (name) => localStorage.removeItem(name),
 };
 
 export const useGameStore = create<GameStore>()(
@@ -254,6 +284,7 @@ export const useGameStore = create<GameStore>()(
       planTier: 'free',
       isGuest: true,
       clubs: initialCombinedClubs,
+      realWorldVersion: REAL_WORLD_VERSION,
       leagues: initialCalendar.leagues,
       copaDoBrasil: initialCalendar.copaDoBrasil,
       sub20Tournament: initialCalendar.sub20Tournament,
@@ -335,7 +366,7 @@ export const useGameStore = create<GameStore>()(
           const freshEuropean = generateEuropeanClubs();
           const freshGlobal = generateGlobalClubs();
           const rawCombined = { ...freshDb.clubs, ...freshEuropean, ...freshGlobal };
-          const combinedClubs = applyRosterPatch2026(rawCombined);
+          const combinedClubs = applyRealWorldData(applyRosterPatch2026(rawCombined));
           const freshCal = generateAnnualCalendar(combinedClubs, state.seasonYear || 2026);
           
           let updatedPlayerProfile = state.playerProfile;
@@ -365,6 +396,7 @@ export const useGameStore = create<GameStore>()(
           set({
             clubs: combinedClubs,
             rosterPatchVersion: ROSTER_PATCH_2026.version,
+            realWorldVersion: REAL_WORLD_VERSION,
             leagues: freshCal.leagues,
             copaDoBrasil: freshCal.copaDoBrasil,
             sub20Tournament: freshCal.sub20Tournament,
@@ -374,9 +406,11 @@ export const useGameStore = create<GameStore>()(
             managerProfile: updatedManagerProfile,
             lastSavedAt: new Date().toISOString(),
           });
-        } else if (needsRosterPatch) {
-          // Migração automática e transparente do Patch 2026 e organização tática para saves já em andamento
-          const patchedClubs = applyRosterPatch2026(state.clubs);
+        } else if (needsRosterPatch || state.realWorldVersion !== REAL_WORLD_VERSION) {
+          // Migração automática: Patch 2026 + dados reais (425 times/seleções),
+          // preservando IDs e a carreira em andamento; calendário regenerado
+          // só quando a base real ainda não estava no save.
+          const patchedClubs = applyRealWorldData(applyRosterPatch2026(state.clubs));
           if (state.playerProfile && !state.playerProfile.isYouthTeam && patchedClubs[state.playerProfile.clubId]) {
             const pClub = patchedClubs[state.playerProfile.clubId];
             const isReserve = (state.playerProfile.squadStatus || 'reserve') === 'reserve';
@@ -392,11 +426,26 @@ export const useGameStore = create<GameStore>()(
               lineup: organized.slice(0, 11).map((p) => p.id),
             };
           }
-          set({
-            clubs: patchedClubs,
-            rosterPatchVersion: ROSTER_PATCH_2026.version,
-            lastSavedAt: new Date().toISOString(),
-          });
+          if (state.realWorldVersion !== REAL_WORLD_VERSION) {
+            const freshCal = generateAnnualCalendar(patchedClubs, state.seasonYear || 2026);
+            set({
+              clubs: patchedClubs,
+              rosterPatchVersion: ROSTER_PATCH_2026.version,
+            realWorldVersion: REAL_WORLD_VERSION,
+              leagues: freshCal.leagues,
+              copaDoBrasil: freshCal.copaDoBrasil,
+              sub20Tournament: freshCal.sub20Tournament,
+              allFixtures: freshCal.allFixtures,
+              lastSavedAt: new Date().toISOString(),
+            });
+          } else {
+            set({
+              clubs: patchedClubs,
+              rosterPatchVersion: ROSTER_PATCH_2026.version,
+            realWorldVersion: REAL_WORLD_VERSION,
+              lastSavedAt: new Date().toISOString(),
+            });
+          }
         }
       },
 
@@ -405,10 +454,11 @@ export const useGameStore = create<GameStore>()(
         const freshEuropean = generateEuropeanClubs();
         const freshGlobal = generateGlobalClubs();
         const rawCombined = { ...freshDb.clubs, ...freshEuropean, ...freshGlobal };
-        const patchedClubs = applyRosterPatch2026(rawCombined);
+        const patchedClubs = applyRealWorldData(applyRosterPatch2026(rawCombined));
         set({ 
           clubs: patchedClubs,
           rosterPatchVersion: ROSTER_PATCH_2026.version,
+            realWorldVersion: REAL_WORLD_VERSION,
           lastSavedAt: new Date().toISOString(),
         });
       },
@@ -422,7 +472,7 @@ export const useGameStore = create<GameStore>()(
         const freshEuropean = generateEuropeanClubs();
         const freshGlobal = generateGlobalClubs();
         const rawCombined = { ...freshDb.clubs, ...freshEuropean, ...freshGlobal };
-        const combinedClubs = applyRosterPatch2026(rawCombined);
+        const combinedClubs = applyRealWorldData(applyRosterPatch2026(rawCombined));
         const freshCal = generateAnnualCalendar(combinedClubs, 2026);
         set({
           mode: 'player',
@@ -434,6 +484,7 @@ export const useGameStore = create<GameStore>()(
           managerProfile: undefined,
           clubs: combinedClubs,
           rosterPatchVersion: ROSTER_PATCH_2026.version,
+            realWorldVersion: REAL_WORLD_VERSION,
           leagues: freshCal.leagues,
           copaDoBrasil: freshCal.copaDoBrasil,
           sub20Tournament: freshCal.sub20Tournament,
@@ -956,7 +1007,7 @@ export const useGameStore = create<GameStore>()(
             SERIE_A_ITA: 5, SERIE_B_ITA: 4,
             BUNDESLIGA: 5, BUNDESLIGA_2: 4,
             LIGUE_1: 5, LIGUE_2: 4,
-            MLS: 4, SAUDI_PRO: 5,
+            MLS: 4, SAUDI_PRO: 5, PORTUGAL: 5, HOLANDA: 4, ARGENTINA: 4, MEXICO: 4, SELECOES: 5, MUNDO: 4,
           };
           return (rank[c.division] || 1) >= (rank[currentClub.division] || 1);
         });
@@ -1039,7 +1090,7 @@ export const useGameStore = create<GameStore>()(
         const state = get();
         const rawClubs = (state.clubs && Object.keys(state.clubs).length > 0)
           ? state.clubs
-          : { ...generateBrazilDatabase().clubs, ...generateEuropeanClubs(), ...generateGlobalClubs() };
+          : applyRealWorldData({ ...generateBrazilDatabase().clubs, ...generateEuropeanClubs(), ...generateGlobalClubs() });
         const needsPatchOnCreate =
           state.rosterPatchVersion !== ROSTER_PATCH_2026.version ||
           ['rma', 'mci', 'bar'].some((id) => rawClubs[id]?.roster?.some((p) => !p.id.includes('-star-') && p.overall < 70));
@@ -1405,6 +1456,7 @@ export const useGameStore = create<GameStore>()(
           managerProfile: undefined,
           currentWeek: 1,
           rosterPatchVersion: ROSTER_PATCH_2026.version,
+            realWorldVersion: REAL_WORLD_VERSION,
           flashMissions: initialMissions,
           completedFlashMissionsLastMatch: [],
           onFireStreak: {
@@ -1442,7 +1494,7 @@ export const useGameStore = create<GameStore>()(
         const state = get();
         const rawClubs = (state.clubs && Object.keys(state.clubs).length > 0)
           ? state.clubs
-          : { ...generateBrazilDatabase().clubs, ...generateEuropeanClubs(), ...generateGlobalClubs() };
+          : applyRealWorldData({ ...generateBrazilDatabase().clubs, ...generateEuropeanClubs(), ...generateGlobalClubs() });
         const needsPatchOnCreate =
           state.rosterPatchVersion !== ROSTER_PATCH_2026.version ||
           ['rma', 'mci', 'bar'].some((id) => rawClubs[id]?.roster?.some((p) => !p.id.includes('-star-') && p.overall < 70));
@@ -1563,6 +1615,7 @@ export const useGameStore = create<GameStore>()(
           playerProfile: undefined,
           currentWeek: 1,
           rosterPatchVersion: ROSTER_PATCH_2026.version,
+            realWorldVersion: REAL_WORLD_VERSION,
           flashMissions: initialMissions,
           completedFlashMissionsLastMatch: [],
           onFireStreak: {
@@ -3661,7 +3714,7 @@ export const useGameStore = create<GameStore>()(
     }),
     {
       name: 'bola-na-rede-storage',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => compressedStorage),
     }
   )
 );

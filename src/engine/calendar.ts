@@ -12,6 +12,7 @@ import {
   Sub20Tournament, 
   CompetitionType 
 } from '@/types/game';
+import { REAL_COMPETITIONS, REAL_YOUTH_BASES } from '@/data/realWorldSeed';
 
 /**
  * Gera confrontos no formato Round Robin (todos contra todos em turno e returno)
@@ -101,7 +102,8 @@ export function generateAnnualCalendar(
     'SERIE_A_ITA', 'SERIE_B_ITA',
     'BUNDESLIGA', 'BUNDESLIGA_2',
     'LIGUE_1', 'LIGUE_2',
-    'MLS', 'SAUDI_PRO'
+    'MLS', 'SAUDI_PRO',
+    'PORTUGAL', 'HOLANDA', 'ARGENTINA', 'MEXICO', 'SELECOES', 'MUNDO'
   ];
 
   const LEAGUE_METADATA: Record<Division, { name: string; comp: CompetitionType; isPro: boolean; id: string }> = {
@@ -122,6 +124,12 @@ export function generateAnnualCalendar(
     LIGUE_2: { name: 'Ligue 2 BKT (França B)', comp: 'ligue_2', isPro: true, id: 'ligue-2' },
     MLS: { name: 'MLS (Major League Soccer • EUA)', comp: 'mls', isPro: true, id: 'major-league-soccer' },
     SAUDI_PRO: { name: 'Saudi Pro League (Liga Saudita)', comp: 'saudi_pro', isPro: true, id: 'saudi-pro-league' },
+    PORTUGAL: { name: 'Primeira Liga (Portugal)', comp: 'primeira_liga_pt', isPro: true, id: 'primeira-liga-pt' },
+    HOLANDA: { name: 'Eredivisie (Holanda)', comp: 'eredivisie_nl', isPro: true, id: 'eredivisie-nl' },
+    ARGENTINA: { name: 'Liga Profesional Argentina', comp: 'argentina_primera', isPro: true, id: 'argentina-primera' },
+    MEXICO: { name: 'Liga MX (México)', comp: 'liga_mx', isPro: true, id: 'liga-mx' },
+    SELECOES: { name: 'Mundial de Seleções', comp: 'selecoes', isPro: true, id: 'mundial-selecoes' },
+    MUNDO: { name: 'Clubes do Mundo (Champions/Libertadores)', comp: 'mundo', isPro: true, id: 'clubes-do-mundo' },
   };
 
   const leagues = {} as Record<Division, League>;
@@ -129,7 +137,9 @@ export function generateAnnualCalendar(
 
   // 1. GERAR TODAS AS LIGAS (BRASIL SÉRIES A, B, C, D + LIGAS EUROPEIAS A e B)
   divisions.forEach((div) => {
-    const divClubs = Object.values(clubs).filter((c) => c.division === div);
+    const divClubs = div === 'EUROPA'
+      ? (REAL_COMPETITIONS['champions-league'] || []).map((id) => clubs[id]).filter(Boolean)
+      : Object.values(clubs).filter((c) => c.division === div);
     const divTeamIds = divClubs.map((c) => c.id);
 
     const standings: LeagueStanding[] = divClubs.map((club) => ({
@@ -154,7 +164,17 @@ export function generateAnnualCalendar(
       id: `liga-${div.toLowerCase()}`
     };
 
-    const fixtures = generateRoundRobinFixtures(divTeamIds, meta.comp, div, 1, 1);
+    // Série D (96) em 16 grupos de 6 e Seleções (48) em 12 grupos de 4:
+    // formato real e fixtures/save sob controle.
+    const groupSize = div === 'D' ? 6 : div === 'SELECOES' ? 4 : divTeamIds.length;
+    const fixtures: Fixture[] = [];
+    for (let g = 0; g < divTeamIds.length; g += groupSize) {
+      const group = divTeamIds.slice(g, g + groupSize);
+      const groupFixtures = generateRoundRobinFixtures(group, meta.comp, div, 1, 1);
+      fixtures.push(...(groupSize < divTeamIds.length
+        ? groupFixtures.filter((f) => f.week <= (group.length - 1) * 2)
+        : groupFixtures));
+    }
 
     leagues[div] = {
       id: meta.id,
@@ -170,7 +190,9 @@ export function generateAnnualCalendar(
 
   // 2. GERAR TORNEIO DE BASE SUB-20 (Copinha de Base - Semanas 1 a 12)
   // Reúne 12 clubes das divisões para a competição de base
-  const youthClubs = Object.values(clubs).slice(0, 12);
+  const youthClubs = REAL_YOUTH_BASES.map(([id]) => clubs[id]).filter(Boolean).length >= 12
+    ? REAL_YOUTH_BASES.map(([id]) => clubs[id]).filter(Boolean)
+    : Object.values(clubs).slice(0, 12);
   const youthTeamIds = youthClubs.map((c) => c.id);
 
   const sub20Standings: LeagueStanding[] = youthClubs.map((club) => ({
@@ -194,12 +216,19 @@ export function generateAnnualCalendar(
 
   const sub20Tournament: Sub20Tournament = {
     id: `copinha-sub20-${seasonYear}`,
-    name: `Torneio Nacional de Base Sub-20`,
+    name: `Copinha + Brasileiro Sub-20`,
     standings: sub20Standings,
     fixtures: sub20Fixtures,
   };
 
   allFixtures.push(...sub20Fixtures);
+
+  // 2b. LIBERTADORES (32 clubes principais por referência, 8 grupos de 4)
+  const libertadoresIds = (REAL_COMPETITIONS['libertadores'] || []).filter((id) => clubs[id]);
+  for (let g = 0; g < libertadoresIds.length; g += 4) {
+    allFixtures.push(...generateRoundRobinFixtures(libertadoresIds.slice(g, g + 4), 'libertadores', undefined, 6, 3)
+      .filter((f) => f.week <= 6 + 3 * 3));
+  }
 
   // 3. GERAR COPA DO BRASIL (Mata-Mata com 16 clubes selecionados das 4 divisões)
   // 8 da Série A, 4 da B, 2 da C, 2 da D

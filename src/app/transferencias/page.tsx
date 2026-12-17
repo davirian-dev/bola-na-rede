@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useGameStore } from '@/store/gameStore';
+import { normalizeSearch } from '@/data/divisionTabs';
 import { Player, Position, Division } from '@/types/game';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -52,7 +53,7 @@ export default function TransferenciasPage() {
     const list: (Player & { clubName: string; marketValue: number })[] = [];
     
     Object.values(clubs).forEach((c) => {
-      if (c.id === activeClubId) return; // Não lista atletas do próprio clube
+      if (c.id === activeClubId || c.isNationalTeam) return; // Nem o próprio clube, nem seleções
 
       c.roster.slice(4).forEach((p) => {
         // Cálculo de valor de mercado realista
@@ -75,11 +76,11 @@ export default function TransferenciasPage() {
   const filteredMarket = useMemo(() => {
     return marketPlayers.filter((p) => {
       const matchPos = selectedPosition === 'ALL' || p.position === selectedPosition;
-      const matchSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase()) || p.clubName.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchSearch = normalizeSearch(`${p.name} ${p.clubName}`).includes(normalizeSearch(searchQuery));
       const matchPrice = p.marketValue <= maxPrice;
       const matchOvr = p.overall >= minOverall;
       return matchPos && matchSearch && matchPrice && matchOvr;
-    }).slice(0, 40);
+    }).sort((a, b) => b.overall - a.overall).slice(0, 40);
   }, [marketPlayers, selectedPosition, searchQuery, maxPrice, minOverall]);
 
   // Lista do próprio elenco para venda

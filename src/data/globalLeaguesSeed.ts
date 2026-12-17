@@ -467,7 +467,6 @@ export function generateGlobalClubs(): Record<string, Club> {
           secondaryColor: raw.secondaryColor,
           pattern: 'solid',
           collarType: 'round',
-          sponsorText: raw.division === 'MLS' ? 'APPLE TV' : 'ROSHN',
         },
         away: {
           primaryColor: raw.secondaryColor === '#ffffff' ? '#18181b' : '#ffffff',

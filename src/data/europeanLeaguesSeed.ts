@@ -275,7 +275,6 @@ export function generateEuropeanClubs(): Record<string, Club> {
           secondaryColor: raw.secondaryColor,
           pattern: homePattern as KitPattern,
           collarType: 'round',
-          sponsorText: raw.country === 'Inglaterra' ? 'FLY EMIRATES' : raw.country === 'Espanha' ? 'SPOTIFY' : 'JEEP',
         },
         away: {
           primaryColor: raw.secondaryColor === '#ffffff' ? '#18181b' : '#ffffff',

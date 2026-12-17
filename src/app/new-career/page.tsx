@@ -27,6 +27,8 @@ import { CharacterAvatar, PlayStyleGoldId, ManagerPlayStyleGoldId, LegendArchety
 import { PLAYSTYLES_GOLD } from '@/data/playStylesSeed';
 import { MANAGER_PLAYSTYLES_GOLD, getManagerPlayStyleGoldById } from '@/data/managerPlayStylesSeed';
 import { LEGEND_ARCHETYPES, getLegendArchetype } from '@/data/legendArchetypesSeed';
+import { DIVISION_TABS, normalizeSearch } from '@/data/divisionTabs';
+import { REAL_COMPETITIONS } from '@/data/realWorldSeed';
 import { 
   User, 
   Briefcase, 
@@ -140,27 +142,20 @@ export default function NewCareerPage() {
 
   // Clubes agrupados por divisão (Brasil e Ligas Europeias Oficiais)
   const allClubsList = Object.values(clubs);
+  const [clubSearch, setClubSearch] = useState('');
   const clubsByDivision: Record<Division, Club[]> = useMemo(() => {
-    return {
-      A: allClubsList.filter((c) => c.division === 'A'),
-      B: allClubsList.filter((c) => c.division === 'B'),
-      C: allClubsList.filter((c) => c.division === 'C'),
-      D: allClubsList.filter((c) => c.division === 'D'),
-      PL: allClubsList.filter((c) => c.division === 'PL'),
-      CHAMPIONSHIP: allClubsList.filter((c) => c.division === 'CHAMPIONSHIP'),
-      LALIGA: allClubsList.filter((c) => c.division === 'LALIGA'),
-      SEGUNDA_ESP: allClubsList.filter((c) => c.division === 'SEGUNDA_ESP'),
-      SERIE_A_ITA: allClubsList.filter((c) => c.division === 'SERIE_A_ITA'),
-      SERIE_B_ITA: allClubsList.filter((c) => c.division === 'SERIE_B_ITA'),
-      BUNDESLIGA: allClubsList.filter((c) => c.division === 'BUNDESLIGA'),
-      BUNDESLIGA_2: allClubsList.filter((c) => c.division === 'BUNDESLIGA_2'),
-      LIGUE_1: allClubsList.filter((c) => c.division === 'LIGUE_1'),
-      LIGUE_2: allClubsList.filter((c) => c.division === 'LIGUE_2'),
-      MLS: allClubsList.filter((c) => c.division === 'MLS'),
-      SAUDI_PRO: allClubsList.filter((c) => c.division === 'SAUDI_PRO'),
-      EUROPA: allClubsList.filter((c) => c.division === 'EUROPA'),
-    };
-  }, [allClubsList]);
+    const grouped = Object.fromEntries(DIVISION_TABS.map((t) => [t.id, [] as Club[]])) as Record<Division, Club[]>;
+    for (const club of allClubsList) (grouped[club.division] ||= []).push(club);
+    grouped.EUROPA = (REAL_COMPETITIONS['champions-league'] || []).map((id) => clubs[id]).filter(Boolean);
+    return grouped;
+  }, [allClubsList, clubs]);
+  const searchedClubs = useMemo(() => {
+    const q = normalizeSearch(clubSearch);
+    if (!q) return null;
+    return allClubsList.filter((c) =>
+      normalizeSearch(`${c.name} ${c.shortName} ${c.country || ''} ${c.coachName || ''}`).includes(q)
+    ).slice(0, 60);
+  }, [allClubsList, clubSearch]);
 
   // Clube Selecionado
   const [selectedClubId, setSelectedClubId] = useState<string>(
@@ -1500,27 +1495,15 @@ export default function NewCareerPage() {
                       )}
                     </div>
 
-                    {/* Abas das Divisões (Brasil e Europa) */}
+                    <input
+                      value={clubSearch}
+                      onChange={(e) => setClubSearch(e.target.value)}
+                      placeholder="🔎 Buscar time, seleção ou técnico (ex.: Flamengo, Brasil, Guardiola)"
+                      className="w-full px-3 py-2.5 rounded-2xl bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-emerald-500"
+                    />
+                    {/* Abas das Divisões (Brasil A-D, ligas famosas, seleções) */}
                     <div className="flex items-center gap-1 p-1 bg-secondary rounded-2xl text-[11px] sm:text-xs font-bold overflow-x-auto no-scrollbar">
-                      {([
-                        { id: 'D', label: 'Série D (Grátis)' },
-                        { id: 'C', label: 'Série C' },
-                        { id: 'B', label: 'Série B' },
-                        { id: 'A', label: 'Série A' },
-                        { id: 'PL', label: '🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier' },
-                        { id: 'CHAMPIONSHIP', label: '🏴󠁧󠁢󠁥󠁮󠁧󠁿 Ch\'ship' },
-                        { id: 'LALIGA', label: '🇪🇸 La Liga' },
-                        { id: 'SEGUNDA_ESP', label: '🇪🇸 La Liga 2' },
-                        { id: 'SERIE_A_ITA', label: '🇮🇹 Serie A' },
-                        { id: 'SERIE_B_ITA', label: '🇮🇹 Serie B' },
-                        { id: 'BUNDESLIGA', label: '🇩🇪 Bundesliga' },
-                        { id: 'BUNDESLIGA_2', label: '🇩🇪 2. Bundes' },
-                        { id: 'LIGUE_1', label: '🇫🇷 Ligue 1' },
-                        { id: 'LIGUE_2', label: '🇫🇷 Ligue 2' },
-                        { id: 'MLS', label: '🇺🇸 MLS (Messi)' },
-                        { id: 'SAUDI_PRO', label: '🇸🇦 Saudita (CR7)' },
-                        { id: 'EUROPA', label: '👑 Champions' },
-                      ] as { id: Division; label: string }[]).map((tab) => {
+                      {DIVISION_TABS.map((tab) => {
                         const div = tab.id;
                         const isLocked = planTier === 'free' && div !== 'D';
                         const isSelected = selectedDivisionTab === div;
@@ -1579,11 +1562,11 @@ export default function NewCareerPage() {
 
                     {/* Lista dos Clubes da Divisão Ativa */}
                     <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                      {clubsByDivision[selectedDivisionTab]?.map((club) => (
+                      {(searchedClubs ?? clubsByDivision[selectedDivisionTab])?.map((club) => (
                         <button
                           key={club.id}
                           type="button"
-                          onClick={() => setSelectedClubId(club.id)}
+                          onClick={() => { setSelectedClubId(club.id); setSelectedDivisionTab(club.division); }}
                           className={`w-full p-2.5 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer ${
                             selectedClubId === club.id
                               ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400 font-bold'
@@ -1953,25 +1936,13 @@ export default function NewCareerPage() {
                     </div>
 
                     <div className="flex items-center gap-1 p-1 bg-secondary rounded-2xl text-[11px] sm:text-xs font-bold overflow-x-auto no-scrollbar">
-                      {([
-                        { id: 'D', label: 'Série D (Grátis)' },
-                        { id: 'C', label: 'Série C' },
-                        { id: 'B', label: 'Série B' },
-                        { id: 'A', label: 'Série A' },
-                        { id: 'PL', label: '🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier' },
-                        { id: 'CHAMPIONSHIP', label: '🏴󠁧󠁢󠁥󠁮󠁧󠁿 Ch\'ship' },
-                        { id: 'LALIGA', label: '🇪🇸 La Liga' },
-                        { id: 'SEGUNDA_ESP', label: '🇪🇸 La Liga 2' },
-                        { id: 'SERIE_A_ITA', label: '🇮🇹 Serie A' },
-                        { id: 'SERIE_B_ITA', label: '🇮🇹 Serie B' },
-                        { id: 'BUNDESLIGA', label: '🇩🇪 Bundesliga' },
-                        { id: 'BUNDESLIGA_2', label: '🇩🇪 2. Bundes' },
-                        { id: 'LIGUE_1', label: '🇫🇷 Ligue 1' },
-                        { id: 'LIGUE_2', label: '🇫🇷 Ligue 2' },
-                        { id: 'MLS', label: '🇺🇸 MLS (Messi)' },
-                        { id: 'SAUDI_PRO', label: '🇸🇦 Saudita (CR7)' },
-                        { id: 'EUROPA', label: '👑 Champions' },
-                      ] as { id: Division; label: string }[]).map((tab) => {
+                      <input
+                      value={clubSearch}
+                      onChange={(e) => setClubSearch(e.target.value)}
+                      placeholder="🔎 Buscar time, seleção ou técnico"
+                      className="w-full px-3 py-2.5 rounded-2xl bg-secondary border border-border text-sm text-foreground placeholder:text-muted-foreground outline-none focus:border-emerald-500"
+                    />
+                    {DIVISION_TABS.map((tab) => {
                         const div = tab.id;
                         const isLocked = planTier === 'free' && div !== 'D';
                         const isSelected = selectedDivisionTab === div;
@@ -2042,11 +2013,11 @@ export default function NewCareerPage() {
                     </div>
 
                     <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                      {(clubsByDivision[selectedDivisionTab] || []).map((club) => (
+                      {(searchedClubs ?? clubsByDivision[selectedDivisionTab] ?? []).map((club) => (
                         <button
                           key={club.id}
                           type="button"
-                          onClick={() => setSelectedClubId(club.id)}
+                          onClick={() => { setSelectedClubId(club.id); setSelectedDivisionTab(club.division); }}
                           className={`w-full p-2.5 rounded-2xl border text-left flex items-center justify-between transition-all cursor-pointer ${
                             selectedClubId === club.id
                               ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400 font-bold'
