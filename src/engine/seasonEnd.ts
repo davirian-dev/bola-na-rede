@@ -11,6 +11,7 @@ import {
 } from './calendar';
 import { simulateWeekMatches } from './quickSim';
 import { calculateSeasonAwards, updateClubRankings, checkAndUnlockEpicSkills } from './awardsEngine';
+import { emptyFinanceLedger } from './managerEngine';
 
 export interface SeasonSummaryResult {
   nextState: Partial<GameState>;
@@ -191,6 +192,18 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
   if (state.mode === 'player' && state.playerProfile?.isYouthTeam) {
     checkUserTitle(champSub20, 'Campeão da Copa Sub-20', 'league');
   }
+  // Seleção jogável: convocado campeão do Mundial levanta o troféu de verdade.
+  if (champSelecoes && state.mode === 'player' && state.playerProfile?.nationalTeam?.isCurrentlyCalledUp
+      && champSelecoes.id === 'brasil') {
+    userWonTrophy = true;
+    newTrophies.push({
+      id: `trophy-selecoes-${currentYear}-${Date.now()}`,
+      title: `Campeão do Mundial de Seleções ${currentYear}`,
+      seasonYear: currentYear,
+      category: 'cup',
+      awardedTo: state.playerProfile.name,
+    });
+  }
 
   // 4. Calcula Premiações de Fim de Temporada (The Best, Melhor Técnico, Revelação)
   const seasonAwards = calculateSeasonAwards(state, {
@@ -240,10 +253,17 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       isChampion,
     });
 
+    const wonSelecoes = newTrophies.some((tr) => tr.title.includes('Mundial de Seleções') && tr.seasonYear === currentYear);
     updatedPlayerProfile = {
       ...updatedPlayerProfile,
       age: updatedPlayerProfile.age + 1,
       unlockedEpicSkills: skillResult.updatedSkills,
+      nationalTeam: wonSelecoes && updatedPlayerProfile.nationalTeam
+        ? {
+            ...updatedPlayerProfile.nationalTeam,
+            trophies: [...(updatedPlayerProfile.nationalTeam.trophies || []), `Mundial de Seleções ${currentYear}`],
+          }
+        : updatedPlayerProfile.nationalTeam,
     };
 
     if (skillResult.newlyUnlocked.length > 0) {
@@ -253,9 +273,20 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
 
   let updatedManagerProfile = state.managerProfile;
   if (updatedManagerProfile) {
+    const titlesThisSeason = Math.max(0, newTrophies.length - (state.trophies || []).length);
     updatedManagerProfile = {
       ...updatedManagerProfile,
       age: updatedManagerProfile.age + 1,
+      // titlesWon finalmente incrementa (antes ficava 0 para sempre).
+      stats: {
+        ...updatedManagerProfile.stats,
+        titlesWon: (updatedManagerProfile.stats.titlesWon || 0) + titlesThisSeason,
+      },
+      titles: titlesThisSeason > 0
+        ? { ...(updatedManagerProfile.titles || {}), [String(currentYear)]: ((updatedManagerProfile.titles || {})[String(currentYear)] || 0) + titlesThisSeason }
+        : updatedManagerProfile.titles,
+      financeLedger: emptyFinanceLedger(nextYear),
+      boardWarning: undefined,
     };
   }
 

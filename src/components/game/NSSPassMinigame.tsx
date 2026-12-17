@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
 import { playWhistle, playGoal, playKick } from '@/lib/soundEffects';
+import { FrameClock } from '@/lib/frameClock';
 import { renderBallWithShadow } from '@/engine/ballPhysics';
 import { drawCartoonPlayer, drawGoalWithNet } from '@/lib/minigameCanvas';
 import { Division } from '@/types/game';
@@ -117,8 +118,11 @@ export function NSSPassMinigame({
     if (!ctx) return;
 
     let animId: number;
+    const clock = new FrameClock();
 
-    const render = () => {
+    const render = (timestamp?: number) => {
+      // Delta-time: 120Hz não acelera o lance (passo normalizado p/ 60fps).
+      const dt = clock.tick(timestamp ?? performance.now());
       const s = simRef.current;
       const width = canvas.width;
       const height = canvas.height;
@@ -158,13 +162,13 @@ export function NSSPassMinigame({
       // 2. Movimentação dos Zagueiros (Patrulha calibrada por OVR × Liga)
       if (!s.ball.moving && passResult === 'idle') {
         s.defenders.forEach((def) => {
-          def.x += def.vx * balanceRef.current.defenderSpeedMult;
+          def.x += def.vx * balanceRef.current.defenderSpeedMult * dt;
           if (def.x > def.maxX || def.x < def.minX) def.vx *= -1;
         });
 
         // Movimentação do atacante (desmarcando em velocidade e buscando a linha)
-        s.receiver.x += s.receiver.vx;
-        s.receiver.y += s.receiver.vy;
+        s.receiver.x += s.receiver.vx * dt;
+        s.receiver.y += s.receiver.vy * dt;
         if (s.receiver.x > s.receiver.targetX || s.receiver.x < 70) s.receiver.vx *= -1;
         if (s.receiver.y > 185 || s.receiver.y < 125) s.receiver.vy *= -1;
       }
@@ -253,8 +257,8 @@ export function NSSPassMinigame({
 
       // 7. Física da Bola em Movimento
       if (s.ball.moving) {
-        s.ball.x += s.ball.vx;
-        s.ball.y += s.ball.vy;
+        s.ball.x += s.ball.vx * dt;
+        s.ball.y += s.ball.vy * dt;
         s.ball.vx *= 0.985;
         s.ball.vy *= 0.985;
 
@@ -263,8 +267,8 @@ export function NSSPassMinigame({
         const dyRec = s.ball.y - s.receiver.y;
         const distRec = Math.sqrt(dxRec * dxRec + dyRec * dyRec);
         if (distRec > 5) {
-          s.receiver.x += (dxRec / distRec) * 2.2;
-          s.receiver.y += (dyRec / distRec) * 2.2;
+          s.receiver.x += (dxRec / distRec) * 2.2 * dt;
+          s.receiver.y += (dyRec / distRec) * 2.2 * dt;
         }
 
         // Checa colisão com zagueiros (Interceptação)

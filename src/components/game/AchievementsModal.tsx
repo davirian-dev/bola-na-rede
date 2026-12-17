@@ -2,20 +2,10 @@
 
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { AchievementTier, TieredAchievement } from '@/types/game';
+import { AchievementTier } from '@/types/game';
 import { INITIAL_TIERED_ACHIEVEMENTS } from '@/data/tieredAchievementsSeed';
-import { 
-  Award, 
-  Trophy, 
-  Flame, 
-  Sparkles, 
-  CheckCircle2, 
-  Lock, 
-  X,
-  Crown,
-  Gift,
-  Coins
-} from 'lucide-react';
+import { LEGEND_CARDS } from '@/engine/achievements';
+import { CheckCircle2, Lock, X, Gift } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 interface AchievementsModalProps {
@@ -26,8 +16,11 @@ interface AchievementsModalProps {
 export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
   const tieredAchievements = useGameStore((s) => s.tieredAchievements) || INITIAL_TIERED_ACHIEVEMENTS;
   const claimReward = useGameStore((s) => s.claimTieredAchievementReward);
+  const unlockedLegendCardIds = useGameStore((s) => s.unlockedLegendCardIds) || [];
+  const equippedLegendCardId = useGameStore((s) => s.equippedLegendCardId);
+  const equipLegendCard = useGameStore((s) => s.equipLegendCard);
 
-  const [activeTier, setActiveTier] = useState<'all' | AchievementTier>('all');
+  const [activeTier, setActiveTier] = useState<'all' | AchievementTier | 'legends'>('all');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -108,7 +101,8 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
             { id: 'silver', label: 'Prata 🥈' },
             { id: 'gold', label: 'Ouro 🥇' },
             { id: 'legendary', label: 'Lendário 💎' },
-          ] as { id: 'all' | AchievementTier; label: string }[]).map((tab) => (
+            { id: 'legends', label: `Cartas de Lenda (${unlockedLegendCardIds.length}/${LEGEND_CARDS.length})` },
+          ] as { id: 'all' | AchievementTier | 'legends'; label: string }[]).map((tab) => (
             <button
               key={tab.id}
               onClick={() => setActiveTier(tab.id)}
@@ -123,7 +117,57 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
           ))}
         </div>
 
-        {/* Lista de Conquistas com Progresso */}
+        {/* Cartas de lenda: desbloqueiam jogando (sem venda/foto/escudo) */}
+        {activeTier === 'legends' ? (
+          <div className="flex-1 overflow-y-auto pr-1 space-y-2.5">
+            <p className="text-[11px] text-muted-foreground">
+              Cartas desbloqueiam com pontos de legado da carreira (gols, vitórias, títulos) — nunca são vendidas.
+              Equipar uma carta dá bônus de treino semanal. Arte só com iniciais, posição e era.
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {LEGEND_CARDS.map((card) => {
+                const unlocked = unlockedLegendCardIds.includes(card.id);
+                const equipped = equippedLegendCardId === card.id;
+                return (
+                  <div
+                    key={card.id}
+                    className={`p-3 rounded-2xl border text-center space-y-1.5 ${
+                      equipped
+                        ? 'bg-amber-500/15 border-amber-400 ring-1 ring-amber-400/60'
+                        : unlocked
+                        ? 'bg-secondary/40 border-border'
+                        : 'bg-secondary/20 border-border opacity-55'
+                    }`}
+                  >
+                    <div className="mx-auto w-12 h-12 rounded-full bg-gradient-to-br from-amber-400 to-yellow-600 text-zinc-950 flex items-center justify-center font-black text-sm">
+                      {unlocked ? card.initials : <Lock className="w-5 h-5" />}
+                    </div>
+                    <div className="text-xs font-black text-foreground leading-tight">{card.name}</div>
+                    <div className="text-[10px] text-muted-foreground leading-tight">{card.era}</div>
+                    <div className="text-[10px] font-bold text-amber-400">
+                      {card.position} · OVR {card.rating} · +{Math.round(card.trainingBonus * 100)}% treino
+                    </div>
+                    {unlocked ? (
+                      <button
+                        type="button"
+                        onClick={() => equipLegendCard(equipped ? undefined : card.id)}
+                        className={`w-full py-1.5 rounded-lg text-[11px] font-black uppercase tracking-wide cursor-pointer ${
+                          equipped ? 'bg-zinc-800 text-white' : 'bg-amber-500 text-zinc-950'
+                        }`}
+                      >
+                        {equipped ? 'Equipada · tirar' : 'Equipar'}
+                      </button>
+                    ) : (
+                      <div className="text-[10px] font-mono text-muted-foreground">
+                        {card.legacyPointsRequired} pts de legado
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
         <div className="flex-1 overflow-y-auto space-y-2.5 pr-1">
           {filteredAchievements.map((ach) => {
             const pct = Math.min(100, Math.round((ach.currentValue / ach.targetValue) * 100));
@@ -203,6 +247,7 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
             );
           })}
         </div>
+        )}
 
         {/* Rodapé com Dica */}
         <div className="pt-3 mt-2 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">

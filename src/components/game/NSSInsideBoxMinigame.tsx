@@ -5,6 +5,7 @@ import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
 import { CheckCircle2, XCircle, Flame, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { FrameClock } from '@/lib/frameClock';
 import {
   drawPitchBackground,
   drawGoalWithNet,
@@ -111,8 +112,11 @@ export function NSSInsideBoxMinigame({
     if (!ctx) return;
 
     let animId: number;
+    const clock = new FrameClock();
 
-    const render = () => {
+    const render = (timestamp?: number) => {
+      // Delta-time: 120Hz não acelera o lance (passo normalizado p/ 60fps).
+      const dt = clock.tick(timestamp ?? performance.now());
       const s = simRef.current;
       const w = canvas.width;
       const h = canvas.height;
@@ -121,7 +125,7 @@ export function NSSInsideBoxMinigame({
         s.gkY = Math.min(235, s.gkY + 0.55 * balanceRef.current.keeperSpeedMult);
         s.gkX = 280 + Math.sin(Date.now() * (0.004 * balanceRef.current.keeperSpeedMult)) * 18;
       } else if (s.state === 'resolving') {
-        s.progress = Math.min(1, s.progress + 0.045);
+        s.progress = Math.min(1, s.progress + 0.045 * dt);
         const t = s.progress;
 
         if (s.option === 'chip') {
@@ -138,7 +142,7 @@ export function NSSInsideBoxMinigame({
           s.ballY = 300 + (72 - 300) * t;
           s.ballZ = Math.sin(t * Math.PI) * 16;
           const diveDir = targetX < 280 ? -1 : 1;
-          s.gkX += (s.willScore ? -diveDir : diveDir) * 2.6;
+          s.gkX += (s.willScore ? -diveDir : diveDir) * 2.6 * dt;
           s.gkTilt = (s.willScore ? -diveDir : diveDir) * 0.55;
         } else {
           // Dribble GK
@@ -183,7 +187,7 @@ export function NSSInsideBoxMinigame({
           }
         }
       } else if (s.netStretch > 0) {
-        s.netStretch = Math.max(0, s.netStretch - 0.35);
+        s.netStretch = Math.max(0, s.netStretch - 0.35 * dt);
       }
 
       drawPitchBackground(ctx, w, h, 32);

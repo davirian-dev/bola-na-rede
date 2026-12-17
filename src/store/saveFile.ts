@@ -73,10 +73,72 @@ export function migratePersistedState(persistedState: unknown, version: number):
   if (!isPlainRecord(persistedState)) return {};
 
   const migrated = stripTransientState(persistedState);
+  // Save de versão futura (build mais nova): preserva como veio, sem defaults.
+  if (typeof version === 'number' && version > SAVE_VERSION) {
+    return migrated;
+  }
   // Onda A: qualidade gráfica — save antigo (qualquer versão) ganha 'auto'
   // sem tocar em nenhum outro campo da carreira.
   if (!['auto', 'basico', 'equilibrado', 'alto', 'ultra'].includes(String(migrated.graphicsQuality))) {
     migrated.graphicsQuality = 'auto';
+  }
+  // Onda B: cartas de lenda + acumulador de treino. Save antigo ganha os
+  // padrões sem tocar na carreira; nota média acima de 10 (bug da estreia)
+  // é saneada p/ o teto real.
+  if (!Array.isArray(migrated.unlockedLegendCardIds)) migrated.unlockedLegendCardIds = [];
+  if (isPlainRecord(migrated.playerProfile)) {
+    const profile = migrated.playerProfile as UnknownRecord;
+    if (!isPlainRecord(profile.trainingProgress)) profile.trainingProgress = {};
+    if (!isPlainRecord(profile.careerRecords)) {
+      profile.careerRecords = {
+        hatTricks: 0, derbyPlayed: 0, derbyWins: 0,
+        invincibleStreak: 0, bestInvincibleStreak: 0,
+        promotedToSenior: profile.isYouthTeam === false,
+      };
+    }
+    if (isPlainRecord(profile.stats) && typeof profile.stats.averageRating === 'number') {
+      profile.stats.averageRating = Math.max(0, Math.min(10, profile.stats.averageRating));
+    }
+  }
+  if (isPlainRecord(migrated.managerProfile)) {
+    const manager = migrated.managerProfile as UnknownRecord;
+    if (!isPlainRecord(manager.careerRecords)) {
+      manager.careerRecords = { derbyPlayed: 0, derbyWins: 0, invincibleStreak: 0, bestInvincibleStreak: 0 };
+    }
+  }
+  // Onda C: história da carreira. Save antigo ganha a story derivada dos
+  // campos de relação que já existiam — nenhum valor da carreira muda.
+  {
+    const clampMeter = (v: unknown, fallback: number) =>
+      typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(100, Math.round(v))) : fallback;
+    const story = isPlainRecord(migrated.careerStory) ? migrated.careerStory : undefined;
+    const rel = story && isPlainRecord(story.relationships) ? story.relationships : undefined;
+    const player = isPlainRecord(migrated.playerProfile) ? migrated.playerProfile : undefined;
+    const manager = isPlainRecord(migrated.managerProfile) ? migrated.managerProfile : undefined;
+    const isManager = migrated.mode === 'manager' && manager;
+    migrated.careerStory = {
+      relationships: {
+        elenco: clampMeter(rel?.elenco, isManager
+          ? clampMeter(manager.squadMorale ?? manager.entrosamento, 65)
+          : clampMeter(player?.squadChemistry, 65)),
+        tecnico: clampMeter(rel?.tecnico, isManager
+          ? clampMeter(manager.tacticalFamiliarity, 60)
+          : clampMeter(player?.coachTrust ?? player?.relationshipManager, 65)),
+        torcida: clampMeter(rel?.torcida, isManager
+          ? clampMeter(manager.fanApproval ?? manager.fansConfidence, 70)
+          : clampMeter(player?.fanApproval ?? player?.relationshipFans, 60)),
+        diretoria: clampMeter(rel?.diretoria, isManager
+          ? clampMeter(manager.boardTrust ?? manager.boardConfidence, 65)
+          : clampMeter(player?.boardRelationship, 60)),
+      },
+      lastRelationshipChange: story?.lastRelationshipChange,
+      chaptersUnlocked: Array.isArray(story?.chaptersUnlocked) ? story.chaptersUnlocked : [],
+      objectiveHistory: Array.isArray(story?.objectiveHistory) ? story.objectiveHistory : [],
+      objectiveStars: typeof story?.objectiveStars === 'number' ? story.objectiveStars : 0,
+      pendingInterview: story?.pendingInterview,
+      interviewHistory: Array.isArray(story?.interviewHistory) ? story.interviewHistory : [],
+      lastDecisionPause: story?.lastDecisionPause,
+    };
   }
 
   if (version < 1) {

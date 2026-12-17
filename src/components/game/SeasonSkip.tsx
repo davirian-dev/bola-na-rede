@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import {
   CalendarClock,
   FastForward,
+  PauseCircle,
   Share2,
   Trophy,
   TriangleAlert,
@@ -152,8 +153,15 @@ export function SimulateSeasonButton({ className }: { className?: string }) {
           <div className="bg-card border border-border rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4 text-center">
             <CalendarClock className="w-10 h-10 text-amber-500 mx-auto animate-pulse" />
             <h2 className="font-display text-lg font-black text-foreground">
-              Simulando {progress.year}...
+              {progress.mode === 'decision'
+                ? 'Simulando até a próxima decisão...'
+                : `Simulando ${progress.year}...`}
             </h2>
+            {progress.mode === 'decision' && (
+              <p className="text-xs text-muted-foreground">
+                Para sozinho em proposta, final, convocação, lesão importante ou entrevista.
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               Semana {Math.min(48, progress.currentWeek)} de 48 • {progress.matchesSimulated} partidas simuladas
             </p>
@@ -179,6 +187,47 @@ export function SimulateSeasonButton({ className }: { className?: string }) {
             </button>
           </div>
         </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * Botão "Simular até a próxima decisão" (Onda C): avança sozinho e para em
+ * proposta, final, convocação, lesão importante, entrevista ou ultimato.
+ * Reaproveita o mesmo motor/backup/progresso do simular temporada.
+ */
+export function SimulateUntilDecisionButton({ className }: { className?: string }) {
+  const progress = useGameStore((s) => s.seasonSkipProgress);
+  const simulateUntilDecision = useGameStore((s) => s.simulateUntilDecision);
+  const [error, setError] = useState<string | null>(null);
+  const running = Boolean(progress);
+
+  const handleClick = async () => {
+    setError(null);
+    const result = await simulateUntilDecision();
+    if (!result) {
+      setError('Algo deu errado no meio da simulação. As semanas já simuladas foram salvas e o backup continua guardado.');
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={handleClick}
+        disabled={running}
+        aria-label="Simular até a próxima decisão: para em proposta, final, convocação, lesão importante ou entrevista"
+        className={
+          className ||
+          'min-h-11 py-2.5 px-4 rounded-xl bg-sky-500 hover:bg-sky-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50'
+        }
+      >
+        <PauseCircle className="w-3.5 h-3.5" aria-hidden />
+        {running && progress?.mode === 'decision' ? 'Simulando...' : 'Até a próxima decisão'}
+      </button>
+      {error && (
+        <p className="text-xs text-rose-400 font-semibold mt-2" role="alert">{error}</p>
       )}
     </>
   );

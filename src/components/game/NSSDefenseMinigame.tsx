@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Shield, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { FrameClock } from '@/lib/frameClock';
 import { drawPitchBackground, drawCartoonPlayer, drawStyledBall } from '@/lib/minigameCanvas';
 import { Division } from '@/types/game';
 import { useMinigameBalance } from '@/engine/minigameBalance';
@@ -86,16 +87,19 @@ export function NSSDefenseMinigame({
     if (!ctx) return;
 
     let animId: number;
+    const clock = new FrameClock();
 
-    const render = () => {
+    const render = (timestamp?: number) => {
+      // Delta-time: 120Hz não acelera o lance (passo normalizado p/ 60fps).
+      const dt = clock.tick(timestamp ?? performance.now());
       const s = simRef.current;
       const w = canvas.width;
       const h = canvas.height;
 
       if (s.state === 'approaching') {
         const attMult = balanceRef.current.defenderSpeedMult;
-        s.attX += 2.35 * attMult;
-        s.attY += 2.05 * attMult;
+        s.attX += 2.35 * attMult * dt;
+        s.attY += 2.05 * attMult * dt;
 
         const dist = Math.hypot(s.attX - s.defX, s.attY - s.defY);
         setInZoneNow(dist <= sweetRadius);
@@ -108,7 +112,7 @@ export function NSSDefenseMinigame({
           onFailRef.current?.();
         }
       } else if (s.slideProgress < 1) {
-        s.slideProgress = Math.min(1, s.slideProgress + 0.12);
+        s.slideProgress = Math.min(1, s.slideProgress + 0.12 * dt);
       }
 
       drawPitchBackground(ctx, w, h, 34);

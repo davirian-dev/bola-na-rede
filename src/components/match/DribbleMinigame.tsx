@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
 import { sound } from '@/lib/soundEffects';
+import { FrameClock } from '@/lib/frameClock';
 import { getCommentary, CommentaryCategory } from '@/engine/commentary';
 import { 
   renderBallWithShadow, 
@@ -263,8 +264,11 @@ export function DribbleMinigame({
     if (!ctx) return;
 
     let animId: number;
+    const clock = new FrameClock();
 
-    const render = () => {
+    const render = (timestamp?: number) => {
+      // Delta-time: 120Hz não acelera o lance (passo normalizado p/ 60fps).
+      const dt = clock.tick(timestamp ?? performance.now());
       const s = simRef.current;
       const w = canvas.width;
       const h = canvas.height;
@@ -305,13 +309,13 @@ export function DribbleMinigame({
 
       // 2. Movimento dos Personagens
       if (gameState === 'approaching') {
-        s.player.y += s.player.vy;
+        s.player.y += s.player.vy * dt;
         s.ball.y = s.player.y - 14;
         s.ball.x = s.player.x;
 
         // Marcador avança para dar o bote (calibrado por OVR × Liga)
         if (s.defender.state === 'charging') {
-          s.defender.y += s.defender.vy * balanceRef.current.defenderSpeedMult;
+          s.defender.y += s.defender.vy * balanceRef.current.defenderSpeedMult * dt;
         }
 
         // Se passarem um pelo outro sem drible, é desarme por choque
@@ -320,15 +324,15 @@ export function DribbleMinigame({
         }
       } else if (gameState === 'success') {
         // Atacante avança livre após o drible
-        s.player.y -= 3.5;
-        s.player.x += s.player.vx;
+        s.player.y -= 3.5 * dt;
+        s.player.x += s.player.vx * dt;
         s.player.vx *= 0.95;
 
         // Atualiza física da bola
-        s.ball.y += s.ball.vy;
-        s.ball.x += s.ball.vx;
-        s.ball.z += s.ball.vz;
-        s.ball.vz -= s.ball.gravity;
+        s.ball.y += s.ball.vy * dt;
+        s.ball.x += s.ball.vx * dt;
+        s.ball.z += s.ball.vz * dt;
+        s.ball.vz -= s.ball.gravity * dt;
         if (s.ball.z < 0) s.ball.z = 0;
       }
 

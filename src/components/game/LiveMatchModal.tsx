@@ -23,6 +23,7 @@ import {
   userAttackShare,
 } from '@/engine/liveMatchRules';
 import { ClubBadge } from '@/components/game/ClubBadge';
+import { dampFactor, FrameClock } from '@/lib/frameClock';
 import { NSSPenaltyMinigame } from '@/components/game/NSSPenaltyMinigame';
 import { NSSFreeKickMinigame } from '@/components/game/NSSFreeKickMinigame';
 import { NSSLongShotMinigame } from '@/components/game/NSSLongShotMinigame';
@@ -433,6 +434,44 @@ export function LiveMatchModal({
     ballPosRef.current.targetX = isHomeAttacking ? 220 + Math.random() * 60 : 30 + Math.random() * 60;
     ballPosRef.current.targetY = 30 + Math.random() * 90;
 
+    // Pênalti a favor (Onda B: alcançável na partida). Cobrador oficial
+    // usuário cobra no minigame; senão o cobrador do time decide (76%).
+    const userIsPenaltyTaker = Boolean(
+      playerProfile && (playerProfile.isPenaltyTaker || userClub.penaltyTakerPlayerId === playerProfile.id),
+    );
+    if (mode === 'player' && playerProfile && playerProfile.position !== 'GOL'
+        && !userOutRef.current && Math.random() < 0.07) {
+      registerFoul(!isUserHome);
+      if (userIsPenaltyTaker) {
+        setIsPlaying(false);
+        setActiveMoment('penalty_minigame');
+        setComments((c) => [
+          { minute: currentMin, text: `🎯 PÊNALTI! Falta dentro da área e a bola está na marca da cal para ${userActorName}, cobrador oficial!`, type: 'chance' },
+          ...c,
+        ]);
+      } else {
+        const lineup = isUserHome ? homeLineupRef.current : awayLineupRef.current;
+        const taker = lineup.find((pl) => pl.isPenalty) || lineup.find((pl) => !pl.isUser && pl.position === 'ATA');
+        if (taker && Math.random() < 0.76) {
+          if (isUserHome) setHomeScore((v) => v + 1);
+          else setAwayScore((v) => v + 1);
+          registerShot(isUserHome, true);
+          setScorers((prev) => [...prev, { playerId: taker.id, name: taker.name, minute: currentMin }]);
+          setComments((c) => [
+            { minute: currentMin, text: `🎯⚽ PÊNALTI CONVERTIDO! ${taker.name} bate firme e guarda para o ${userClub.name}!`, type: 'goal' },
+            ...c,
+          ]);
+        } else {
+          registerShot(isUserHome, true);
+          setComments((c) => [
+            { minute: currentMin, text: `🎯🧤 PÊNALTI PERDIDO! ${taker?.name || 'O cobrador'} para no goleiro e a torcida lamenta!`, type: 'chance' },
+            ...c,
+          ]);
+        }
+      }
+      return;
+    }
+
     const roll = Math.random();
     if (roll < 0.32) {
       // Lance perigoso: conversão depende da postura (retranca sofre -35%)
@@ -679,8 +718,11 @@ export function LiveMatchModal({
     let animId: number;
     let tick = 0;
     let isMounted = true;
+    const clock = new FrameClock();
 
-    const renderField = () => {
+    const renderField = (timestamp?: number) => {
+      const dtScale = clock.tick(timestamp ?? performance.now());
+      tick += dtScale;
       if (!isMounted) return;
 
       const canvas = canvasRef.current;
@@ -696,7 +738,6 @@ export function LiveMatchModal({
         return;
       }
 
-      tick++;
       const w = canvas.width || 320;
       const h = canvas.height || 150;
 
@@ -816,8 +857,9 @@ export function LiveMatchModal({
 
       // 3. Bola interpolando suavemente no gramado
       const ball = ballPosRef.current;
-      ball.x += (ball.targetX - ball.x) * 0.08;
-      ball.y += (ball.targetY - ball.y) * 0.08;
+      const ballDamp = dampFactor(0.08, dtScale);
+      ball.x += (ball.targetX - ball.x) * ballDamp;
+      ball.y += (ball.targetY - ball.y) * ballDamp;
 
       // Limita a bola às linhas do gramado
       const clampedX = Math.max(14, Math.min(w - 14, ball.x));
@@ -1607,6 +1649,24 @@ export function LiveMatchModal({
                         </div>
                         <span className="text-[9px] font-black uppercase text-fuchsia-300 bg-fuchsia-500/20 px-2 py-0.2 rounded-full mt-auto">Deslize</span>
                       </button>
+
+                      {/* Pênalti: cobrador oficial cobra na marca da cal */}
+                      {(playerProfile?.isPenaltyTaker || userClub.penaltyTakerPlayerId === playerProfile?.id) && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveMoment('penalty_minigame')}
+                          className="p-3 rounded-xl bg-gradient-to-br from-yellow-950/80 to-zinc-900 border-2 border-yellow-500/60 hover:border-yellow-300 hover:scale-[1.02] transition flex flex-col items-center text-center gap-1.5 cursor-pointer shadow-lg group"
+                        >
+                          <span className="text-2xl p-1.5 rounded-xl bg-yellow-500/20 group-hover:scale-110 transition">🎯</span>
+                          <div>
+                            <h4 className="text-xs font-black text-white">Pênalti</h4>
+                            <p className="text-[10px] text-zinc-400">Você é o cobrador oficial</p>
+                          </div>
+                          <span className="text-[9px] font-black uppercase text-yellow-300 bg-yellow-500/20 px-2 py-0.2 rounded-full mt-auto">
+                            Marca da cal
+                          </span>
+                        </button>
+                      )}
 
                       {/* Atacante Opção 1: Cara a cara no gol */}
                       <button

@@ -5,6 +5,7 @@ import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
 import { CheckCircle2, XCircle, ArrowUp, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { FrameClock } from '@/lib/frameClock';
 import {
   drawPitchBackground,
   drawGoalWithNet,
@@ -112,8 +113,11 @@ export function NSSHeaderMinigame({
     if (!ctx) return;
 
     let animId: number;
+    const clock = new FrameClock();
 
-    const render = () => {
+    const render = (timestamp?: number) => {
+      // Delta-time: 120Hz não acelera o lance (passo normalizado p/ 60fps).
+      const dt = clock.tick(timestamp ?? performance.now());
       const s = simRef.current;
       const w = canvas.width;
       const h = canvas.height;
@@ -124,8 +128,8 @@ export function NSSHeaderMinigame({
 
       // Atualiza salto do atacante
       if (s.jumpY > 0 || s.jumpVy > 0) {
-        s.jumpY += s.jumpVy;
-        s.jumpVy -= 0.7;
+        s.jumpY += s.jumpVy * dt;
+        s.jumpVy -= 0.7 * dt;
         if (s.jumpY <= 0) {
           s.jumpY = 0;
           s.jumpVy = 0;
@@ -134,8 +138,8 @@ export function NSSHeaderMinigame({
 
       if (s.state === 'incoming') {
         const crossScale = 0.8 + balanceRef.current.defenderSpeedMult * 0.22;
-        s.ball.x += s.ball.vx * crossScale;
-        s.ball.y += s.ball.vy * crossScale;
+        s.ball.x += s.ball.vx * crossScale * dt;
+        s.ball.y += s.ball.vy * crossScale * dt;
         s.ball.z = Math.max(8, s.ball.z + s.ball.vz * crossScale);
         s.gkX = 280 + Math.sin(Date.now() * (0.004 * balanceRef.current.keeperSpeedMult)) * 28;
 
@@ -150,13 +154,13 @@ export function NSSHeaderMinigame({
           onMissRef.current?.();
         }
       } else if (s.state === 'jumping') {
-        s.ball.x += s.ball.vx;
-        s.ball.y += s.ball.vy;
+        s.ball.x += s.ball.vx * dt;
+        s.ball.y += s.ball.vy * dt;
         s.ball.z = Math.max(0, s.ball.z + s.ball.vz);
 
         // Goleiro salta tentando alcançar (calibrado por OVR × Liga)
         const gkDir = s.aimX < s.gkX ? -1 : 1;
-        s.gkX += gkDir * (2.1 * balanceRef.current.keeperSpeedMult);
+        s.gkX += gkDir * (2.1 * balanceRef.current.keeperSpeedMult) * dt;
         s.gkTilt = gkDir * 0.45;
 
         s.trail.push({ x: s.ball.x, y: s.ball.y, z: s.ball.z * 0.7 });
@@ -194,7 +198,7 @@ export function NSSHeaderMinigame({
           }
         }
       } else if (s.netStretch > 0) {
-        s.netStretch = Math.max(0, s.netStretch - 0.35);
+        s.netStretch = Math.max(0, s.netStretch - 0.35 * dt);
       }
 
       drawPitchBackground(ctx, w, h, 32);

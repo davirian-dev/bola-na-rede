@@ -75,6 +75,9 @@ export interface Player {
   isSuspended?: boolean; // Suspenso por cartões
   suspensionMatches?: number; // Jogos restantes de suspensão
   signatureTraits?: string[]; // Habilidades únicas de craques mundiais (Signature Traits)
+  /** Onda B: fração de atributo acumulada no treino (0–<1 por atributo). */
+  trainingProgress?: Record<string, number>;
+  injuryWeeks?: number;
   stats?: {
     goals: number;
     assists: number;
@@ -488,6 +491,7 @@ export interface PlayerCareerProfile {
   relationshipManager: number; // 0 a 100 com o técnico
   relationshipFans: number;    // 0 a 100 com a torcida
   relationshipFamily: number;  // 0 a 100 com a família
+  boardRelationship?: number;  // Onda C: relação com a diretoria (0 a 100, padrão 60)
   coachTrust?: number;         // Confiança do Técnico (0 a 100, fallback: relationshipManager ?? 60)
   fanApproval?: number;        // Moral com a Torcida (0 a 100, fallback: relationshipFans ?? 60)
   squadChemistry?: number;     // Entrosamento no Vestiário (0 a 100, fallback: 65)
@@ -535,6 +539,17 @@ export interface PlayerCareerProfile {
   trainingGainsSeasonYear?: number;
   trainingGainsThisWeek?: number;  // Ganhos de atributo via minigame nesta semana
   customChallenges?: CustomChallenge[];
+  /** Onda B: acumulador fracionário do treino semanal (sem +0 eterno). */
+  trainingProgress?: Record<string, number>;
+  /** Onda B: recordes reais p/ conquistas (hat-trick, clássicos, invencibilidade). */
+  careerRecords?: {
+    hatTricks: number;
+    derbyPlayed: number;
+    derbyWins: number;
+    invincibleStreak: number;
+    bestInvincibleStreak: number;
+    promotedToSenior: boolean;
+  };
 }
 
 // ============================================================================
@@ -644,6 +659,36 @@ export interface ManagerCareerProfile {
   family?: FamilyMember[];         // Membros da família (esposa, filhos)
   familyEvents?: FamilyEvent[];
   customChallenges?: CustomChallenge[];
+  /** Onda B: demonstrativo financeiro real acumulado da temporada. */
+  financeLedger?: ManagerFinanceLedger;
+  /** Onda B: objetivo da diretoria e estado do cargo. */
+  boardObjective?: string;
+  boardWarning?: string;
+  boardWarningWeek?: number;
+  dismissed?: boolean;
+  dismissedReason?: string;
+  careerRecords?: {
+    derbyPlayed: number;
+    derbyWins: number;
+    invincibleStreak: number;
+    bestInvincibleStreak: number;
+  };
+}
+
+/** Fluxo de caixa semanal/temporada do clube do treinador (Onda B). */
+export interface ManagerFinanceLedger {
+  seasonYear: number;
+  weeks: number;
+  ticketRevenue: number;
+  tvRevenue: number;
+  sponsorRevenue: number;
+  prizeRevenue: number;
+  playerSales: number;
+  wages: number;
+  staffCosts: number;
+  operatingCosts: number;
+  playerPurchases: number;
+  lastWeekNet: number;
 }
 
 export interface LeagueStanding {
@@ -1036,6 +1081,11 @@ export interface GameState {
   yearSummaryModalOpen?: boolean;
   /** Transitório: progresso da simulação da temporada (não persiste). */
   seasonSkipProgress?: SeasonSkipProgress | null;
+  /** Onda B: cartas de lenda desbloqueadas jogando (sem venda, sem foto/escudo). */
+  unlockedLegendCardIds?: string[];
+  equippedLegendCardId?: string;
+  /** Onda C: história da carreira (relações, capítulos, objetivos, entrevista). */
+  careerStory?: CareerStoryState;
 }
 
 /** Progresso transitório da simulação da temporada inteira. */
@@ -1045,6 +1095,123 @@ export interface SeasonSkipProgress {
   currentWeek: number;
   totalWeeks: number;
   matchesSimulated: number;
+  /** Onda C: 'decision' = simular até a próxima decisão. */
+  mode?: 'season' | 'decision';
+}
+
+// ============================================================================
+// ONDA C — HISTÓRIA DA CARREIRA (objetivo, entrevista, relações, escada)
+// Textos 100% originais do Bola na Rede; mecânicas genéricas redesenhadas.
+// ============================================================================
+
+/** Medidores de relação 0–100. No treinador, "tecnico" = comissão técnica. */
+export interface RelationshipMeters {
+  elenco: number;
+  tecnico: number;
+  torcida: number;
+  diretoria: number;
+}
+
+export type RelationshipKey = keyof RelationshipMeters;
+export type RelationshipDelta = Partial<Record<RelationshipKey, number>>;
+
+export interface RelationshipChange {
+  delta: RelationshipDelta;
+  reason: string;
+  week: number;
+  seasonYear: number;
+}
+
+export type ImportantMatchReason =
+  | 'final' | 'semi' | 'mata_mata' | 'classico' | 'copa'
+  | 'continental' | 'selecao' | 'estreia' | 'reta_final';
+
+export interface MatchObjective {
+  id: string;
+  label: string;
+  kind: 'win' | 'not_lose' | 'goal_participation' | 'rating' | 'clean_sheet' | 'score_goal';
+  target?: number;
+}
+
+export interface MatchObjectiveCard {
+  fixtureId: string;
+  week: number;
+  seasonYear: number;
+  reason: ImportantMatchReason;
+  reasonLabel: string;
+  title: string;
+  primary: MatchObjective;
+  secondary: MatchObjective[];
+  rewardLabel: string;
+}
+
+export interface MatchObjectiveResult {
+  card: MatchObjectiveCard;
+  primaryDone: boolean;
+  secondaryDone: boolean[];
+  /** Estrelas de coleção 0–3 — nunca travam avanço de carreira. */
+  stars: number;
+  rewardDelta: RelationshipDelta;
+  summary: string;
+}
+
+export interface CareerChapterUnlock {
+  id: string;
+  seasonYear: number;
+  week: number;
+}
+
+export interface InterviewOption {
+  id: string;
+  label: string;
+  quote: string;
+  delta: RelationshipDelta;
+  morale?: number;
+  reputation?: number;
+  headline: string;
+}
+
+export interface InterviewEvent {
+  id: string;
+  context: string;
+  title: string;
+  question: string;
+  week: number;
+  seasonYear: number;
+  fixtureId?: string;
+  options: InterviewOption[];
+}
+
+export type DecisionPauseReason =
+  | 'proposta' | 'final' | 'convocacao' | 'lesao'
+  | 'entrevista' | 'promocao_base' | 'diretoria' | 'fim_temporada' | 'manual';
+
+export interface DecisionPause {
+  reason: DecisionPauseReason;
+  label: string;
+  week: number;
+  seasonYear: number;
+  weeksSimulated: number;
+  matchesSimulated: number;
+}
+
+export interface CareerStoryState {
+  relationships: RelationshipMeters;
+  lastRelationshipChange?: RelationshipChange;
+  chaptersUnlocked: CareerChapterUnlock[];
+  objectiveHistory: MatchObjectiveResult[];
+  /** Estrelas de objetivo acumuladas (coleção, sem portão). */
+  objectiveStars: number;
+  pendingInterview?: InterviewEvent;
+  interviewHistory: { interviewId: string; optionId: string; week: number; seasonYear: number }[];
+  lastDecisionPause?: DecisionPause;
+}
+
+export interface DecisionSimResult {
+  weeksSimulated: number;
+  matchesSimulated: number;
+  completedSeason: boolean;
+  pause?: DecisionPause;
 }
 
 /**

@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { Flame, CheckCircle2, XCircle, ShieldAlert, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { FrameClock } from '@/lib/frameClock';
 import { BallImpactSelector, BallImpact } from './BallImpactSelector';
 import {
   drawPitchBackground,
@@ -102,8 +103,11 @@ export function NSSLongShotMinigame({
     if (!ctx) return;
 
     let animId: number;
+    const clock = new FrameClock();
 
-    const render = () => {
+    const render = (timestamp?: number) => {
+      // Delta-time: 120Hz não acelera o lance (passo normalizado p/ 60fps).
+      const dt = clock.tick(timestamp ?? performance.now());
       const s = simRef.current;
       const w = canvas.width;
       const h = canvas.height;
@@ -115,7 +119,7 @@ export function NSSLongShotMinigame({
       ctx.save();
       if (s.shake > 0) {
         applyScreenShake(ctx, s.shake);
-        s.shake = Math.max(0, s.shake - 0.45);
+        s.shake = Math.max(0, s.shake - 0.45 * dt);
       }
 
       if (s.state === 'aiming') {
@@ -125,12 +129,12 @@ export function NSSLongShotMinigame({
 
         const defSpdMult = balanceRef.current.defenderSpeedMult;
         const a1 = Math.atan2(335 - s.def1.y, 280 - s.def1.x);
-        s.def1.x += Math.cos(a1) * s.def1.speed * defSpdMult;
-        s.def1.y += Math.sin(a1) * s.def1.speed * defSpdMult;
+        s.def1.x += Math.cos(a1) * s.def1.speed * defSpdMult * dt;
+        s.def1.y += Math.sin(a1) * s.def1.speed * defSpdMult * dt;
 
         const a2 = Math.atan2(335 - s.def2.y, 280 - s.def2.x);
-        s.def2.x += Math.cos(a2) * s.def2.speed * defSpdMult;
-        s.def2.y += Math.sin(a2) * s.def2.speed * defSpdMult;
+        s.def2.x += Math.cos(a2) * s.def2.speed * defSpdMult * dt;
+        s.def2.y += Math.sin(a2) * s.def2.speed * defSpdMult * dt;
 
         if (
           Math.hypot(s.def1.x - 280, s.def1.y - 335) < 26 ||
@@ -143,14 +147,14 @@ export function NSSLongShotMinigame({
           onMissRef.current?.();
         }
       } else if (s.state === 'shooting') {
-        s.ball.x += s.ball.vx;
-        s.ball.y += s.ball.vy;
+        s.ball.x += s.ball.vx * dt;
+        s.ball.y += s.ball.vy * dt;
         s.ball.z = Math.max(0, s.ball.z + s.ball.vz);
-        s.ball.vz -= 0.2;
-        s.ball.vx += s.impact.x * 0.25;
+        s.ball.vz -= 0.2 * dt;
+        s.ball.vx += s.impact.x * 0.25 * dt;
 
         const gkDir = s.aim.x < s.gk.x ? -1 : 1;
-        s.gk.x += gkDir * 2.4;
+        s.gk.x += gkDir * 2.4 * dt;
         s.gk.tilt = gkDir * 0.45;
 
         s.trail.push({ x: s.ball.x, y: s.ball.y, z: s.ball.z });

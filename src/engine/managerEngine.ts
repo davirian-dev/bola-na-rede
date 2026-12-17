@@ -1,0 +1,379 @@
+// ==============================================================================
+// BOLA NA REDE: CARREIRA - MODO TREINADOR QUE IMPORTA (src/engine/managerEngine.ts)
+// Onda B: escalação/tática/moral/energia entram na força do time; treino
+// individual aplica XP fracionário de verdade; finanças semanais reais
+// (bilheteria/TV/patrocínio × salários/comissão/operação); diretoria com
+// objetivo, aviso e demissão. Lógica pura e testável.
+// ==============================================================================
+
+import {
+  Club,
+  ManagerCareerProfile,
+  ManagerFinanceLedger,
+  Player,
+  PlayerAttributes,
+} from '@/types/game';
+import { calculateOverall } from '@/lib/calculations';
+import { applyFractionalGain, AttributeKey, baseGrowthForAge } from './progression';
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+/** 11 titulares de verdade: lineup escolhido, sem lesionado/suspenso. */
+export function selectLineup(club: Club, isYouth = false): Player[] {
+  const roster = (isYouth ? club.youthRoster : club.roster) || [];
+  const available = roster.filter((p) => !p.isInjured && !p.isSuspended && !(p.injuryWeeks && p.injuryWeeks > 0));
+  const pool = available.length >= 11 ? available : roster;
+  const byId = new Map(pool.map((p) => [p.id, p]));
+  const chosen: Player[] = [];
+  for (const id of club.lineup || []) {
+    const p = byId.get(id);
+    if (p && !chosen.some((q) => q.id === p.id)) chosen.push(p);
+    if (chosen.length >= 11) break;
+  }
+  if (chosen.length < 11) {
+    // Completa com os melhores disponíveis fora da escalação (1 goleiro).
+    const rest = pool
+      .filter((p) => !chosen.some((q) => q.id === p.id))
+      .sort((a, b) => b.overall - a.overall);
+    if (!chosen.some((p) => p.position === 'GOL')) {
+      const gk = rest.find((p) => p.position === 'GOL');
+      if (gk) chosen.push(gk);
+    }
+    for (const p of rest) {
+      if (chosen.length >= 11) break;
+      if (!chosen.some((q) => q.id === p.id)) chosen.push(p);
+    }
+  }
+  return chosen.slice(0, 11);
+}
+
+export interface ManagerMatchContext {
+  clubId: string;
+  philosophy?: string;
+  formation?: string;
+  highPressure?: boolean;
+  squadMorale?: number;
+  entrosamento?: number;
+  tacticalFamiliarity?: number;
+  goldPlayStyle?: string;
+  archetype?: string;
+  /** Onda C: bônus de relação elenco/torcida (OVR, teto ±1,2). */
+  relationshipBonus?: number;
+}
+
+export interface TeamStrength {
+  /** Força efetiva (OVR médio ajustado) usada na simulação. */
+  effective: number;
+  attack: number;
+  defense: number;
+  baseAverage: number;
+}
+
+/**
+ * Força do time = escalação real × energia/moral individual, mais o contexto
+ * do treinador (filosofia, pressão, entrosamento, familiaridade, moral do
+ * elenco). Filosofia ofensiva ataca mais e defende menos — trade-off real.
+ */
+export function teamStrength(
+  club: Club,
+  lineup: Player[],
+  manager?: ManagerMatchContext,
+): TeamStrength {
+  const players = lineup.length ? lineup : selectLineup(club);
+  const adjusted = players.map((p) => {
+    const energyFactor = 0.92 + 0.08 * clamp(p.energy ?? 80, 0, 100) / 100;
+    const moraleFactor = 0.97 + 0.03 * clamp(p.morale ?? 70, 0, 100) / 100;
+    return p.overall * energyFactor * moraleFactor;
+  });
+  const baseAverage = adjusted.reduce((a, b) => a + b, 0) / (adjusted.length || 1);
+
+  let attack = baseAverage;
+  let defense = baseAverage;
+  let effective = baseAverage;
+
+  if (manager && manager.clubId === club.id) {
+    const morale = clamp(manager.squadMorale ?? 65, 0, 100);
+    const entrosamento = clamp(manager.entrosamento ?? 65, 0, 100);
+    const familiarity = clamp(manager.tacticalFamiliarity ?? 55, 0, 100);
+    // Moral/entrosamento/familiaridade: ±~1,5 OVR no total.
+    effective += (morale - 65) * 0.02 + (entrosamento - 65) * 0.015 + (familiarity - 55) * 0.012;
+    attack += (morale - 65) * 0.02;
+    defense += (entrosamento - 65) * 0.015;
+
+    switch (manager.philosophy) {
+      case 'attacking':
+        attack += 1.6; defense -= 1.1; effective += 0.3;
+        break;
+      case 'defensive':
+        defense += 1.6; attack -= 1.1; effective += 0.3;
+        break;
+      case 'possession':
+        attack += 0.7; defense += 0.7; effective += 0.6;
+        break;
+      default:
+        effective += 0.2;
+    }
+    if (manager.highPressure) {
+      attack += 0.9; defense -= 0.5; effective += 0.2;
+    }
+    if (manager.archetype === 'strategist') effective += 0.8;
+    if (manager.archetype === 'pragmatic') { defense += 0.9; effective += 0.3; }
+    if (manager.archetype === 'motivator') { attack += 0.5; effective += 0.3; }
+    if (manager.goldPlayStyle === 'mastermind_gold') effective += 0.5;
+    if (manager.goldPlayStyle === 'iron_wall_gold') defense += 0.7;
+    if (manager.goldPlayStyle === 'heavy_press_gold') attack += 0.6;
+    if (manager.goldPlayStyle === 'inspire_gold') effective += 0.3;
+    const relBonus = clamp(manager.relationshipBonus ?? 0, -1.2, 1.2);
+    effective += relBonus;
+    attack += relBonus * 0.6;
+    defense += relBonus * 0.4;
+  }
+
+  return {
+    effective: Number(effective.toFixed(2)),
+    attack: Number(attack.toFixed(2)),
+    defense: Number(defense.toFixed(2)),
+    baseAverage: Number(baseAverage.toFixed(2)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Treino individual do treinador: foco escolhido vira XP fracionário real.
+// ---------------------------------------------------------------------------
+
+const MANAGER_FOCUS_ATTRIBUTES: Record<string, AttributeKey[]> = {
+  defense: ['defending', 'tackling'],
+  positioning: ['positioning', 'defending'],
+  physical: ['jumping', 'heading'],
+  passing: ['passing', 'playmaker'],
+  heading: ['heading', 'jumping'],
+  pace: ['pace', 'dribbling'],
+  crossing: ['crossing', 'passing'],
+  vision: ['playmaker', 'passing'],
+  dribbling: ['dribbling', 'pace'],
+  shooting: ['finishing', 'shooting'],
+};
+
+/**
+ * Aplica uma semana de treino individual ao elenco (titulares, reservas e
+ * base). CT melhor = ganho maior; formador de talentos acelera jovens.
+ * Retorna o clube atualizado e quantos pontos inteiros subiram no total.
+ */
+export function applyManagerTraining(
+  club: Club,
+  playerFocus: Record<string, string>,
+  options?: { ctLevel?: number; archetype?: string; goldPlayStyle?: string },
+): { club: Club; pointsGained: number; playersTrained: number } {
+  const ctLevel = clamp(options?.ctLevel ?? 1, 1, 5);
+  const ctFactor = 0.75 + ctLevel * 0.18; // CT1 ≈0,93 · CT5 ≈1,65
+  let pointsGained = 0;
+  let playersTrained = 0;
+
+  const trainList = (list: Player[]): Player[] => list.map((player) => {
+    const focus = playerFocus[player.id];
+    if (!focus || !MANAGER_FOCUS_ATTRIBUTES[focus]) return player;
+    playersTrained++;
+    const attrs: PlayerAttributes = { ...player.attributes };
+    const progress = { ...(player.trainingProgress || {}) };
+    let ageFactor = baseGrowthForAge(player.age) * 1.6;
+    if (options?.archetype === 'talent_developer' && player.age <= 23) ageFactor *= 1.5;
+    if (options?.goldPlayStyle === 'scout_gold' && player.isYouth) ageFactor *= 1.4;
+    const cap = Math.min(99, player.potential + 5);
+    MANAGER_FOCUS_ATTRIBUTES[focus].forEach((attr, i) => {
+      pointsGained += applyFractionalGain(attrs, progress, attr, ageFactor * ctFactor * (i === 0 ? 1 : 0.6), cap);
+    });
+    return {
+      ...player,
+      attributes: attrs,
+      trainingProgress: progress,
+      overall: calculateOverall(player.position, attrs),
+      energy: clamp((player.energy ?? 80) + 8, 0, 100),
+    };
+  });
+
+  const roster = trainList(club.roster || []);
+  const youthRoster = trainList(club.youthRoster || []);
+  return { club: { ...club, roster, youthRoster }, pointsGained, playersTrained };
+}
+
+// ---------------------------------------------------------------------------
+// Finanças semanais reais
+// ---------------------------------------------------------------------------
+
+export function emptyFinanceLedger(seasonYear: number): ManagerFinanceLedger {
+  return {
+    seasonYear, weeks: 0,
+    ticketRevenue: 0, tvRevenue: 0, sponsorRevenue: 0, prizeRevenue: 0, playerSales: 0,
+    wages: 0, staffCosts: 0, operatingCosts: 0, playerPurchases: 0,
+    lastWeekNet: 0,
+  };
+}
+
+const DIVISION_TV_WEEKLY: Record<string, number> = {
+  A: 1_450_000, B: 520_000, C: 210_000, D: 70_000,
+  PL: 3_200_000, LALIGA: 2_600_000, SERIE_A_ITA: 2_200_000, BUNDESLIGA: 2_400_000, LIGUE_1: 1_800_000,
+};
+
+export interface WeeklyFinanceInput {
+  club: Club;
+  manager: ManagerCareerProfile;
+  seasonYear: number;
+  /** Jogou em casa nesta semana (bilheteria só no mando). */
+  playedHome: boolean;
+  won?: boolean;
+  drew?: boolean;
+  /** Público estimado 0–1 da capacidade (moral da torcida/preço). */
+  attendanceRate?: number;
+}
+
+export interface WeeklyFinanceResult {
+  ledger: ManagerFinanceLedger;
+  budgetDelta: number;
+  breakdown: {
+    ticketRevenue: number; tvRevenue: number; sponsorRevenue: number; prizeRevenue: number;
+    wages: number; staffCosts: number; operatingCosts: number; net: number;
+  };
+}
+
+/**
+ * Uma semana de caixa: bilheteria (mando × preço × ocupação), TV e patrocínio
+ * por divisão/reputação/marketing, bicho por resultado; salários reais do
+ * elenco, comissão técnica e operação. Gestor financeiro rende +5% na receita.
+ */
+export function weeklyClubFinances(input: WeeklyFinanceInput): WeeklyFinanceResult {
+  const { club, manager } = input;
+  const stadium = manager.stadiumUpgrades || { comfortLevel: 1, vipLevel: 1, marketingLevel: 1, ticketPrice: 50 };
+  const ticketPrice = clamp(stadium.ticketPrice || 50, 10, 400);
+  const fanApproval = clamp(manager.fanApproval ?? manager.fansConfidence ?? 70, 0, 100);
+  // Preço alto espanta público; conforto/torcida seguram a ocupação.
+  const priceFactor = clamp(1.15 - (ticketPrice - 50) / 220, 0.35, 1.2);
+  const attendance = input.attendanceRate !== undefined
+    ? clamp(input.attendanceRate, 0, 1)
+    : clamp((0.42 + fanApproval / 160 + stadium.comfortLevel * 0.035) * priceFactor, 0.12, 0.98);
+  const vipBonus = 1 + (stadium.vipLevel - 1) * 0.09;
+  const ticketRevenue = input.playedHome
+    ? Math.round((club.stadiumCapacity || 10000) * attendance * ticketPrice * vipBonus)
+    : 0;
+
+  const tvRevenue = Math.round((DIVISION_TV_WEEKLY[club.division] ?? 300_000) * (0.55 + club.reputation / 110));
+  const sponsorRevenue = Math.round(
+    (club.reputation * club.reputation * 15) * (0.7 + stadium.marketingLevel * 0.22),
+  );
+  const prizeRevenue = input.won ? Math.round(tvRevenue * 0.16) : input.drew ? Math.round(tvRevenue * 0.05) : 0;
+
+  const revenueFactor = manager.archetype === 'financial_manager' ? 1.05 : 1;
+  const totalRevenue = Math.round((ticketRevenue + tvRevenue + sponsorRevenue + prizeRevenue) * revenueFactor);
+
+  const wages = (club.roster || []).reduce((acc, p) => acc + (p.wage || 0), 0)
+    + (club.youthRoster || []).reduce((acc, p) => acc + Math.round((p.wage || 0) * 0.4), 0);
+  const staffCosts = Math.round(38_000 + club.reputation * 900);
+  const operatingCosts = Math.round(24_000 + (club.stadiumCapacity || 10000) * 1.1 + stadium.comfortLevel * 6_000);
+  const net = totalRevenue - wages - staffCosts - operatingCosts;
+
+  const prev = manager.financeLedger && manager.financeLedger.seasonYear === input.seasonYear
+    ? manager.financeLedger
+    : emptyFinanceLedger(input.seasonYear);
+  const ledger: ManagerFinanceLedger = {
+    ...prev,
+    weeks: prev.weeks + 1,
+    ticketRevenue: prev.ticketRevenue + Math.round(ticketRevenue * revenueFactor),
+    tvRevenue: prev.tvRevenue + Math.round(tvRevenue * revenueFactor),
+    sponsorRevenue: prev.sponsorRevenue + Math.round(sponsorRevenue * revenueFactor),
+    prizeRevenue: prev.prizeRevenue + Math.round(prizeRevenue * revenueFactor),
+    wages: prev.wages + wages,
+    staffCosts: prev.staffCosts + staffCosts,
+    operatingCosts: prev.operatingCosts + operatingCosts,
+    lastWeekNet: net,
+  };
+
+  return {
+    ledger,
+    budgetDelta: net,
+    breakdown: {
+      ticketRevenue: Math.round(ticketRevenue * revenueFactor),
+      tvRevenue: Math.round(tvRevenue * revenueFactor),
+      sponsorRevenue: Math.round(sponsorRevenue * revenueFactor),
+      prizeRevenue: Math.round(prizeRevenue * revenueFactor),
+      wages, staffCosts, operatingCosts, net,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Diretoria: objetivo, confiança, aviso e demissão
+// ---------------------------------------------------------------------------
+
+export function boardObjectiveFor(club: Club): { label: string; targetPosition: number } {
+  const rep = club.reputation;
+  if (club.division === 'A') {
+    if (rep >= 88) return { label: 'Brigar pelo título da Série A (G4)', targetPosition: 4 };
+    if (rep >= 78) return { label: 'Classificar para a Libertadores (G6)', targetPosition: 6 };
+    if (rep >= 68) return { label: 'Terminar na primeira metade (G10)', targetPosition: 10 };
+    return { label: 'Permanecer na Série A (fora do Z4)', targetPosition: 16 };
+  }
+  if (club.division === 'B' || club.division === 'C') {
+    return rep >= 62
+      ? { label: `Conquistar o acesso na Série ${club.division} (G4)`, targetPosition: 4 }
+      : { label: `Terminar na primeira metade da Série ${club.division} (G10)`, targetPosition: 10 };
+  }
+  if (club.division === 'D') return { label: 'Chegar às semifinais da Série D (acesso)', targetPosition: 4 };
+  return { label: 'Terminar na primeira metade da tabela', targetPosition: 10 };
+}
+
+export interface BoardEvaluation {
+  boardConfidence: number;
+  warning?: string;
+  dismissed: boolean;
+  dismissedReason?: string;
+}
+
+/**
+ * Confiança da diretoria reage a resultado, posição × objetivo e caixa.
+ * Abaixo de 25: ultimato. Abaixo de 12 (ou caixa muito negativo com
+ * confiança baixa): demissão de verdade — o cargo acaba.
+ */
+export function evaluateBoard(input: {
+  manager: ManagerCareerProfile;
+  club: Club;
+  position?: number;
+  tableSize?: number;
+  won: boolean;
+  drew: boolean;
+  week: number;
+  budget: number;
+}): BoardEvaluation {
+  const { manager, club } = input;
+  const objective = boardObjectiveFor(club);
+  let confidence = manager.boardConfidence ?? 70;
+
+  if (input.won) confidence += 3.5;
+  else if (input.drew) confidence += 0.5;
+  else confidence -= 4.5;
+
+  if (input.position !== undefined && input.tableSize) {
+    const gap = input.position - objective.targetPosition;
+    if (gap <= 0) confidence += 1.2;
+    else if (gap >= 8) confidence -= 2.4;
+    else if (gap >= 4) confidence -= 1.2;
+    const relegationZone = input.position > input.tableSize - 4;
+    if (relegationZone && input.week >= 14) confidence -= 2;
+  }
+  if (input.budget < 0) confidence -= 3;
+  if (manager.archetype === 'pragmatic') confidence += 0.4; // diretoria paciente
+
+  confidence = clamp(Math.round(confidence * 10) / 10, 0, 100);
+
+  const dismissed = confidence < 12 || (confidence < 20 && input.budget < -5_000_000);
+  const warning = !dismissed && confidence < 28
+    ? `Ultimato da diretoria: confiança em ${Math.round(confidence)}%. Objetivo: ${objective.label}. Resultados ruins seguidos custam o cargo.`
+    : undefined;
+
+  return {
+    boardConfidence: confidence,
+    warning,
+    dismissed,
+    dismissedReason: dismissed
+      ? `A diretoria do ${club.name} demitiu ${manager.name}: confiança em ${Math.round(confidence)}% e objetivo (${objective.label}) fora de alcance.`
+      : undefined,
+  };
+}

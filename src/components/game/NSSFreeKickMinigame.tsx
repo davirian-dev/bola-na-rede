@@ -4,6 +4,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { Flame, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { FrameClock } from '@/lib/frameClock';
 import { BallImpactSelector, BallImpact } from './BallImpactSelector';
 import { MatchWeatherType } from '@/types/game';
 import {
@@ -133,8 +134,11 @@ export function NSSFreeKickMinigame({
     if (!ctx) return;
 
     let animId: number;
+    const clock = new FrameClock();
 
-    const render = () => {
+    const render = (timestamp?: number) => {
+      // Delta-time: 120Hz não acelera o lance (passo normalizado p/ 60fps).
+      const dt = clock.tick(timestamp ?? performance.now());
       const s = simRef.current;
       const w = canvas.width;
       const h = canvas.height;
@@ -146,21 +150,21 @@ export function NSSFreeKickMinigame({
       ctx.save();
       if (s.shake > 0) {
         applyScreenShake(ctx, s.shake);
-        s.shake = Math.max(0, s.shake - 0.45);
+        s.shake = Math.max(0, s.shake - 0.45 * dt);
       }
 
       if (s.state === 'shooting') {
-        s.ball.x += s.ball.vx;
-        s.ball.y += s.ball.vy;
-        s.ball.z = Math.max(0, s.ball.z + s.ball.vz);
-        s.ball.vz -= 0.17;
-        s.ball.vx += s.impact.x * 0.34 + windKnots * 0.06;
+        s.ball.x += s.ball.vx * dt;
+        s.ball.y += s.ball.vy * dt;
+        s.ball.z = Math.max(0, s.ball.z + s.ball.vz * dt);
+        s.ball.vz -= 0.17 * dt;
+        s.ball.vx += (s.impact.x * 0.34 + windKnots * 0.06) * dt;
 
-        if (s.wallJumpOffset < 22) s.wallJumpOffset += 2.2;
+        if (s.wallJumpOffset < 22) s.wallJumpOffset += 2.2 * dt;
 
         // Goleiro salta em direção ao chute (calibrado por OVR × Liga)
         const gkDiff = s.gk.targetDiveX - s.gk.x;
-        s.gk.x += gkDiff * (0.085 * balanceRef.current.keeperSpeedMult);
+        s.gk.x += gkDiff * Math.min(1, 0.085 * balanceRef.current.keeperSpeedMult * dt);
         s.gk.tilt = Math.sign(gkDiff) * 0.45;
 
         s.trail.push({ x: s.ball.x, y: s.ball.y, z: s.ball.z });
@@ -218,7 +222,7 @@ export function NSSFreeKickMinigame({
           }
         }
       } else if (s.netStretch > 0) {
-        s.netStretch = Math.max(0, s.netStretch - 0.35);
+        s.netStretch = Math.max(0, s.netStretch - 0.35 * dt);
       }
 
       drawPitchBackground(ctx, w, h, 32);

@@ -50,12 +50,47 @@ function legacySave(overrides: Record<string, unknown> = {}): Record<string, unk
   };
 }
 
+
+/** Defaults da Onda B que a migração acrescenta sem apagar nada. */
+const ONDA_B_PROFILE_DEFAULTS = {
+  trainingProgress: {},
+  careerRecords: {
+    hatTricks: 0,
+    derbyPlayed: 0,
+    derbyWins: 0,
+    invincibleStreak: 0,
+    bestInvincibleStreak: 0,
+    promotedToSenior: false,
+  },
+};
+
+function migratedLegacy(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  const save = legacySave(overrides);
+  return {
+    ...save,
+    graphicsQuality: 'auto',
+    unlockedLegendCardIds: [],
+    // Onda C: história da carreira derivada dos campos legados (padrões aqui).
+    careerStory: {
+      relationships: { elenco: 65, tecnico: 65, torcida: 60, diretoria: 60 },
+      chaptersUnlocked: [],
+      objectiveHistory: [],
+      objectiveStars: 0,
+      interviewHistory: [],
+    },
+    playerProfile: {
+      ...(save.playerProfile as Record<string, unknown>),
+      ...ONDA_B_PROFILE_DEFAULTS,
+    },
+  };
+}
+
 describe('migratePersistedState', () => {
   it('migra save v0 (atual) sem perder nenhum dado da carreira', () => {
     const save = legacySave();
     const migrated = migratePersistedState(save, 0);
-    // Onda A: só ganha o padrão de qualidade gráfica; carreira intacta.
-    expect(migrated).toEqual({ ...save, graphicsQuality: 'auto' });
+    // Ondas A/B: só ganha padrões novos (qualidade, cartas, registros); carreira intacta.
+    expect(migrated).toEqual(migratedLegacy());
   });
 
   it('não altera o objeto original', () => {
@@ -71,7 +106,7 @@ describe('migratePersistedState', () => {
     );
     expect(migrated.promotionModalOpen).toBeUndefined();
     expect(migrated.roundResultModalOpen).toBeUndefined();
-    expect(migrated.playerProfile).toEqual(legacySave().playerProfile);
+    expect(migrated.playerProfile).toEqual(migratedLegacy().playerProfile);
   });
 
   it('preenche padrões só do que falta em save muito antigo', () => {
@@ -111,7 +146,7 @@ describe('export/import roundtrip', () => {
     const result = parseSaveFile(text);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.state).toEqual({ ...save, graphicsQuality: 'auto' });
+    expect(result.state).toEqual(migratedLegacy());
     expect(result.saveVersion).toBe(SAVE_VERSION);
     expect(result.source).toBe('envelope');
     expect(result.exportedAt).toBe('2026-12-17T12:00:00.000Z');
@@ -141,7 +176,7 @@ describe('export/import roundtrip', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.source).toBe('persist');
-    expect(result.state.playerProfile).toEqual(legacySave().playerProfile);
+    expect(result.state.playerProfile).toEqual(migratedLegacy().playerProfile);
   });
 
   it('aceita o estado puro sem envelope', () => {

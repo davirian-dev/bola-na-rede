@@ -9,6 +9,7 @@ import {
   Target
 } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { dampFactor, FrameClock } from '@/lib/frameClock';
 import { getCommentary } from '@/engine/commentary';
 import { 
   renderBallWithShadow, 
@@ -205,8 +206,11 @@ export function NSSPenaltyMinigame({
     if (!ctx) return;
 
     let animId: number;
+    const clock = new FrameClock();
 
-    const render = () => {
+    const render = (timestamp?: number) => {
+      // Delta-time: 120Hz não acelera o lance (passo normalizado p/ 60fps).
+      const dt = clock.tick(timestamp ?? performance.now());
       const s = gameStateRef.current;
       const width = canvas.width;
       const height = canvas.height;
@@ -298,7 +302,7 @@ export function NSSPenaltyMinigame({
         // Balanço de prontidão do goleiro
         k.x = 200 + Math.sin(Date.now() * 0.003) * 25;
       } else if (k.diving) {
-        k.x += k.diveVx;
+        k.x += k.diveVx * dt;
       }
 
       // Desenha o Goleiro com inclinação de salto
@@ -312,8 +316,8 @@ export function NSSPenaltyMinigame({
 
       // Desenha o Batedor (Você) atrás da bola
       if (s.inPlay && Math.hypot(s.kicker.x - 192, s.kicker.y - 262) > 3) {
-        s.kicker.x += (192 - s.kicker.x) * 0.25;
-        s.kicker.y += (262 - s.kicker.y) * 0.25;
+        s.kicker.x += (192 - s.kicker.x) * dampFactor(0.25, dt);
+        s.kicker.y += (262 - s.kicker.y) * dampFactor(0.25, dt);
       }
       drawCartoonPlayer(ctx, s.kicker.x, s.kicker.y, {
         jerseyColor: '#10b981',
@@ -355,10 +359,10 @@ export function NSSPenaltyMinigame({
       const oppClub = matchInfo?.oppClubName || 'Adversário';
 
       if (s.inPlay) {
-        b.x += b.vx + (curve * 0.4);
-        b.y += b.vy;
-        b.z += b.vz;
-        b.vz -= 0.16; // Gravidade
+        b.x += (b.vx + (curve * 0.4)) * dt;
+        b.y += b.vy * dt;
+        b.z += b.vz * dt;
+        b.vz -= 0.16 * dt; // Gravidade
         if (b.z < 0) b.z = 0;
 
         // Guarda pontos para Motion Trail

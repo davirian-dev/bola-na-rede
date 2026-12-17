@@ -1228,7 +1228,7 @@ export function injectFamousStars(clubId: string, currentRoster: Player[]): Play
     if (targetIndex >= 0 && targetIndex < updatedRoster.length) {
       const attrs = star.attrs as PlayerAttributes;
       const overall = star.overall || calculateOverall(star.position, attrs);
-      const marketValue = calculateMarketValue(overall, star.age, star.potential);
+      const marketValue = calculateMarketValue(overall, star.potential, star.age);
       const wage = calculateWeeklyWage(overall, false);
 
       updatedRoster[targetIndex] = {

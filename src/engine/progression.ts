@@ -1,16 +1,126 @@
 // ==============================================================================
 // BOLA NA REDE: CARREIRA - ATTRIBUTE PROGRESSION & PROMOTION (src/engine/progression.ts)
+// Onda B: acumulador fracionário — ganho de 0,35/semana NÃO arredonda p/ +0
+// eterno; a fração fica guardada em trainingProgress e vira +1 quando fecha.
+// Potencial é teto do OVERALL: atributo do foco pode passar dele (especialização),
+// atributo fora do foco para antes — nem tudo chega ao mesmo teto.
 // ==============================================================================
 
-import { PlayerCareerProfile } from '@/types/game';
+import { PlayerAttributes, PlayerCareerProfile, TrainingFocus } from '@/types/game';
 import { calculateOverall } from '@/lib/calculations';
 
+export type AttributeKey = keyof PlayerAttributes;
+
+/** Atributos treinados por foco, em ordem de prioridade (1º = principal). */
+export const TRAINING_FOCUS_ATTRIBUTES: Record<Exclude<TrainingFocus, 'rest'>, AttributeKey[]> = {
+  finishing: ['finishing', 'shooting', 'attacking'],
+  pace: ['pace', 'dribbling'],
+  passing: ['passing', 'playmaker', 'crossing'],
+  defending: ['defending', 'tackling', 'heading'],
+  physical: ['jumping', 'heading', 'pace'],
+};
+
+const FOCUS_WEIGHTS = [1.5, 1.25, 0.9];
+
+/** Curva por idade: jovem evolui rápido, auge mantém, veterano quase para. */
+export function baseGrowthForAge(age: number): number {
+  if (age <= 18) return 0.5;
+  if (age <= 21) return 0.42;
+  if (age <= 25) return 0.28;
+  if (age <= 28) return 0.18;
+  if (age <= 31) return 0.1;
+  if (age <= 34) return 0.05;
+  return 0.02;
+}
+
 /**
- * Evolui ou ajusta os atributos do atleta baseado na idade, foco de treino e desempenho
+ * Teto de um atributo: principal do foco pode ir a potencial+8 (especialista),
+ * secundário a +3, fora do foco para em potencial-4. Nunca passa de 99.
+ */
+export function attributeCap(potential: number, focus: TrainingFocus, attr: AttributeKey, isGoalkeeper = false): number {
+  const focusAttrs = focus === 'rest'
+    ? []
+    : isGoalkeeper && focus === 'defending'
+      ? (['elasticity', 'positioning', 'defending'] as AttributeKey[])
+      : TRAINING_FOCUS_ATTRIBUTES[focus];
+  const idx = focusAttrs.indexOf(attr);
+  const bonus = idx === 0 ? 8 : idx > 0 ? 3 : -4;
+  return Math.max(30, Math.min(99, potential + bonus));
+}
+
+/**
+ * Aplica ganho fracionário a um atributo usando o acumulador.
+ * Retorna quantos pontos inteiros subiram (pode ser 0 — a fração fica guardada).
+ */
+export function applyFractionalGain(
+  attrs: PlayerAttributes,
+  progress: Record<string, number>,
+  attr: AttributeKey,
+  amount: number,
+  cap: number,
+): number {
+  const current = (attrs[attr] as number) || 50;
+  if (current >= cap || amount <= 0) {
+    progress[attr] = 0;
+    return 0;
+  }
+  const total = (progress[attr] || 0) + amount;
+  const whole = Math.floor(total + 1e-9);
+  const applied = Math.min(whole, cap - current);
+  (attrs as unknown as Record<string, number | undefined>)[attr] = current + applied;
+  progress[attr] = current + applied >= cap ? 0 : Number((total - whole).toFixed(4));
+  return applied;
+}
+
+/** Média de nota sã: estreia = a própria nota (nunca 13+); sempre 0–10. */
+export function nextAverageRating(
+  previousAverage: number,
+  previousMatches: number,
+  matchRating: number | undefined,
+): number {
+  if (matchRating === undefined || !Number.isFinite(matchRating)) {
+    return Math.max(0, Math.min(10, Number((previousAverage || 0).toFixed(1))));
+  }
+  const rating = Math.max(0, Math.min(10, matchRating));
+  if (previousMatches <= 0) return Number(rating.toFixed(1));
+  const avg = (previousAverage * previousMatches + rating) / (previousMatches + 1);
+  return Number(Math.max(0, Math.min(10, avg)).toFixed(1));
+}
+
+/**
+ * XP de missão vira progresso de treino no atributo principal do foco
+ * (100 XP ≈ 0,35 de atributo — bônus real, sem farm).
+ */
+export function applyMissionXp(
+  profile: PlayerCareerProfile,
+  xp: number,
+): PlayerCareerProfile {
+  if (!xp || xp <= 0) return profile;
+  const focus = profile.trainingFocus || 'finishing';
+  if (focus === 'rest') return profile;
+  const attrs = { ...profile.attributes };
+  const progress = { ...(profile.trainingProgress || {}) };
+  const focusAttrs = profile.position === 'GOL' && focus === 'defending'
+    ? (['elasticity', 'positioning'] as AttributeKey[])
+    : TRAINING_FOCUS_ATTRIBUTES[focus];
+  const amount = Math.min(0.6, (xp / 100) * 0.35);
+  applyFractionalGain(attrs, progress, focusAttrs[0], amount, attributeCap(profile.potential, focus, focusAttrs[0], profile.position === 'GOL'));
+  return {
+    ...profile,
+    attributes: attrs,
+    trainingProgress: progress,
+    overall: calculateOverall(profile.position, attrs),
+  };
+}
+
+/**
+ * Evolui ou ajusta os atributos do atleta baseado na idade, foco de treino e desempenho.
+ * `legendCardBonus` (carta de lenda equipada): +0–15% no ganho semanal.
  */
 export function progressPlayerAttributes(
   profile: PlayerCareerProfile,
-  lastMatchRating?: number
+  lastMatchRating?: number,
+  options?: { legendCardBonus?: number },
 ): {
   updatedProfile: PlayerCareerProfile;
   attributeChanges: Record<string, number>;
@@ -18,91 +128,65 @@ export function progressPlayerAttributes(
   promotionReason?: string;
 } {
   const attrs = { ...profile.attributes };
+  const progress = { ...(profile.trainingProgress || {}) };
   const changes: Record<string, number> = {};
   const focus = profile.trainingFocus || 'finishing';
+  const isGoalkeeper = profile.position === 'GOL';
 
-  // Fator idade: jovens evoluem rápido; veteranos perdem ritmo e físico
-  const isYoung = profile.age <= 21;
-  const isPrime = profile.age >= 22 && profile.age <= 28;
-  const isVeteran = profile.age >= 32;
+  let baseGrowth = baseGrowthForAge(profile.age);
+  if (lastMatchRating !== undefined && lastMatchRating >= 8.5) baseGrowth += 0.3;
+  else if (lastMatchRating !== undefined && lastMatchRating >= 7.5) baseGrowth += 0.18;
+  else if (lastMatchRating !== undefined && lastMatchRating < 5.5) baseGrowth *= 0.6;
+  baseGrowth *= 1 + Math.max(0, Math.min(0.15, options?.legendCardBonus || 0));
 
-  let baseGrowth = isYoung ? 0.35 : isPrime ? 0.15 : 0.05;
-
-  // Bônus por nota alta na partida
-  if (lastMatchRating && lastMatchRating >= 7.5) {
-    baseGrowth += 0.25;
-  }
-  if (lastMatchRating && lastMatchRating >= 8.5) {
-    baseGrowth += 0.35;
-  }
-
-  // Aplica evolução conforme o foco do treino semanal
-  const applyGain = (attrKey: keyof typeof attrs, amount: number) => {
-    const current = (attrs[attrKey] as number) || 50;
-    const maxPotential = profile.potential || 90;
-
-    if (current < maxPotential) {
-      const gain = Math.min(maxPotential - current, Number(amount.toFixed(2)));
-      (attrs as Record<string, number | undefined>)[attrKey] = Math.min(99, Math.round(current + gain));
-      changes[attrKey] = gain;
-    }
-  };
-
-  if (focus === 'finishing') {
-    applyGain('finishing', baseGrowth * 1.5);
-    applyGain('shooting', baseGrowth * 1.3);
-    applyGain('attacking', baseGrowth * 1.0);
-  } else if (focus === 'pace') {
-    applyGain('pace', baseGrowth * 1.4);
-    applyGain('dribbling', baseGrowth * 1.1);
-  } else if (focus === 'passing') {
-    applyGain('passing', baseGrowth * 1.4);
-    applyGain('playmaker', baseGrowth * 1.2);
-    applyGain('crossing', baseGrowth * 0.9);
-  } else if (focus === 'defending') {
-    if (profile.position === 'GOL') {
-      applyGain('elasticity', baseGrowth * 1.5);
-      applyGain('positioning', baseGrowth * 1.2);
-    } else {
-      applyGain('defending', baseGrowth * 1.5);
-      applyGain('tackling', baseGrowth * 1.4);
-      applyGain('heading', baseGrowth * 0.9);
-    }
-  } else if (focus === 'physical') {
-    applyGain('jumping', baseGrowth * 1.4);
-    applyGain('heading', baseGrowth * 1.2);
-    applyGain('pace', baseGrowth * 0.6);
-  } else if (focus === 'rest') {
-    // Descanso não dá ganho de atributo, mas recupera energia rapidamente (+40)
+  if (focus !== 'rest') {
+    const focusAttrs = isGoalkeeper && focus === 'defending'
+      ? (['elasticity', 'positioning', 'defending'] as AttributeKey[])
+      : TRAINING_FOCUS_ATTRIBUTES[focus];
+    focusAttrs.forEach((attr, i) => {
+      const amount = baseGrowth * (FOCUS_WEIGHTS[i] ?? 0.8);
+      const applied = applyFractionalGain(
+        attrs, progress, attr, amount,
+        attributeCap(profile.potential, focus, attr, isGoalkeeper),
+      );
+      // Reporta o inteiro que subiu; se ainda é fração, reporta a fração
+      // acumulada (a UI não mostra mais "+0" como se nada tivesse acontecido).
+      changes[attr] = applied > 0 ? applied : Number((progress[attr] || 0).toFixed(2));
+    });
   }
 
-  // Declínio natural de velocidade e físico para jogadores com mais de 32 anos
-  if (isVeteran && Math.random() > 0.6) {
-    attrs.pace = Math.max(30, attrs.pace - 1);
-    if (attrs.physical !== undefined) {
-      attrs.physical = Math.max(35, attrs.physical - 1);
+  // Declínio do veterano também fracionário e determinístico (sem sorteio):
+  // ritmo/físico perdem ~1 ponto a cada 4–5 semanas depois dos 32.
+  if (profile.age >= 32) {
+    const decline = profile.age >= 35 ? 0.3 : 0.2;
+    for (const attr of ['pace', 'physical'] as AttributeKey[]) {
+      if (attrs[attr] === undefined) continue;
+      const key = `${attr}Decline`;
+      const total = (progress[key] || 0) + decline;
+      const whole = Math.floor(total + 1e-9);
+      if (whole > 0) {
+        (attrs as unknown as Record<string, number | undefined>)[attr] = Math.max(30, (attrs[attr] as number) - whole);
+        changes[`${attr}_decline`] = -whole;
+      }
+      progress[key] = Number((total - whole).toFixed(4));
     }
-    changes['pace_decline'] = -1;
   }
 
   const newOverall = calculateOverall(profile.position, attrs);
 
-  // Recuperação / consumo de energia
   let newEnergy = profile.energy;
-  if (focus === 'rest') {
-    newEnergy = Math.min(100, newEnergy + 40);
-  } else {
-    newEnergy = Math.min(100, newEnergy + 15);
-  }
+  newEnergy = Math.min(100, newEnergy + (focus === 'rest' ? 40 : 15));
 
-  // VERIFICAÇÃO DE PROMOÇÃO DA BASE PARA O PROFISSIONAL
+  // Lesão conta semanas de verdade (antes nunca decrementava).
+  const injuryWeeks = profile.isInjured
+    ? Math.max(0, (profile.injuryWeeks ?? 1) - 1)
+    : profile.injuryWeeks;
+
   let promotedToSenior = false;
   let promotionReason: string | undefined = undefined;
-
   if (profile.isYouthTeam) {
     const matches = profile.stats.matchesPlayed;
     const avgRating = profile.stats.averageRating;
-
     if (newOverall >= 60) {
       promotedToSenior = true;
       promotionReason = `Seu nível técnico impressionou a comissão técnica (Overall atingiu ${newOverall})!`;
@@ -118,17 +202,25 @@ export function progressPlayerAttributes(
   const updatedProfile: PlayerCareerProfile = {
     ...profile,
     attributes: attrs,
+    trainingProgress: progress,
     overall: newOverall,
     energy: newEnergy,
+    isInjured: injuryWeeks !== undefined && injuryWeeks > 0 ? profile.isInjured : false,
+    injuryWeeks,
     isYouthTeam: promotedToSenior ? false : profile.isYouthTeam,
     weeklyWage: promotedToSenior ? Math.max(3500, profile.weeklyWage * 3) : profile.weeklyWage,
     reputation: promotedToSenior ? Math.min(100, profile.reputation + 15) : profile.reputation,
+    careerRecords: promotedToSenior
+      ? {
+          hatTricks: profile.careerRecords?.hatTricks ?? 0,
+          derbyPlayed: profile.careerRecords?.derbyPlayed ?? 0,
+          derbyWins: profile.careerRecords?.derbyWins ?? 0,
+          invincibleStreak: profile.careerRecords?.invincibleStreak ?? 0,
+          bestInvincibleStreak: profile.careerRecords?.bestInvincibleStreak ?? 0,
+          promotedToSenior: true,
+        }
+      : profile.careerRecords,
   };
 
-  return {
-    updatedProfile,
-    attributeChanges: changes,
-    promotedToSenior,
-    promotionReason,
-  };
+  return { updatedProfile, attributeChanges: changes, promotedToSenior, promotionReason };
 }

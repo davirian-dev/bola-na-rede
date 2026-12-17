@@ -593,7 +593,7 @@ export function applyRosterPatch2026(clubs: Record<string, Club>): Record<string
     const overall = Math.min(99, Math.max(40, rawOverall));
     const age = Math.min(48, Math.max(16, move.age || 28));
     const potential = Math.min(99, Math.max(overall, overall + 2));
-    const marketValue = calculateMarketValue(overall, age, potential);
+    const marketValue = calculateMarketValue(overall, potential, age);
     const wage = calculateWeeklyWage(overall, false);
     const shirtNumber = move.shirtNumber ? Math.min(99, Math.max(1, move.shirtNumber)) : undefined;
 

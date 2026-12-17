@@ -26,6 +26,66 @@ import {
   KNOCKOUT_STAGES,
   resolveKnockoutSlots,
 } from './calendar';
+import { ManagerMatchContext, selectLineup, teamStrength } from './managerEngine';
+import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture } from './nationalTeam';
+import { deriveRelationships, relationshipGameplayEffects } from './careerStory';
+
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+
+/** Amostra de Poisson (gols são contagem: 0x0 existe, goleada é rara). */
+export function poissonSample(lambda: number, rng: () => number = Math.random): number {
+  const limit = Math.exp(-clamp(lambda, 0.02, 6));
+  let k = 0;
+  let prob = 1;
+  do {
+    k++;
+    prob *= rng();
+  } while (prob > limit && k < 12);
+  return Math.min(8, k - 1);
+}
+
+/**
+ * Gols esperados calibrados (Onda B, Monte Carlo):
+ * iguais -> mandante ~45% / empate ~27% / visitante ~29%, ~2,5 gols, 0x0 ~8%;
+ * +10 OVR -> ~70% de vitória (antes 87%: tabela era hierarquia determinística).
+ * A diferença de força é comprimida (expoente 0,9) p/ zebra continuar possível.
+ */
+export function expectedGoals(homeAttack: number, homeDefense: number, awayAttack: number, awayDefense: number) {
+  const compress = (diff: number) => Math.sign(diff) * Math.pow(Math.abs(diff), 0.9);
+  const homeLambda = clamp(1.42 * Math.exp(0.05 * compress(homeAttack - awayDefense)), 0.18, 3.6);
+  const awayLambda = clamp(1.08 * Math.exp(0.05 * compress(awayAttack - homeDefense)), 0.14, 3.2);
+  return { homeLambda, awayLambda };
+}
+
+const SCORER_WEIGHT: Record<string, number> = {
+  ATA: 10, PE: 7, PD: 7, MEI: 5, MC: 3, VOL: 1.4, LD: 1.1, LE: 1.1, ZAG: 0.8, GOL: 0,
+};
+const ASSIST_WEIGHT: Record<string, number> = {
+  MEI: 8, PE: 7, PD: 7, MC: 6, LD: 4, LE: 4, ATA: 3.5, VOL: 2.5, ZAG: 0.7, GOL: 0.15,
+};
+
+/** Sorteio ponderado por posição/OVR (goleiro nunca é autor de gol). */
+export function pickWeightedPlayer(
+  lineup: Player[],
+  weights: Record<string, number>,
+  rng: () => number = Math.random,
+  boost?: (player: Player) => number,
+): Player | undefined {
+  const scored = lineup
+    .map((player) => ({
+      player,
+      weight: (weights[player.position] ?? 1) * (0.55 + player.overall / 75) * (boost ? boost(player) : 1),
+    }))
+    .filter((entry) => entry.weight > 0);
+  if (!scored.length) return undefined;
+  const total = scored.reduce((acc, entry) => acc + entry.weight, 0);
+  let roll = rng() * total;
+  for (const entry of scored) {
+    roll -= entry.weight;
+    if (roll <= 0) return entry.player;
+  }
+  return scored[scored.length - 1].player;
+}
 
 interface MatchSimResult {
   homeGoals: number;
@@ -52,25 +112,38 @@ export function simulateMatch(
     playerProfile?: PlayerCareerProfile;
     onFireStreak?: OnFireStreak;
     specialMatchEvent?: SpecialMatchEvent;
+    /** Contexto completo do treinador (tática/moral/entrosamento). */
+    managerContext?: ManagerMatchContext;
+    /** Clube onde o usuário joga esta partida (ex.: seleção convocada). */
+    userClubOverrideId?: string;
+    /** Onda C: bônus de relação elenco/torcida na força (OVR, ±1,2). */
+    relationshipBonus?: number;
+    rng?: () => number;
   }
 ): MatchSimResult {
-  const homeRoster = isYouth ? homeClub.youthRoster : homeClub.roster;
-  const awayRoster = isYouth ? awayClub.youthRoster : awayClub.roster;
-
-  // Seleciona os 11 titulares preservando a organização tática do elenco
-  const homeLineup = homeRoster.slice(0, 11);
-  const awayLineup = awayRoster.slice(0, 11);
+  const rng = userState?.rng ?? Math.random;
+  // 11 titulares de verdade: escalação escolhida, sem lesionado/suspenso
+  // (antes era roster.slice(0,11) ignorando lineup, lesão, energia e moral).
+  const homeLineup = selectLineup(homeClub, isYouth);
+  const awayLineup = selectLineup(awayClub, isYouth);
 
   // Garante que o atleta do usuário esteja no time titular do seu clube se for sua partida
   const userProfile = userState?.playerProfile;
-  if (userPlayerId && userProfile && (userProfile.clubId === homeClub.id || userProfile.clubId === awayClub.id)) {
-    const isUserHome = userProfile.clubId === homeClub.id;
+  const userClubId = userState?.userClubOverrideId || userProfile?.clubId;
+  if (userPlayerId && userProfile && (userClubId === homeClub.id || userClubId === awayClub.id)) {
+    const isUserHome = userClubId === homeClub.id;
     const targetLineup = isUserHome ? homeLineup : awayLineup;
 
     // Bônus do estado "Em Chamas 🔥" (+2 Overall e Atributos em campo)
     let calculatedOvr = userProfile.overall;
     if (userState?.onFireStreak?.isOnFire) {
       calculatedOvr = Math.min(99, calculatedOvr + 2);
+    }
+    // Onda C: ambiente (elenco/torcida) mexe no rendimento efetivo.
+    calculatedOvr = clamp(calculatedOvr + (userState?.relationshipBonus ?? 0), 30, 99);
+    const existingIdx = targetLineup.findIndex((p) => p.id === userPlayerId);
+    if (existingIdx >= 0) {
+      targetLineup[existingIdx] = { ...targetLineup[existingIdx], overall: calculatedOvr };
     }
 
     if (!targetLineup.some((p) => p.id === userPlayerId)) {
@@ -110,42 +183,25 @@ export function simulateMatch(
     }
   }
 
-  // Calcula força média dos elencos
-  let homeAvg = homeLineup.reduce((acc, p) => acc + p.overall, 0) / (homeLineup.length || 1);
-  let awayAvg = awayLineup.reduce((acc, p) => acc + p.overall, 0) / (awayLineup.length || 1);
+  // Força ataque/defesa: escalação real × energia/moral + contexto do
+  // treinador (filosofia, pressão alta, entrosamento, familiaridade).
+  const managerContext: ManagerMatchContext | undefined = userState?.managerContext
+    || (userState?.managerClubId
+      ? { clubId: userState.managerClubId, archetype: userState.managerArchetype }
+      : undefined);
+  const homeStrength = teamStrength(homeClub, homeLineup, managerContext);
+  const awayStrength = teamStrength(awayClub, awayLineup, managerContext);
 
-  // Bônus tático se o treinador do usuário for Estrategista
-  if (userState?.managerArchetype === 'strategist') {
-    if (userState.managerClubId === homeClub.id) homeAvg *= 1.04;
-    if (userState.managerClubId === awayClub.id) awayAvg *= 1.04;
-  }
+  const { homeLambda, awayLambda } = expectedGoals(
+    homeStrength.attack, homeStrength.defense, awayStrength.attack, awayStrength.defense,
+  );
+  let homeGoals = poissonSample(homeLambda, rng);
+  let awayGoals = poissonSample(awayLambda, rng);
 
-  // Fator casa (+5%) e variância aleatória para permitir zebras
-  const homePower = (homeAvg * 1.05) + ((Math.random() - 0.48) * 12);
-  const awayPower = awayAvg + ((Math.random() - 0.52) * 12);
-  const powerDiff = (homePower - awayPower) / 10;
-
-  // Gera número de gols esperados
-  let homeExpected = Math.max(0, 1.35 + powerDiff * 0.45 + (Math.random() * 1.2 - 0.6));
-  let awayExpected = Math.max(0, 1.05 - powerDiff * 0.45 + (Math.random() * 1.2 - 0.6));
-
-  // Efeito Pragmático: Solidez defensiva reduz gols sofridos pelo time do treinador
-  if (userState?.managerArchetype === 'pragmatic') {
-    if (userState.managerClubId === homeClub.id) awayExpected *= 0.82;
-    if (userState.managerClubId === awayClub.id) homeExpected *= 0.82;
-  }
-
-  let homeGoals = Math.min(7, Math.max(0, Math.round(homeExpected + (Math.random() > 0.7 ? 1 : 0))));
-  let awayGoals = Math.min(7, Math.max(0, Math.round(awayExpected + (Math.random() > 0.7 ? 1 : 0))));
-
-  // Efeito Motivador: Reação quando está atrás ou no empate
-  if (userState?.managerArchetype === 'motivator') {
-    if (userState.managerClubId === homeClub.id && homeGoals <= awayGoals && Math.random() < 0.35) {
-      homeGoals += 1;
-    }
-    if (userState.managerClubId === awayClub.id && awayGoals <= homeGoals && Math.random() < 0.35) {
-      awayGoals += 1;
-    }
+  // Motivador: reação ocasional quando atrás/empatado (efeito menor que antes).
+  if (managerContext?.archetype === 'motivator') {
+    if (managerContext.clubId === homeClub.id && homeGoals <= awayGoals && rng() < 0.16) homeGoals += 1;
+    if (managerContext.clubId === awayClub.id && awayGoals <= homeGoals && rng() < 0.16) awayGoals += 1;
   }
 
   const scorers: GoalEvent[] = [];
@@ -160,51 +216,30 @@ export function simulateMatch(
     playerRatings[p.id] = Number(baseRating.toFixed(1));
   });
 
-  // Função para sortear autor do gol e assistente
+  // Autor/assistente ponderados por posição e OVR (antes uniforme no pool
+  // ofensivo, com o usuário levando 22–45% dos gols de graça).
   const assignGoals = (teamLineup: Player[], count: number, clubId: string) => {
-    const attackersAndMidfielders = teamLineup.filter((p) => 
-      ['ATA', 'PE', 'PD', 'MEI', 'MC'].includes(p.position)
-    );
-    const pool = attackersAndMidfielders.length > 0 ? attackersAndMidfielders : teamLineup;
-
+    const userBoost = (kind: 'scorer' | 'assist') => (player: Player) => {
+      if (player.id !== userPlayerId) return 1;
+      const specialties = userState?.playerSpecialties || [];
+      if (kind === 'scorer') {
+        return specialties.some((s) => ['finishing', 'attacking', 'heading'].includes(s)) ? 2.4 : 1.7;
+      }
+      return specialties.some((s) => ['passing', 'playmaker', 'crossing'].includes(s)) ? 2.4 : 1.7;
+    };
     for (let g = 0; g < count; g++) {
-      // Se o usuário está no time e tem especialidade de finalização/ataque, aumenta a probabilidade
-      let scorer: Player;
-      const userInTeam = teamLineup.find((p) => p.id === userPlayerId);
-      const userHasFinishing = userState?.playerSpecialties?.some((s) => ['finishing', 'attacking', 'heading'].includes(s));
-      const userIsAttacker = userInTeam && ['ATA', 'CA', 'PD', 'PE', 'MEI'].includes(userInTeam.position);
-
-      const scorerChance = (userInTeam && userHasFinishing) ? 0.45 : (userInTeam && userIsAttacker) ? 0.35 : (userInTeam && userInTeam.position !== 'GOL') ? 0.22 : 0;
-
-      if (userInTeam && Math.random() < scorerChance) {
-        scorer = userInTeam;
-      } else {
-        scorer = pool[Math.floor(Math.random() * pool.length)];
-      }
-
-      const minute = Math.floor(Math.random() * 90) + 1;
-
-      // Assistente em potencial (diferente do autor do gol)
-      const assistCandidates = teamLineup.filter((p) => p.id !== scorer.id);
+      const scorer = pickWeightedPlayer(teamLineup, SCORER_WEIGHT, rng, userBoost('scorer'))
+        || teamLineup.find((pl) => pl.position !== 'GOL')
+        || teamLineup[0];
+      if (!scorer) continue;
+      const minute = Math.floor(rng() * 90) + 1;
       let assist: Player | undefined;
-
-      // Cerca de 70% dos gols possuem assistência oficial registrada
-      if (Math.random() < 0.70 && assistCandidates.length > 0) {
-        const userAsAssistant = assistCandidates.find((p) => p.id === userPlayerId);
-        const userHasPassing = userState?.playerSpecialties?.some((s) => ['passing', 'playmaker', 'crossing'].includes(s));
-        const userIsPlaymaker = userAsAssistant && ['MEI', 'MC', 'PE', 'PD', 'LE', 'LD'].includes(userAsAssistant.position);
-
-        const assistChance = (userAsAssistant && userHasPassing) ? 0.50 : (userAsAssistant && userIsPlaymaker) ? 0.38 : (userAsAssistant && userAsAssistant.position !== 'GOL') ? 0.25 : 0;
-
-        if (userAsAssistant && Math.random() < assistChance) {
-          assist = userAsAssistant;
-        } else {
-          const creativePool = assistCandidates.filter((p) => ['MEI', 'MC', 'PE', 'PD', 'LE', 'LD', 'ATA'].includes(p.position));
-          const finalAssistPool = creativePool.length > 0 ? creativePool : assistCandidates;
-          assist = finalAssistPool[Math.floor(Math.random() * finalAssistPool.length)];
-        }
+      if (rng() < 0.72) {
+        assist = pickWeightedPlayer(
+          teamLineup.filter((pl) => pl.id !== scorer.id),
+          ASSIST_WEIGHT, rng, userBoost('assist'),
+        );
       }
-
       scorers.push({
         playerId: scorer.id,
         playerName: scorer.nickname || scorer.name,
@@ -213,8 +248,6 @@ export function simulateMatch(
         assistPlayerId: assist?.id,
         assistPlayerName: assist ? (assist.nickname || assist.name) : undefined,
       });
-
-      // Bônus de nota
       playerRatings[scorer.id] = Math.min(10.0, Number(((playerRatings[scorer.id] || 6.0) + 1.2).toFixed(1)));
       if (assist) {
         playerRatings[assist.id] = Math.min(10.0, Number(((playerRatings[assist.id] || 6.0) + 0.7).toFixed(1)));
@@ -359,6 +392,8 @@ export function simulateWeekMatches(
   simulatedMatchesCount: number;
 } {
   const currentWeek = state.currentWeek;
+  // Onda C: relação elenco/torcida entra na força do time do usuário.
+  const relationshipBonus = relationshipGameplayEffects(deriveRelationships(state)).teamStrengthBonus;
   let updatedFixtures = [...state.allFixtures];
   const updatedLeagues = { ...state.leagues };
   const updatedSub20 = { ...state.sub20Tournament };
@@ -501,6 +536,25 @@ export function simulateWeekMatches(
           playerProfile: state.playerProfile,
           onFireStreak: state.onFireStreak,
           specialMatchEvent: state.specialMatchEvent,
+          managerContext: state.managerProfile
+            ? {
+                clubId: state.managerProfile.clubId,
+                philosophy: state.managerProfile.philosophy,
+                formation: state.managerProfile.formation,
+                highPressure: state.managerProfile.highPressure,
+                squadMorale: state.managerProfile.squadMorale,
+                entrosamento: state.managerProfile.entrosamento,
+                tacticalFamiliarity: state.managerProfile.tacticalFamiliarity,
+                goldPlayStyle: state.managerProfile.goldPlayStyle,
+                archetype: state.managerProfile.archetype,
+                relationshipBonus,
+              }
+            : undefined,
+          relationshipBonus,
+          // Seleção jogável: convocado entra em campo pela seleção.
+          userClubOverrideId: isUserNationalFixture(fixture, state.playerProfile)
+            ? BRAZIL_NATIONAL_TEAM_ID
+            : undefined,
         }
       );
     }

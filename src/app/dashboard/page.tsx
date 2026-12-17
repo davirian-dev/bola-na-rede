@@ -32,7 +32,8 @@ import { GoalkeeperMinigame, GoalkeeperVariant } from '@/components/match/Goalke
 import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
 import { CareerShareCardModal } from '@/components/game/CareerShareCardModal';
 import { SaveBackupPanel } from '@/components/game/SaveBackupPanel';
-import { SimulateSeasonButton, YearSummaryModal } from '@/components/game/SeasonSkip';
+import { SimulateSeasonButton, SimulateUntilDecisionButton, YearSummaryModal } from '@/components/game/SeasonSkip';
+import { CareerStoryPanel, InterviewModal } from '@/components/game/CareerStoryPanel';
 import { TorcidaFeedModal } from '@/components/game/TorcidaFeedModal';
 import { AchievementsModal } from '@/components/game/AchievementsModal';
 import { NationalTeamModal } from '@/components/game/NationalTeamModal';
@@ -327,6 +328,28 @@ export default function DashboardPage() {
         <DesktopSidebar />
 
         <main className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 pb-24 md:pb-8 max-w-6xl mx-auto w-full space-y-6">
+          {mode === 'manager' && managerProfile?.dismissed && (
+            <div className="p-4 rounded-2xl bg-red-500/10 border-2 border-red-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="font-display text-sm font-black text-red-400">Você foi demitido</h4>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {managerProfile.dismissedReason || 'A diretoria decidiu trocar o comando técnico.'}
+                </p>
+              </div>
+              <Link
+                href="/new-career"
+                className="shrink-0 py-2 px-4 rounded-xl bg-red-500 text-white text-xs font-black uppercase tracking-wide text-center"
+              >
+                Nova carreira
+              </Link>
+            </div>
+          )}
+          {mode === 'manager' && !managerProfile?.dismissed && managerProfile?.boardWarning && (
+            <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/50">
+              <h4 className="font-display text-sm font-black text-amber-400">Ultimato da diretoria</h4>
+              <p className="text-xs text-muted-foreground mt-0.5">{managerProfile.boardWarning}</p>
+            </div>
+          )}
           {/* Navegação Rápida de Abas do Dashboard */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar border-b border-border text-xs font-bold">
             <button
@@ -474,6 +497,9 @@ export default function DashboardPage() {
                   </div>
                 </div>
               )}
+
+              {/* Onda C: história da carreira (escada, relações, objetivo) */}
+              <CareerStoryPanel />
 
               {/* Card Destaque: Perfil do Personagem */}
               <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-card via-card to-emerald-950/20 border border-border shadow-md relative overflow-hidden">
@@ -1703,6 +1729,7 @@ export default function DashboardPage() {
                         {advancing ? 'Simulando...' : 'Simulação Rápida'}
                       </button>
 
+                      <SimulateUntilDecisionButton />
                       <SimulateSeasonButton />
                       </>)}
                     </div>
@@ -3384,6 +3411,7 @@ export default function DashboardPage() {
       {/* ============================================================ */}
       {/* MODAL 11: DILEMAS, COLETIVAS E ENTREVISTAS COM CONSEQUÊNCIAS */}
       {/* ============================================================ */}
+      <InterviewModal />
       <DilemmaModal
         isOpen={!!pendingDilemma}
         dilemma={pendingDilemma}

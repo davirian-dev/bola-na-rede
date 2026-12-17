@@ -94,10 +94,13 @@ export function calculateMarketValue(overall: number, potential: number, age: nu
  */
 export function calculateWeeklyWage(overall: number, isYouth: boolean): number {
   if (isYouth) {
-    return Math.max(800, Math.round(overall * 35));
+    return Math.max(600, Math.round(overall * 22));
   }
-  const base = Math.pow(overall / 10, 3.8) * 80;
-  return Math.round(base / 100) * 100;
+  // Onda B: escala pagável em todas as divisões (antes um OVR 58 da Série D
+  // custava ~R$ 64 mil/semana e a folha estourava qualquer orçamento).
+  // 50→R$900 · 58→R$3,2k · 65→R$9,9k · 71→R$26k · 78→R$79k · 85→R$243k
+  const base = 900 * Math.exp((overall - 50) * 0.16);
+  return Math.max(800, Math.round(base / 100) * 100);
 }
 
 /**

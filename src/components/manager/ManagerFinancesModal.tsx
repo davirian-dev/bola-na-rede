@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { DollarSign, Landmark, Building2, Briefcase, X, ChevronRight, TrendingUp, Users, Shield, Check } from 'lucide-react';
+import { DollarSign, Landmark, Building2, Briefcase, X, Shield, Check } from 'lucide-react';
 
 interface ManagerFinancesModalProps {
   isOpen: boolean;
@@ -47,6 +47,16 @@ export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOp
   const formatMillions = (val: number) => {
     return `R$ ${(val / 1_000_000).toFixed(1)} mi`;
   };
+  const formatMoney = (val: number) => `${val < 0 ? '-' : ''}R$ ${Math.abs(Math.round(val)).toLocaleString('pt-BR')}`;
+  // Demonstrativo real da temporada (Onda B): acumulado semana a semana.
+  const ledger = managerProfile.financeLedger;
+  const totalRevenue = ledger
+    ? ledger.ticketRevenue + ledger.tvRevenue + ledger.sponsorRevenue + ledger.prizeRevenue + ledger.playerSales
+    : 0;
+  const totalExpenses = ledger
+    ? ledger.wages + ledger.staffCosts + ledger.operatingCosts + ledger.playerPurchases
+    : 0;
+  const seasonNet = totalRevenue - totalExpenses;
 
   const handleUpgrade = (facility: 'comfort' | 'vip' | 'marketing' | 'ct' | 'medical') => {
     const res = upgradeClubFacility(facility);
@@ -174,21 +184,21 @@ export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOp
 
                 <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800">
                   <span className="text-[10px] uppercase font-bold text-zinc-500 block">Saldo da Semana</span>
-                  <div className="text-xl font-black text-zinc-200 mt-1">
-                    +R$ 0
+                  <div className={`text-xl font-black mt-1 ${(ledger?.lastWeekNet || 0) >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {ledger && ledger.weeks > 0 ? formatMoney(ledger.lastWeekNet) : 'Sem rodada ainda'}
                   </div>
                   <span className="text-[11px] text-zinc-500 mt-0.5 block">
-                    Após a disputa da rodada
+                    Bilheteria/TV/patrocínio menos salários e operação
                   </span>
                 </div>
 
                 <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800">
                   <span className="text-[10px] uppercase font-bold text-zinc-500 block">Saldo da Temporada</span>
-                  <div className="text-xl font-black text-emerald-400 mt-1">
-                    +R$ 0
+                  <div className={`text-xl font-black mt-1 ${seasonNet >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                    {formatMoney(seasonNet)}
                   </div>
                   <span className="text-[11px] text-zinc-500 mt-0.5 block">
-                    Temporada 1
+                    Temporada {ledger?.seasonYear || ''} · {ledger?.weeks || 0} semana(s)
                   </span>
                 </div>
               </div>
@@ -196,7 +206,7 @@ export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOp
               {/* Receitas e Despesas (Conforme Imagem 5) */}
               <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-4 space-y-4">
                 <h3 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
-                  Demonstrativo Financeiro da Temporada 1
+                  Demonstrativo Financeiro da Temporada {ledger?.seasonYear || ''}
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -204,14 +214,14 @@ export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOp
                   <div className="bg-zinc-950/70 p-3.5 rounded-xl border border-zinc-800/80 space-y-2">
                     <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
                       <span className="text-xs font-bold text-emerald-400 uppercase">Receitas</span>
-                      <span className="text-xs font-black text-emerald-400">+R$ 0</span>
+                      <span className="text-xs font-black text-emerald-400">{formatMoney(totalRevenue)}</span>
                     </div>
                     <div className="space-y-1.5 text-xs text-zinc-400">
-                      <div className="flex justify-between"><span>Bilheteria</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
-                      <div className="flex justify-between"><span>Direitos de TV</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
-                      <div className="flex justify-between"><span>Patrocínio Master</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
-                      <div className="flex justify-between"><span>Premiações de Torneio</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
-                      <div className="flex justify-between"><span>Vendas de Jogadores</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
+                      <div className="flex justify-between"><span>Bilheteria</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.ticketRevenue || 0)}</span></div>
+                      <div className="flex justify-between"><span>Direitos de TV</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.tvRevenue || 0)}</span></div>
+                      <div className="flex justify-between"><span>Patrocínio Master</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.sponsorRevenue || 0)}</span></div>
+                      <div className="flex justify-between"><span>Premiações</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.prizeRevenue || 0)}</span></div>
+                      <div className="flex justify-between"><span>Vendas de Jogadores</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.playerSales || 0)}</span></div>
                     </div>
                   </div>
 
@@ -219,13 +229,13 @@ export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOp
                   <div className="bg-zinc-950/70 p-3.5 rounded-xl border border-zinc-800/80 space-y-2">
                     <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
                       <span className="text-xs font-bold text-red-400 uppercase">Despesas</span>
-                      <span className="text-xs font-black text-red-400">+R$ 0</span>
+                      <span className="text-xs font-black text-red-400">{formatMoney(totalExpenses)}</span>
                     </div>
                     <div className="space-y-1.5 text-xs text-zinc-400">
-                      <div className="flex justify-between"><span>Salários dos Atletas</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
-                      <div className="flex justify-between"><span>Comissão Técnica</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
-                      <div className="flex justify-between"><span>Custos Operacionais</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
-                      <div className="flex justify-between"><span>Compras de Jogadores</span><span className="text-zinc-200 font-semibold">R$ 0</span></div>
+                      <div className="flex justify-between"><span>Salários dos Atletas</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.wages || 0)}</span></div>
+                      <div className="flex justify-between"><span>Comissão Técnica</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.staffCosts || 0)}</span></div>
+                      <div className="flex justify-between"><span>Custos Operacionais</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.operatingCosts || 0)}</span></div>
+                      <div className="flex justify-between"><span>Compras de Jogadores</span><span className="text-zinc-200 font-semibold">{formatMoney(ledger?.playerPurchases || 0)}</span></div>
                     </div>
                   </div>
                 </div>
@@ -531,7 +541,7 @@ export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOp
                     />
                   </div>
                   <span className="text-[10px] text-zinc-500 block">
-                    Cuidado: se a confiança cair abaixo de 20%, você corre sério risco de demissão.
+                    Abaixo de 28% vem o ultimato; abaixo de 12% a diretoria demite de verdade.
                   </span>
                 </div>
 
@@ -555,32 +565,30 @@ export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOp
               {/* Metas da Temporada */}
               <div className="p-4 rounded-xl bg-zinc-900/40 border border-zinc-800 space-y-3">
                 <h4 className="text-xs font-bold text-zinc-200 uppercase tracking-wider">
-                  Metas Contratuais para a Temporada 2026
+                  Objetivo da Diretoria
                 </h4>
+                {managerProfile.dismissed ? (
+                  <div className="p-3 rounded-lg bg-red-950/60 border border-red-500/50 text-red-200 text-xs font-bold">
+                    Você foi demitido. {managerProfile.dismissedReason || ''} Comece uma nova carreira de treinador para voltar ao comando.
+                  </div>
+                ) : managerProfile.boardWarning ? (
+                  <div className="p-3 rounded-lg bg-amber-950/60 border border-amber-500/50 text-amber-200 text-xs font-bold">
+                    {managerProfile.boardWarning}
+                  </div>
+                ) : null}
                 <div className="space-y-2 text-xs">
                   <div className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950/70 border border-zinc-800">
                     <div className="flex items-center gap-2">
                       <Shield className="w-4 h-4 text-emerald-400" />
-                      <span>Terminar na primeira metade da tabela (G8) no Campeonato Nacional</span>
+                      <span>{managerProfile.boardObjective || 'Terminar na primeira metade da tabela'}</span>
                     </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-semibold">Em andamento</span>
+                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-semibold">
+                      {managerProfile.stats.titlesWon} título(s) na carreira
+                    </span>
                   </div>
-
-                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950/70 border border-zinc-800">
-                    <div className="flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-cyan-400" />
-                      <span>Alcançar as Oitavas de Final na Copa do Brasil</span>
-                    </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-semibold">Em andamento</span>
-                  </div>
-
-                  <div className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950/70 border border-zinc-800">
-                    <div className="flex items-center gap-2">
-                      <Shield className="w-4 h-4 text-amber-400" />
-                      <span>Promover pelo menos 2 atletas da base Sub-20 ao profissional</span>
-                    </div>
-                    <span className="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-400 font-semibold">0/2 promovidos</span>
-                  </div>
+                  <p className="text-[11px] text-zinc-500">
+                    A confiança reage a cada rodada: resultado, posição contra o objetivo e caixa do clube.
+                  </p>
                 </div>
               </div>
             </div>

@@ -5,6 +5,7 @@ import { useGameStore } from '@/store/gameStore';
 import { X, Mic, Volume2, Sparkles, RotateCcw } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { sound } from '@/lib/soundEffects';
+import { FrameClock } from '@/lib/frameClock';
 import { Division } from '@/types/game';
 import { useMinigameBalance } from '@/engine/minigameBalance';
 import { DifficultyBadge } from '@/components/game/DifficultyBadge';
@@ -79,8 +80,10 @@ export const ManagerSpeechMinigame: React.FC<ManagerSpeechMinigameProps> = ({
   useEffect(() => {
     if (!isOpen || isLocked || isFinished) return;
 
-    const animate = () => {
-      posRef.current += directionRef.current * speedRef.current;
+    const clock = new FrameClock();
+    const animate = (timestamp?: number) => {
+      const dt = clock.tick(timestamp ?? performance.now());
+      posRef.current += directionRef.current * speedRef.current * dt;
       if (posRef.current >= 100) {
         posRef.current = 100;
         directionRef.current = -1;
