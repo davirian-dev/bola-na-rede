@@ -3,8 +3,14 @@
 // ==============================================================================
 
 import { create } from 'zustand';
-import { persist, createJSONStorage, StateStorage } from 'zustand/middleware';
-import LZString from 'lz-string';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import {
+  SAVE_STORAGE_KEY,
+  SAVE_VERSION,
+  createCompressedStorage,
+  migratePersistedState,
+  stripTransientState,
+} from './saveFile';
 import { 
   GameState, 
   Club, 
@@ -254,25 +260,9 @@ const defaultTopScorers: Record<CompetitionType, TopScorer[]> = {
 };
 
 
-// Save comprimido (mundo com 535 clubes passa de 10 MB em JSON puro e
-// estouraria a cota do localStorage). Lê save antigo sem compressão.
-const compressedStorage: StateStorage = {
-  getItem: (name) => {
-    const raw = localStorage.getItem(name);
-    if (!raw) return null;
-    if (raw.startsWith('LZ:')) return LZString.decompressFromUTF16(raw.slice(3));
-    return raw;
-  },
-  setItem: (name, value) => {
-    try {
-      localStorage.setItem(name, 'LZ:' + LZString.compressToUTF16(value));
-    } catch {
-      // Cota cheia: tenta sem compressão antes de desistir silenciosamente.
-      try { localStorage.setItem(name, value); } catch { /* save segue em memória */ }
-    }
-  },
-  removeItem: (name) => localStorage.removeItem(name),
-};
+// Save comprimido + versionado: lógica em ./saveFile (testável). Lê save
+// antigo sem compressão e migra o formato v0 (sem version) sem perder dados.
+const compressedStorage = createCompressedStorage(() => localStorage);
 
 export const useGameStore = create<GameStore>()(
   persist(
@@ -3713,7 +3703,12 @@ export const useGameStore = create<GameStore>()(
       },
     }),
     {
-      name: 'bola-na-rede-storage',
+      name: SAVE_STORAGE_KEY,
+      version: SAVE_VERSION,
+      migrate: migratePersistedState,
+      // Só dados da carreira vão para o disco: actions e flags de modal
+      // aberto ficam de fora (antes as flags vazavam para o save).
+      partialize: (state) => stripTransientState(state as unknown as Record<string, unknown>) as Partial<GameStore>,
       storage: createJSONStorage(() => compressedStorage),
     }
   )

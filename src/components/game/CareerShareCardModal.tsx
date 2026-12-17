@@ -16,6 +16,8 @@ import {
   Crown
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { WhatsAppShareButton } from '@/components/share/WhatsAppShareButton';
+import { buildCareerShareText } from '@/lib/shareResult';
 
 interface CareerShareCardModalProps {
   isOpen: boolean;
@@ -320,6 +322,22 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
             <Download className="w-4 h-4" />
             {downloading ? 'Gerando Imagem...' : 'Baixar Cartinha PNG (Instagram/WhatsApp)'}
           </button>
+
+          <WhatsAppShareButton
+            text={buildCareerShareText({
+              name: actorName,
+              clubName: currentClub?.name,
+              roleLabel: mode === 'player' ? `${position} • Overall ${overall}` : 'Treinador',
+              seasonYear,
+              trophies: trophies.length,
+              goals: mode === 'player' ? playerProfile?.stats?.goals : undefined,
+              assists: mode === 'player' ? playerProfile?.stats?.assists : undefined,
+              matches: mode === 'player' ? playerProfile?.stats?.matchesPlayed : undefined,
+            })}
+            title="Minha carreira no Bola na Rede"
+            label="Compartilhar carreira no WhatsApp"
+            className="w-full py-3 px-4 uppercase tracking-wider"
+          />
 
           <p className="text-[11px] text-muted-foreground text-center font-semibold">
             Poste nos seus stories ou status e mostre a evolução do seu craque!

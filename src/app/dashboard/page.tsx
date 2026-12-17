@@ -28,8 +28,9 @@ import { NSSPassMinigame } from '@/components/game/NSSPassMinigame';
 import { DribbleMinigame } from '@/components/match/DribbleMinigame';
 import { DefenseMinigame, DefenseVariant } from '@/components/match/DefenseMinigame';
 import { GoalkeeperMinigame, GoalkeeperVariant } from '@/components/match/GoalkeeperMinigame';
-import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigame';
+import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
 import { CareerShareCardModal } from '@/components/game/CareerShareCardModal';
+import { SaveBackupPanel } from '@/components/game/SaveBackupPanel';
 import { TorcidaFeedModal } from '@/components/game/TorcidaFeedModal';
 import { AchievementsModal } from '@/components/game/AchievementsModal';
 import { NationalTeamModal } from '@/components/game/NationalTeamModal';
@@ -470,6 +471,7 @@ export default function DashboardPage() {
                     src="/images/field-pattern.svg"
                     alt="Campo de Futebol"
                     fill
+                    sizes="33vw"
                     className="object-cover"
                   />
                 </div>
@@ -1839,6 +1841,7 @@ export default function DashboardPage() {
                           src={news.imageUrl || (news.category === 'drama' ? '/images/news/coletiva.webp' : '/images/news/estadio.webp')}
                           alt={news.headline}
                           fill
+                          sizes="80px"
                           loading="lazy"
                           decoding="async"
                           className="object-cover group-hover:scale-105 transition-transform duration-300"
@@ -2769,6 +2772,9 @@ export default function DashboardPage() {
               )}
             </div>
           )}
+
+          {/* Backup da carreira: exportar/importar save em JSON */}
+          <SaveBackupPanel />
 
           {/* ============================================================ */}
           {/* BARRA DE NAVEGAÇÃO & AÇÃO RÁPIDA ESTILO NEW STAR SOCCER      */}

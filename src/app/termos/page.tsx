@@ -46,7 +46,7 @@ export default function TermosPage() {
               <span className="text-emerald-400 font-mono">2.</span> Plano VIP & Transações Digitais via Pix
             </h2>
             <p>
-              As assinaturas ou aquisições de créditos (via chave Pix processada com integridade de gateway) desbloqueiam recursos cosméticos e utilitários adicionais, como personalização climática dos estádios, remoção de limites de simulação instantânea e slots de saves adicionais. As compras digitais são definitivas e vinculadas à conta do usuário.
+              As assinaturas ou aquisições de créditos (via Pix, com entrega manual após a confirmação do comprovante enquanto o pagamento automático não estiver disponível) desbloqueiam recursos cosméticos e utilitários adicionais, como personalização climática dos estádios, remoção de limites de simulação instantânea e slots de saves adicionais. As compras digitais são definitivas e vinculadas à conta do usuário.
             </p>
           </section>
 

@@ -36,6 +36,23 @@ export default function LandingAuthPage() {
   const hasExistingSave = mounted && Boolean(playerProfile || managerProfile);
   const isConfigured = isSupabaseConfigured();
   const [activeTab, setActiveTab] = useState<'login' | 'signup' | 'guest'>('guest');
+  // Vídeo de fundo só onde vale o download: tela maior, sem economia de
+  // dados e sem preferência por movimento reduzido. No celular fica o
+  // poster otimizado (mesma imagem), sem baixar ~1,3 MB de vídeo.
+  const [showHeroVideo, setShowHeroVideo] = useState(false);
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 768px)');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    const update = () => setShowHeroVideo(wide.matches && !reduced.matches && !conn?.saveData);
+    update();
+    wide.addEventListener('change', update);
+    reduced.addEventListener('change', update);
+    return () => {
+      wide.removeEventListener('change', update);
+      reduced.removeEventListener('change', update);
+    };
+  }, []);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
 
   // Form states
@@ -161,18 +178,29 @@ export default function LandingAuthPage() {
     <div className="relative min-h-screen flex flex-col justify-between overflow-hidden bg-background text-foreground">
       {/* Background Video Teaser com Fallback em Poster */}
       <div className="absolute inset-0 z-0 overflow-hidden pointer-events-none">
-        <video
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-          poster="/images/hero-poster.webp"
-          className="w-full h-full object-cover scale-105 opacity-25 dark:opacity-20 filter blur-[1px]"
-        >
-          <source src="/videos/hero-loop.webm" type="video/webm" />
-          <source src="/videos/hero-loop.mp4" type="video/mp4" />
-        </video>
+        {showHeroVideo ? (
+          <video
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster="/images/hero-poster.webp"
+            className="w-full h-full object-cover scale-105 opacity-25 dark:opacity-20 filter blur-[1px]"
+          >
+            <source src="/videos/hero-loop.webm" type="video/webm" />
+            <source src="/videos/hero-loop.mp4" type="video/mp4" />
+          </video>
+        ) : (
+          <Image
+            src="/images/hero-poster.webp"
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            className="object-cover scale-105 opacity-25 dark:opacity-20 filter blur-[1px]"
+          />
+        )}
         {/* Overlay em gradiente esportivo */}
         <div className="absolute inset-0 bg-gradient-to-b from-background/90 via-background/70 to-background z-10" />
       </div>

@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { usePWAInstall } from '@/hooks/usePWAInstall';
 import { useIsMounted } from '@/hooks/useIsMounted';
+import { NotificationOptIn } from './NotificationOptIn';
 
 interface InstallAppModalProps {
   isOpen: boolean;
@@ -182,6 +183,11 @@ export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
             </div>
           </div>
         )}
+
+        {/* Opt-in de notificações push (só no clique; indisponível sem VAPID/servidor) */}
+        <div className="mt-4">
+          <NotificationOptIn />
+        </div>
 
         {/* Vantagens da Versão Otimizada */}
         <div className="pt-3 border-t border-border/80 mt-2">

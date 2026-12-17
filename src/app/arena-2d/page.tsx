@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigame';
+import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
 import { Division } from '@/types/game';
 import { useMinigameBalance } from '@/engine/minigameBalance';
 import { DifficultyBadge } from '@/components/game/DifficultyBadge';

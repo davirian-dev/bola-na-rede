@@ -3,6 +3,8 @@
 import React from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { ClubBadge } from '@/components/game/ClubBadge';
+import { WhatsAppShareButton } from '@/components/share/WhatsAppShareButton';
+import { buildRoundResultShareText } from '@/lib/shareResult';
 import { 
   Trophy, 
   Flame, 
@@ -59,6 +61,27 @@ export function RoundResultModal({
   const userAssists = (mode === 'player' && playerProfile && userFixture?.scorers)
     ? userFixture.scorers.filter((s) => s.assistPlayerId === playerProfile.id).length
     : 0;
+
+  const shareText = buildRoundResultShareText({
+    week,
+    homeName: homeClub?.name,
+    awayName: awayClub?.name,
+    homeGoals: userFixture?.homeGoals,
+    awayGoals: userFixture?.awayGoals,
+    competitionLabel: userFixture
+      ? userFixture.competition === 'sub_20'
+        ? 'Copa Sub-20'
+        : userFixture.competition === 'copa_brasil'
+          ? 'Copa do Brasil'
+          : homeClub
+            ? `Série ${homeClub.division}`
+            : undefined
+      : undefined,
+    playerName: mode === 'player' ? playerProfile?.nickname || playerProfile?.name : undefined,
+    userGoals: mode === 'player' ? userGoals : undefined,
+    userAssists: mode === 'player' ? userAssists : undefined,
+    rating: mode === 'player' ? userRating : undefined,
+  });
 
   const handleGoToPress = () => {
     onClose();
@@ -320,6 +343,8 @@ export function RoundResultModal({
             Tabelas e artilharias foram atualizadas automaticamente.
           </p>
 
+          <div className="w-full sm:w-auto flex flex-col sm:flex-row gap-2">
+            <WhatsAppShareButton text={shareText} title="Resultado da rodada" className="w-full sm:w-auto" />
           {pendingControversy ? (
             <button
               onClick={handleGoToPress}
@@ -337,6 +362,7 @@ export function RoundResultModal({
               <ArrowRight className="w-4 h-4" />
             </button>
           )}
+          </div>
         </div>
       </div>
     </div>

@@ -69,7 +69,6 @@ export default function OnlineModePage() {
   // Estados da Aba de Doação
   const [copiedPixKey, setCopiedPixKey] = useState(false);
   const [donationAmount, setDonationAmount] = useState<number>(10);
-  const [donationProSuccess, setDonationProSuccess] = useState(false);
   const PIX_KEY = process.env.NEXT_PUBLIC_PIX_KEY || 'elisantos157h@gmail.com';
 
   const userActorName = mode === 'player' 
@@ -182,23 +181,6 @@ export default function OnlineModePage() {
       navigator.clipboard.writeText(PIX_KEY);
       setCopiedPixKey(true);
       setTimeout(() => setCopiedPixKey(false), 3000);
-    }
-  };
-
-  const handleClaimProFromDonationTab = async () => {
-    try {
-      setPlanTier('pro');
-      if (!isGuest) {
-        await syncWithSupabase();
-      }
-      setDonationProSuccess(true);
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-      setTimeout(() => {
-        setDonationProSuccess(false);
-      }, 4000);
-    } catch (err) {
-      console.error('Erro ao sincronizar PRO via doação:', err);
-      setDonationProSuccess(true);
     }
   };
 
@@ -691,32 +673,28 @@ export default function OnlineModePage() {
                         Doações a partir de R$ 9,90 = Modo PRO Vitalício!
                       </h5>
                       <p className="text-xs text-muted-foreground">
-                        Apoiou com R$ 10 ou mais? Libere instantaneamente o acesso PRO completo.
+                        Apoiou com R$ 10 ou mais? Envie o comprovante no WhatsApp: a ativação do PRO é manual, após a conferência.
                       </p>
                     </div>
                   </div>
 
                   {planTier !== 'pro' ? (
-                    <button
-                      type="button"
-                      onClick={handleClaimProFromDonationTab}
-                      className="py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider transition-transform active:scale-95 cursor-pointer whitespace-nowrap shadow-md"
+                    <a
+                      href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
+                        `Olá! Fiz um Pix de R$ ${donationAmount.toFixed(2).replace('.', ',')} para apoiar o Bola na Rede: Carreira e vou enviar o comprovante. Pode ativar meu PRO manualmente após conferir, por favor?`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider transition-transform active:scale-95 cursor-pointer whitespace-nowrap shadow-md text-center"
                     >
-                      Já Fiz o Pix (Ativar PRO)
-                    </button>
+                      Enviar comprovante
+                    </a>
                   ) : (
                     <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 text-xs font-black uppercase">
                       👑 PRO Ativo
                     </span>
                   )}
                 </div>
-
-                {donationProSuccess && (
-                  <div className="max-w-xl mx-auto p-3 rounded-xl bg-emerald-500 text-zinc-950 font-black text-xs text-center flex items-center justify-center gap-1.5 animate-in fade-in">
-                    <CheckCircle2 className="w-4 h-4" />
-                    Obrigado pela doação! Modo PRO ativado com sucesso na sua conta!
-                  </div>
-                )}
 
                 {/* Botão de Enviar Comprovante WhatsApp */}
                 <div className="max-w-xl mx-auto pt-2">

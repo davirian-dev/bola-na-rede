@@ -42,7 +42,7 @@ export default function PrivacidadePage() {
             <ul className="list-disc list-inside space-y-1 pl-2 text-zinc-400 text-xs md:text-sm">
               <li><strong>Identificador de Acesso:</strong> Endereço de e-mail e ID de autenticação seguro providos pelo Supabase Auth.</li>
               <li><strong>Dados de Progresso do Jogo:</strong> Saves locais (armazenados no `localStorage` do seu navegador) e cópias em nuvem no Supabase contendo estatísticas, histórico de temporadas e configurações do perfil.</li>
-              <li><strong>Dados de Transação:</strong> Registros das solicitações de pagamento via Pix para validação de pedidos. Não armazenamos senhas bancárias ou dados de cartão de crédito.</li>
+              <li><strong>Dados de Transação:</strong> Comprovantes de Pix enviados voluntariamente por você no atendimento (ex.: WhatsApp) para conferência manual do pedido. Não armazenamos senhas bancárias ou dados de cartão de crédito.</li>
             </ul>
           </section>
 

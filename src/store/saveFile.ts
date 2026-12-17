@@ -1,0 +1,347 @@
+// ==============================================================================
+// BOLA NA REDE: CARREIRA - SAVE SEGURO (src/store/saveFile.ts)
+// Versionamento/migração do persist, exportação/importação JSON da carreira
+// com validação (zod) e storage comprimido. Lógica pura e testável: nada aqui
+// importa a store, para não criar ciclo e permitir testes unitários leves.
+// ==============================================================================
+
+import { z } from 'zod';
+import LZString from 'lz-string';
+
+/** Chave do localStorage onde o zustand/persist grava a carreira. */
+export const SAVE_STORAGE_KEY = 'bola-na-rede-storage';
+/** Backup local da carreira anterior, gravado antes de cada importação. */
+export const SAVE_BACKUP_KEY = 'bola-na-rede-storage-backup';
+/**
+ * Versão atual do formato persistido.
+ * Saves antigos (antes deste versionamento) foram gravados sem `version`
+ * nas opções do persist, ou seja, com `version: 0` no JSON. Ao subir para 1,
+ * o zustand chama `migratePersistedState(state, 0)` e regrava como v1.
+ */
+export const SAVE_VERSION = 1;
+
+const SAVE_APP_ID = 'bola-na-rede';
+const SAVE_KIND = 'career-save';
+/** Teto generoso: o mundo completo passa de 10 MB em JSON puro. */
+export const MAX_SAVE_FILE_BYTES = 64 * 1024 * 1024;
+
+/**
+ * Flags de modal aberto: estado transitório de UI. Não fazem parte da
+ * carreira, não vão para o arquivo exportado nem sobrevivem a um reload
+ * (evita reabrir modal fantasma ao voltar para o jogo).
+ */
+const TRANSIENT_KEYS = [
+  'promotionModalOpen',
+  'seasonSummaryModalOpen',
+  'nationalTeamModalOpen',
+  'roundResultModalOpen',
+] as const;
+
+type UnknownRecord = Record<string, unknown>;
+
+function isPlainRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Remove funções (actions da store) e flags transitórias, mantendo todo o
+ * restante intacto. Usado no `partialize` do persist e na exportação.
+ */
+export function stripTransientState(state: UnknownRecord): UnknownRecord {
+  const clean: UnknownRecord = {};
+  for (const [key, value] of Object.entries(state)) {
+    if (typeof value === 'function') continue;
+    if ((TRANSIENT_KEYS as readonly string[]).includes(key)) continue;
+    clean[key] = value;
+  }
+  return clean;
+}
+
+/**
+ * Migração do save persistido. Regra de ouro: nunca descartar carreira.
+ * - v0 (formato atual em produção) -> v1: mesmo conteúdo, só remove flags
+ *   transitórias de modal e preenche padrões de campos que saves muito
+ *   antigos podem não ter. Nenhum campo existente é alterado.
+ * - Versão futura (save de uma build mais nova aberto numa antiga): devolve
+ *   como está, preservando os dados em vez de apagar.
+ * - Conteúdo corrompido (não é objeto): devolve {} e a store parte dos
+ *   padrões; o texto bruto corrompido fica guardado pelo storage (abaixo).
+ */
+export function migratePersistedState(persistedState: unknown, version: number): UnknownRecord {
+  if (!isPlainRecord(persistedState)) return {};
+
+  const migrated = stripTransientState(persistedState);
+
+  if (version < 1) {
+    const defaults: UnknownRecord = {
+      generation: 1,
+      newsFeed: [],
+      trophies: [],
+      controversyHistory: [],
+      dilemmaHistory: [],
+      recentDilemmaIds: [],
+      recentNewsTemplates: [],
+      recentCommentaryIds: [],
+      flashMissions: [],
+      completedFlashMissionsLastMatch: [],
+      equippedBallId: 'classic_capotao',
+      ownedBallIds: ['classic_capotao'],
+    };
+    for (const [key, value] of Object.entries(defaults)) {
+      if (migrated[key] === undefined) migrated[key] = value;
+    }
+  }
+
+  return migrated;
+}
+
+// ---------------------------------------------------------------------------
+// Storage comprimido (mundo com centenas de clubes passa de 10 MB em JSON
+// puro e estouraria a cota do localStorage). Lê save antigo sem compressão.
+// ---------------------------------------------------------------------------
+
+export interface StorageLike {
+  getItem: (key: string) => string | null;
+  setItem: (key: string, value: string) => void;
+  removeItem: (key: string) => void;
+}
+
+export function createCompressedStorage(getStorage: () => StorageLike) {
+  return {
+    getItem: (name: string): string | null => {
+      const storage = getStorage();
+      const raw = storage.getItem(name);
+      if (!raw) return null;
+      if (!raw.startsWith('LZ:')) return raw; // save antigo, sem compressão
+      const decompressed = LZString.decompressFromUTF16(raw.slice(3));
+      // O LZ não detecta corrupção: texto truncado/adulterado descomprime
+      // para lixo em vez de null. O payload do persist é sempre um objeto
+      // JSON, então qualquer outra coisa é save corrompido.
+      if (decompressed && decompressed.trimStart().startsWith('{')) return decompressed;
+      // Save corrompido: guarda o bruto para eventual resgate manual e
+      // devolve null para o jogo abrir limpo em vez de travar no boot.
+      try {
+        storage.setItem(`${name}:corrupt-backup`, raw);
+      } catch {
+        /* sem cota para o resgate; segue o jogo */
+      }
+      return null;
+    },
+    setItem: (name: string, value: string): void => {
+      const storage = getStorage();
+      try {
+        storage.setItem(name, 'LZ:' + LZString.compressToUTF16(value));
+      } catch {
+        // Cota cheia: tenta sem compressão antes de desistir.
+        try {
+          storage.setItem(name, value);
+        } catch {
+          /* save segue em memória nesta sessão */
+        }
+      }
+    },
+    removeItem: (name: string): void => {
+      getStorage().removeItem(name);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Exportação / importação JSON da carreira
+// ---------------------------------------------------------------------------
+
+const profileSchema = z.looseObject({
+  name: z.string().min(1),
+  clubId: z.string().min(1),
+});
+
+/**
+ * Valida só o esqueleto que o jogo precisa para não quebrar ao abrir.
+ * `looseObject` preserva todos os demais campos da carreira (o zod, por
+ * padrão, descartaria chaves desconhecidas e destruiria o save).
+ */
+const careerStateSchema = z
+  .looseObject({
+    mode: z.enum(['player', 'manager']),
+    seasonYear: z.number().int().min(2000).max(2200),
+    currentWeek: z.number().int().min(1).max(60),
+    generation: z.number().int().min(1).optional(),
+    clubs: z
+      .record(z.string(), z.looseObject({ id: z.string().min(1), name: z.string().min(1) }))
+      .refine((clubs) => Object.keys(clubs).length > 0, 'a lista de clubes está vazia'),
+    leagues: z.record(z.string(), z.unknown()),
+    allFixtures: z.array(z.unknown()),
+    playerProfile: profileSchema.optional(),
+    managerProfile: profileSchema.optional(),
+    newsFeed: z.array(z.unknown()).optional(),
+    trophies: z.array(z.unknown()).optional(),
+  })
+  .refine(
+    (state) =>
+      (!state.playerProfile || Boolean(state.clubs[state.playerProfile.clubId])) &&
+      (!state.managerProfile || Boolean(state.clubs[state.managerProfile.clubId])),
+    'o clube do perfil não existe neste save',
+  );
+
+const saveEnvelopeSchema = z.looseObject({
+  app: z.literal(SAVE_APP_ID),
+  kind: z.literal(SAVE_KIND),
+  saveVersion: z.number().int().min(0),
+  exportedAt: z.string().optional(),
+  state: z.unknown(),
+});
+
+export interface SaveSummary {
+  name: string;
+  modeLabel: string;
+  clubName: string;
+  seasonYear: number;
+  currentWeek: number;
+}
+
+export type ParseSaveResult =
+  | {
+      ok: true;
+      state: UnknownRecord;
+      saveVersion: number;
+      exportedAt?: string;
+      source: 'envelope' | 'persist' | 'bare';
+      summary: SaveSummary;
+    }
+  | { ok: false; error: string };
+
+export function summarizeSave(state: UnknownRecord): SaveSummary {
+  const profile = (state.mode === 'manager' ? state.managerProfile : state.playerProfile) as
+    | { name?: string; clubId?: string }
+    | undefined;
+  const clubs = isPlainRecord(state.clubs) ? state.clubs : {};
+  const club = profile?.clubId ? (clubs[profile.clubId] as { name?: string } | undefined) : undefined;
+  return {
+    name: profile?.name ?? 'Carreira sem perfil',
+    modeLabel: state.mode === 'manager' ? 'Modo Treinador' : 'Modo Jogador',
+    clubName: club?.name ?? 'clube desconhecido',
+    seasonYear: typeof state.seasonYear === 'number' ? state.seasonYear : 0,
+    currentWeek: typeof state.currentWeek === 'number' ? state.currentWeek : 0,
+  };
+}
+
+/** Serializa a carreira atual no formato de arquivo exportável. */
+export function serializeSaveFile(state: UnknownRecord, exportedAt: Date = new Date()): string {
+  return JSON.stringify({
+    app: SAVE_APP_ID,
+    kind: SAVE_KIND,
+    saveVersion: SAVE_VERSION,
+    exportedAt: exportedAt.toISOString(),
+    state: stripTransientState(state),
+  });
+}
+
+export function saveFileName(prefix: string, date: Date = new Date()): string {
+  const day = date.toISOString().slice(0, 10);
+  return `${prefix}-${day}.json`;
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  mode: 'modo de jogo (jogador/treinador)',
+  seasonYear: 'ano da temporada',
+  currentWeek: 'semana atual',
+  generation: 'geração da carreira',
+  clubs: 'lista de clubes',
+  leagues: 'ligas',
+  allFixtures: 'calendário de jogos',
+  playerProfile: 'perfil do jogador',
+  managerProfile: 'perfil do treinador',
+  newsFeed: 'notícias',
+  trophies: 'troféus',
+};
+
+function friendlySchemaError(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return 'Este arquivo não é um save válido do Bola na Rede.';
+  if (issue.code === 'custom' && issue.message) {
+    return `Save inválido: ${issue.message}. Sua carreira atual não foi alterada.`;
+  }
+  const field = String(issue.path[0] ?? '');
+  const label = FIELD_LABELS[field] ?? field;
+  return label
+    ? `Save inválido: o campo "${label}" está faltando ou corrompido. Sua carreira atual não foi alterada.`
+    : 'Este arquivo não é um save válido do Bola na Rede. Sua carreira atual não foi alterada.';
+}
+
+/**
+ * Lê e valida um arquivo de save. Aceita o formato exportado pelo jogo
+ * (envelope), o formato bruto do persist (`{ state, version }`) e o estado
+ * puro, para resgatar saves copiados manualmente do navegador.
+ * Nunca lança: erro volta como mensagem amigável em português.
+ */
+export function parseSaveFile(text: string): ParseSaveResult {
+  if (text.length > MAX_SAVE_FILE_BYTES) {
+    return { ok: false, error: 'Arquivo grande demais para ser um save do Bola na Rede.' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return {
+      ok: false,
+      error: 'Não consegui ler este arquivo: ele não é um JSON válido. Exporte a carreira pelo botão "Exportar carreira" e tente de novo.',
+    };
+  }
+
+  if (!isPlainRecord(parsed)) {
+    return { ok: false, error: 'Este arquivo não é um save do Bola na Rede.' };
+  }
+
+  let rawState: unknown;
+  let saveVersion = 0;
+  let exportedAt: string | undefined;
+  let source: 'envelope' | 'persist' | 'bare';
+
+  if ('app' in parsed || 'kind' in parsed) {
+    const envelope = saveEnvelopeSchema.safeParse(parsed);
+    if (!envelope.success) {
+      return {
+        ok: false,
+        error: 'Este arquivo não é um save exportado do Bola na Rede (cabeçalho inválido). Sua carreira atual não foi alterada.',
+      };
+    }
+    rawState = envelope.data.state;
+    saveVersion = envelope.data.saveVersion;
+    exportedAt = envelope.data.exportedAt;
+    source = 'envelope';
+  } else if (isPlainRecord(parsed.state) && typeof parsed.version === 'number') {
+    rawState = parsed.state;
+    saveVersion = parsed.version;
+    source = 'persist';
+  } else {
+    rawState = parsed;
+    source = 'bare';
+  }
+
+  // Saves antigos passam pela mesma migração do boot antes de validar.
+  const migrated = migratePersistedState(rawState, saveVersion);
+  const validated = careerStateSchema.safeParse(migrated);
+  if (!validated.success) {
+    return { ok: false, error: friendlySchemaError(validated.error) };
+  }
+
+  const state = stripTransientState(validated.data as UnknownRecord);
+  return { ok: true, state, saveVersion, exportedAt, source, summary: summarizeSave(state) };
+}
+
+/**
+ * Monta o objeto para `useGameStore.setState(...)` na importação: entra o
+ * save importado e limpa (`undefined`) qualquer campo de dados da carreira
+ * atual que não exista no arquivo — sem isso, ex.: importar um save de
+ * jogador manteria o `managerProfile` antigo grudado. Actions (funções)
+ * nunca são tocadas.
+ */
+export function buildReplacementState(current: UnknownRecord, imported: UnknownRecord): UnknownRecord {
+  const replacement: UnknownRecord = {};
+  for (const [key, value] of Object.entries(current)) {
+    if (typeof value === 'function') continue;
+    if (!(key in imported)) replacement[key] = undefined;
+  }
+  return { ...replacement, ...stripTransientState(imported) };
+}

@@ -17,9 +17,7 @@ import {
   Send,
   Crown,
   Coffee,
-  CheckCircle2
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 
 interface DonationModalProps {
   isOpen: boolean;
@@ -28,13 +26,9 @@ interface DonationModalProps {
 
 export function DonationModal({ isOpen, onClose }: DonationModalProps) {
   const planTier = useGameStore((s) => s.planTier);
-  const setPlanTier = useGameStore((s) => s.setPlanTier);
-  const syncWithSupabase = useGameStore((s) => s.syncWithSupabase);
-  const isGuest = useGameStore((s) => s.isGuest);
 
   const [copiedKey, setCopiedKey] = useState(false);
   const [selectedAmount, setSelectedAmount] = useState<number>(10);
-  const [successActivated, setSuccessActivated] = useState(false);
   const mounted = useIsMounted();
 
   const PIX_KEY = process.env.NEXT_PUBLIC_PIX_KEY || 'elisantos157h@gmail.com';
@@ -60,30 +54,8 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
     }
   };
 
-  const handleClaimProFromDonation = async () => {
-    try {
-      setPlanTier('pro');
-      if (!isGuest) {
-        await syncWithSupabase();
-      }
-      setSuccessActivated(true);
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
-      setTimeout(() => {
-        setSuccessActivated(false);
-        onClose();
-      }, 2000);
-    } catch (err) {
-      console.error('Erro ao sincronizar doação PRO:', err);
-      setSuccessActivated(true);
-      setTimeout(() => {
-        setSuccessActivated(false);
-        onClose();
-      }, 2000);
-    }
-  };
-
   const whatsappMessage = encodeURIComponent(
-    `Olá! Fiz uma doação no valor de R$ ${selectedAmount.toFixed(2).replace('.', ',')} para apoiar o desenvolvimento do jogo Bola na Rede: Carreira!`
+    `Olá! Fiz uma doação de R$ ${selectedAmount.toFixed(2).replace('.', ',')} para apoiar o Bola na Rede: Carreira e vou enviar o comprovante. Se der direito ao PRO, pode ativar manualmente após conferir, por favor?`
   );
   const whatsappUrl = `https://api.whatsapp.com/send?text=${whatsappMessage}`;
 
@@ -236,33 +208,26 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
                 Doou a partir de R$ 9,90?
               </span>
               <span className="text-[10px] text-zinc-400 block">
-                Apoiadores ganham o Modo PRO Vitalício!
+                Apoiadores ganham o Modo PRO Vitalício, com ativação manual após o comprovante.
               </span>
             </div>
           </div>
 
           {planTier !== 'pro' ? (
-            <button
-              type="button"
-              onClick={handleClaimProFromDonation}
-              className="py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-[11px] uppercase whitespace-nowrap cursor-pointer transition-all active:scale-95 shrink-0"
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-[11px] uppercase whitespace-nowrap cursor-pointer transition-all active:scale-95 shrink-0 text-center"
             >
-              Já Fiz o Pix (Ativar)
-            </button>
+              Enviar comprovante
+            </a>
           ) : (
             <span className="px-2 py-1 rounded-md bg-amber-500/20 text-amber-400 text-[10px] font-black uppercase">
               PRO Ativo ✓
             </span>
           )}
         </div>
-
-        {/* Feedback de Sucesso */}
-        {successActivated && (
-          <div className="p-3 rounded-xl bg-emerald-500 text-zinc-950 font-black text-xs text-center flex items-center justify-center gap-1.5 mb-3">
-            <CheckCircle2 className="w-4 h-4" />
-            Obrigado pelo apoio! Modo PRO ativado com sucesso!
-          </div>
-        )}
 
         {/* Botão de WhatsApp */}
         <div className="flex items-center gap-2">

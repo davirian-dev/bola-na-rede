@@ -15,16 +15,14 @@ import {
   Zap, 
   Star, 
   Flame, 
-  ArrowRight,
   Copy,
   QrCode,
   Send,
   Heart,
-  CheckCircle2,
   AlertTriangle,
+  CheckCircle2,
   RotateCcw
 } from 'lucide-react';
-import confetti from 'canvas-confetti';
 
 interface ProModalProps {
   isOpen: boolean;
@@ -104,25 +102,6 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
     }
   };
 
-  const handleUpgrade = async () => {
-    try {
-      setIsUpgrading(true);
-      setPlanTier('pro');
-      if (!isGuest) {
-        await syncWithSupabase();
-      }
-      setIsUpgrading(false);
-      setSuccessMessage('Parabéns! Modo PRO Ativado com Sucesso!');
-      confetti({ particleCount: 90, spread: 70, origin: { y: 0.6 } });
-      setTimeout(() => {
-        setSuccessMessage(null);
-        onClose();
-      }, 1500);
-    } catch {
-      setIsUpgrading(false);
-    }
-  };
-
   const handleCancelPro = async () => {
     try {
       setIsUpgrading(true);
@@ -144,7 +123,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
 
   const selectedPrice = billingCycle === 'lifetime' ? 'R$ 9,90' : 'R$ 4,90';
   const whatsappText = encodeURIComponent(
-    `Olá! Acabei de fazer o Pix de ${selectedPrice} para ativar o Bola na Rede PRO. Chave utilizada: ${PIX_KEY}. Segue meu comprovante!`
+    `Olá! Fiz o Pix de ${selectedPrice} para o Bola na Rede PRO e vou enviar o comprovante. Pode conferir e ativar manualmente, por favor?`
   );
   const whatsappUrl = `https://api.whatsapp.com/send?text=${whatsappText}`;
 
@@ -283,8 +262,8 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
                 </div>
 
                 <div className="text-right">
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 inline-block">
-                    Liberação Imediata
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-block">
+                    Liberação manual
                   </span>
                 </div>
               </div>
@@ -341,7 +320,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
           ))}
         </div>
 
-        {/* Mensagem de Sucesso */}
+        {/* Feedback (ex.: cancelamento do PRO) */}
         {successMessage && (
           <div className="py-2.5 px-3 rounded-xl bg-emerald-500 text-zinc-950 font-black text-xs text-center flex items-center justify-center gap-1.5 mb-2.5 animate-in fade-in">
             <CheckCircle2 className="w-4 h-4" />
@@ -350,32 +329,22 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
         )}
 
         {/* Botões de Ação */}
-        {planTier !== 'pro' && !successMessage && (
+        {planTier !== 'pro' && (
           <div className="space-y-2">
-            <button
-              onClick={handleUpgrade}
-              disabled={isUpgrading}
-              className="w-full py-3 px-5 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-300 hover:to-amber-500 text-zinc-950 font-black text-xs sm:text-sm shadow-xl shadow-amber-500/20 flex items-center justify-center gap-2 transition-transform active:scale-95 cursor-pointer disabled:opacity-70"
-            >
-              {isUpgrading ? (
-                <span className="animate-pulse">Ativando sua assinatura...</span>
-              ) : (
-                <>
-                  <Crown className="w-4 h-4" />
-                  <span>Já Fiz o Pix (Liberar Modo PRO Agora)</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
+            <p className="text-[11px] text-zinc-400 text-center leading-relaxed">
+              Pagamento automático ainda não existe: depois de fazer o Pix, envie o
+              comprovante no WhatsApp. A ativação do PRO é manual, após a conferência
+              do pagamento — não é instantânea.
+            </p>
 
             <a
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full py-2.5 px-4 rounded-xl bg-[#25D366]/20 border border-[#25D366]/40 hover:bg-[#25D366]/30 text-[#25D366] font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer text-center"
+              className="w-full py-3 px-5 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-zinc-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-transform active:scale-95 cursor-pointer text-center"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>Enviar Comprovante no WhatsApp</span>
+              <span>Enviar Comprovante e Pedir Ativação</span>
             </a>
           </div>
         )}

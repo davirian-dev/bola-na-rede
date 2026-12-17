@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { landingCss, landingHtml } from './landing';
+import { QuickPlayRedirect } from '@/components/layout/QuickPlayRedirect';
 
 // Home de apresentação (prévia aprovada em 16/12/2026).
 // A entrada do jogo (login/cadastro/visitante) segue sem alteração em /entrar;
@@ -39,6 +40,7 @@ export const metadata: Metadata = {
 export default function HomeLandingPage() {
   return (
     <>
+      <QuickPlayRedirect />
       <style dangerouslySetInnerHTML={{ __html: landingCss }} />
       <div className="bnr-landing" dangerouslySetInnerHTML={{ __html: landingHtml }} />
     </>
