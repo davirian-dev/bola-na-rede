@@ -9,6 +9,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
+import { SimulateSeasonButton, YearSummaryModal } from '@/components/game/SeasonSkip';
 import { 
   Calendar as CalendarIcon, 
   Sun, 
@@ -80,6 +81,9 @@ export default function CalendarioPage() {
               </p>
             </div>
 
+            <div className="flex flex-wrap items-center gap-2">
+            {(playerProfile || managerProfile) && <SimulateSeasonButton />}
+
             {/* Filtro */}
             <div className="flex items-center bg-zinc-950 p-1 rounded-xl border border-zinc-800">
               <button
@@ -102,6 +106,7 @@ export default function CalendarioPage() {
               >
                 Rodada {currentWeek} Geral
               </button>
+            </div>
             </div>
           </div>
 
@@ -213,6 +218,7 @@ export default function CalendarioPage() {
         </main>
       </div>
 
+      <YearSummaryModal />
       <MobileBottomNav />
     </div>
   );

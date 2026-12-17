@@ -31,6 +31,7 @@ import { GoalkeeperMinigame, GoalkeeperVariant } from '@/components/match/Goalke
 import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
 import { CareerShareCardModal } from '@/components/game/CareerShareCardModal';
 import { SaveBackupPanel } from '@/components/game/SaveBackupPanel';
+import { SimulateSeasonButton, YearSummaryModal } from '@/components/game/SeasonSkip';
 import { TorcidaFeedModal } from '@/components/game/TorcidaFeedModal';
 import { AchievementsModal } from '@/components/game/AchievementsModal';
 import { NationalTeamModal } from '@/components/game/NationalTeamModal';
@@ -1658,7 +1659,7 @@ export default function DashboardPage() {
                         ? 'Você está escalado no time Sub-20 nesta rodada.'
                         : 'Elenco principal pronto para o confronto.'}
                     </span>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => {
@@ -1680,6 +1681,8 @@ export default function DashboardPage() {
                         <FastForward className="w-3.5 h-3.5" />
                         {advancing ? 'Simulando...' : 'Simulação Rápida'}
                       </button>
+
+                      <SimulateSeasonButton />
                     </div>
                   </div>
                 </div>
@@ -2877,6 +2880,9 @@ export default function DashboardPage() {
           </div>
         </div>
       )}
+
+      {/* Resumo do ano simulado de uma vez (informações daquele ano) */}
+      <YearSummaryModal />
 
       {/* ============================================================ */}
       {/* MODAL 2: VIRADA DE TEMPORADA */}

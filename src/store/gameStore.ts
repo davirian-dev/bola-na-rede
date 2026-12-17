@@ -3,14 +3,24 @@
 // ==============================================================================
 
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist } from 'zustand/middleware';
 import {
   SAVE_STORAGE_KEY,
+  SAVE_BACKUP_KEY,
   SAVE_VERSION,
-  createCompressedStorage,
+  createCompressedPersistStorage,
   migratePersistedState,
+  serializeSaveFile,
+  setPersistPaused,
   stripTransientState,
 } from './saveFile';
+import {
+  SEASON_LAST_WEEK,
+  buildYearSummary,
+  captureSeasonSnapshot,
+  weeksRemainingInSeason,
+} from '@/engine/seasonSkip';
+import type { YearSummary } from '@/types/game';
 import { 
   GameState, 
   Club, 
@@ -166,7 +176,12 @@ interface GameStoreActions {
   exportCommunityPack: (title: string, author: string, description: string) => CommunityPack;
 
   // Progressão
-  advanceWeek: (customUserMatchResult?: CustomUserMatchResult) => void;
+  advanceWeek: (customUserMatchResult?: CustomUserMatchResult, options?: { silent?: boolean }) => void;
+  /** Simula o resto da temporada/ano de uma vez e abre o resumo do ano. */
+  simulateSeason: () => Promise<YearSummary | null>;
+  /** Pede para parar a simulação da temporada (mantém as semanas já simuladas). */
+  cancelSeasonSimulation: () => void;
+  closeYearSummaryModal: () => void;
   setRoundResultModalOpen: (open: boolean) => void;
   syncOfficialClubNames: () => void;
 
@@ -262,7 +277,18 @@ const defaultTopScorers: Record<CompetitionType, TopScorer[]> = {
 
 // Save comprimido + versionado: lógica em ./saveFile (testável). Lê save
 // antigo sem compressão e migra o formato v0 (sem version) sem perder dados.
-const compressedStorage = createCompressedStorage(() => localStorage);
+const memoryStorageFallback = {
+  getItem: () => null,
+  setItem: () => undefined,
+  removeItem: () => undefined,
+};
+const compressedStorage = createCompressedPersistStorage(() =>
+  typeof localStorage !== 'undefined' ? localStorage : memoryStorageFallback,
+);
+
+// Controle da simulação da temporada inteira (transitório, fora do save).
+let seasonSkipRunning = false;
+let seasonSkipCancelRequested = false;
 
 export const useGameStore = create<GameStore>()(
   persist(
@@ -513,6 +539,10 @@ export const useGameStore = create<GameStore>()(
 
       closePromotionModal: () => set({ promotionModalOpen: false }),
       closeSeasonSummaryModal: () => set({ seasonSummaryModalOpen: false }),
+      closeYearSummaryModal: () => set({ yearSummaryModalOpen: false }),
+      cancelSeasonSimulation: () => {
+        seasonSkipCancelRequested = true;
+      },
 
       buyLifestyleAsset: (assetId: string) => {
         const state = get();
@@ -2072,14 +2102,17 @@ export const useGameStore = create<GameStore>()(
         };
       },
 
-      advanceWeek: (customUserMatchResult?: CustomUserMatchResult) => {
+      advanceWeek: (customUserMatchResult?: CustomUserMatchResult, options?: { silent?: boolean }) => {
         const state = get();
+        // silent = simulação da temporada inteira: sem modal a cada rodada,
+        // sem coletiva/dilema novo e sem sync a cada semana (só no fim).
+        const silent = Boolean(options?.silent);
 
         // 1. CHECAGEM DE VIRADA DE TEMPORADA (Após a semana 48)
         if (state.currentWeek >= 48) {
           const { nextState } = processSeasonEnd(state);
-          set(nextState);
-          if (!state.isGuest) {
+          set(silent ? { ...nextState, seasonSummaryModalOpen: false } : nextState);
+          if (!state.isGuest && !silent) {
             get().syncWithSupabase();
           }
           return;
@@ -2499,7 +2532,7 @@ export const useGameStore = create<GameStore>()(
 
         // Gera novo evento especial para próximas rodadas se aplicável
         let nextSpecialMatchEvent: SpecialMatchEvent | undefined;
-        if (shouldTriggerSpecialEvent(nextWeek, state.specialMatchEvent?.activeWeek)) {
+        if (!silent && shouldTriggerSpecialEvent(nextWeek, state.specialMatchEvent?.activeWeek)) {
           const myClub = state.clubs[updatedPlayerProfile?.clubId || updatedManagerProfile?.clubId || ''];
           const nextFixture = state.allFixtures?.find((f) => f.week === nextWeek && (f.homeClubId === myClub?.id || f.awayClubId === myClub?.id));
           const oppClubId = nextFixture ? (nextFixture.homeClubId === myClub?.id ? nextFixture.awayClubId : nextFixture.homeClubId) : undefined;
@@ -2569,17 +2602,19 @@ export const useGameStore = create<GameStore>()(
         }
 
         // 13. COLETIVA DE IMPRENSA OBRIGATÓRIA PÓS-JOGO & DILEMAS DE CARREIRA
-        let nextPendingControversy = state.pendingControversy;
-        if (userMatch || !nextPendingControversy) {
+        // No pulo de temporada, decisões interativas não nascem no meio do
+        // caminho: a confirmação avisa que elas são puladas neste ano.
+        let nextPendingControversy = silent ? undefined : state.pendingControversy;
+        if (!silent && (userMatch || !nextPendingControversy)) {
           const answeredIds = (state.controversyHistory || []).map((h) => h.event.id);
           const unvisited = HISTORICAL_CONTROVERSIES.filter((c) => !answeredIds.includes(c.id));
           const pool = unvisited.length > 0 ? unvisited : HISTORICAL_CONTROVERSIES;
           nextPendingControversy = pool[Math.floor(Math.random() * pool.length)];
         }
 
-        let nextDilemma = state.pendingDilemma;
+        let nextDilemma = silent ? null : state.pendingDilemma;
         let updatedRecentDilemmas = state.recentDilemmaIds || [];
-        if (!nextDilemma && Math.random() < 0.5) {
+        if (!silent && !nextDilemma && Math.random() < 0.5) {
           nextDilemma = evaluateDilemmaTrigger(
             { ...state, playerProfile: updatedPlayerProfile, managerProfile: updatedManagerProfile },
             {
@@ -2615,20 +2650,143 @@ export const useGameStore = create<GameStore>()(
           seasonRivalry: updatedRivalry,
           tieredAchievements: updatedAchs,
           newsFeed: [...weeklyNews, ...state.newsFeed.slice(0, 30)],
-          promotionModalOpen: promoted ? true : state.promotionModalOpen,
+          promotionModalOpen: silent ? false : promoted ? true : state.promotionModalOpen,
           lastRoundResult: {
             week: state.currentWeek,
             userFixture: userMatch,
             otherFixtures,
           },
-          roundResultModalOpen: true,
+          roundResultModalOpen: !silent,
           lastSavedAt: new Date().toISOString(),
         });
 
         // 6. AUTO-SAVE NO SUPABASE
-        if (!state.isGuest) {
+        if (!state.isGuest && !silent) {
           get().syncWithSupabase();
         }
+      },
+
+      simulateSeason: async () => {
+        if (seasonSkipRunning) return null;
+        const startState = get();
+        if (!startState.playerProfile && !startState.managerProfile) return null;
+
+        seasonSkipRunning = true;
+        seasonSkipCancelRequested = false;
+        const before = captureSeasonSnapshot(startState);
+        const totalWeeks = weeksRemainingInSeason(startState.currentWeek);
+        let weeksSimulated = 0;
+        let matchesSimulated = 0;
+        let preEnd = startState;
+        let completedSeason = false;
+
+        // Pausa ANTES de qualquer set: serializar/comprimir o mundo inteiro
+        // leva segundos e travaria o celular a cada semana simulada.
+        setPersistPaused(true);
+
+        // Backup da carreira ANTES do pulo (mesmo lugar do backup de
+        // importação: dá para restaurar com um toque se algo der errado).
+        // Cópia crua do save já gravado: instantânea, sem re-serializar.
+        // parseSaveFile sabe ler o formato comprimido (prefixo LZ:).
+        try {
+          if (typeof localStorage !== 'undefined') {
+            const rawSave = localStorage.getItem(SAVE_STORAGE_KEY);
+            localStorage.setItem(
+              SAVE_BACKUP_KEY,
+              rawSave ||
+                serializeSaveFile(startState as unknown as Record<string, unknown>),
+            );
+          }
+        } catch {
+          /* cota cheia: a simulação segue, o save principal continua valendo */
+        }
+
+        set({
+          seasonSkipProgress: {
+            year: before.year,
+            fromWeek: before.week,
+            currentWeek: before.week,
+            totalWeeks,
+            matchesSimulated: 0,
+          },
+          roundResultModalOpen: false,
+          promotionModalOpen: false,
+        });
+        try {
+          let guard = 0;
+          while (get().seasonYear === before.year && guard < SEASON_LAST_WEEK + 4) {
+            if (seasonSkipCancelRequested) break;
+            guard += 1;
+
+            const stateBeforeWeek = get();
+            const playedBefore = (stateBeforeWeek.allFixtures || []).filter((f) => f.isPlayed).length;
+            // Estado com a tabela final, antes da virada apagar o ano.
+            if (stateBeforeWeek.currentWeek >= SEASON_LAST_WEEK) {
+              preEnd = stateBeforeWeek;
+            }
+            get().advanceWeek(undefined, { silent: true });
+            const stateAfterWeek = get();
+            const playedAfter = (stateAfterWeek.allFixtures || []).filter((f) => f.isPlayed).length;
+            if (stateAfterWeek.seasonYear === before.year) {
+              weeksSimulated += 1;
+              matchesSimulated += Math.max(0, playedAfter - playedBefore);
+              preEnd = stateAfterWeek;
+            } else {
+              completedSeason = true;
+              weeksSimulated += 1; // a semana da virada também foi pulada
+            }
+
+            // Progresso + respiro para a UI (celular não trava): 2 semanas
+            // por vez e cede a thread entre os blocos.
+            if (weeksSimulated % 2 === 0 || completedSeason) {
+              set({
+                seasonSkipProgress: {
+                  year: before.year,
+                  fromWeek: before.week,
+                  currentWeek: Math.min(SEASON_LAST_WEEK, get().currentWeek),
+                  totalWeeks,
+                  matchesSimulated,
+                },
+              });
+              await new Promise((resolve) => setTimeout(resolve, 0));
+            }
+          }
+          completedSeason = completedSeason || get().seasonYear !== before.year;
+        } catch (error) {
+          // Erro no meio: mantém as semanas já simuladas, salva e avisa.
+          console.error('Erro ao simular a temporada:', error);
+          setPersistPaused(false);
+          seasonSkipRunning = false;
+          set({ seasonSkipProgress: null, lastSavedAt: new Date().toISOString() });
+          return null;
+        }
+
+        const after = get();
+        const summary = buildYearSummary({
+          before,
+          preEnd: completedSeason ? preEnd : after,
+          after,
+          weeksSimulated,
+          matchesSimulated,
+          completedSeason,
+        });
+
+        setPersistPaused(false);
+        seasonSkipRunning = false;
+        set({
+          seasonSkipProgress: null,
+          lastYearSummary: summary,
+          yearSummaryModalOpen: true,
+          seasonSummaryModalOpen: false,
+          roundResultModalOpen: false,
+          promotionModalOpen: false,
+          lastSavedAt: new Date().toISOString(),
+        });
+
+        if (!after.isGuest) {
+          get().syncWithSupabase();
+        }
+        return summary;
       },
 
       syncWithSupabase: async () => {
@@ -3709,7 +3867,7 @@ export const useGameStore = create<GameStore>()(
       // Só dados da carreira vão para o disco: actions e flags de modal
       // aberto ficam de fora (antes as flags vazavam para o save).
       partialize: (state) => stripTransientState(state as unknown as Record<string, unknown>) as Partial<GameStore>,
-      storage: createJSONStorage(() => compressedStorage),
+      storage: compressedStorage,
     }
   )
 );

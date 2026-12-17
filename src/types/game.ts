@@ -1005,6 +1005,98 @@ export interface GameState {
   transferWindowStatus?: TransferWindowStatus; // Status da janela de transferências ('open' | 'closed')
   familyNameInput?: string;   // Para o modal de escolher nome do filho
   lastSavedAt?: string;
+  /** Resumo rico do ano simulado de uma vez (botão "Simular temporada"). */
+  lastYearSummary?: YearSummary;
+  /** Transitório: modal do resumo do ano aberto (não persiste). */
+  yearSummaryModalOpen?: boolean;
+  /** Transitório: progresso da simulação da temporada (não persiste). */
+  seasonSkipProgress?: SeasonSkipProgress | null;
+}
+
+/** Progresso transitório da simulação da temporada inteira. */
+export interface SeasonSkipProgress {
+  year: number;
+  fromWeek: number;
+  currentWeek: number;
+  totalWeeks: number;
+  matchesSimulated: number;
+}
+
+/**
+ * Informações daquele ano: resumo gerado ao pular/simular a temporada
+ * inteira (ou ao parar no meio). Tudo derivado do estado real do jogo —
+ * posição, números do atleta/treinador, evolução, prêmios e destaques.
+ */
+export interface YearSummary {
+  year: number;
+  nextYear?: number;
+  fromWeek: number;
+  toWeek: number;
+  weeksSimulated: number;
+  matchesSimulated: number;
+  /** true quando a temporada fechou e o ano virou; false se parou no meio. */
+  completedSeason: boolean;
+  mode: 'player' | 'manager';
+  club: {
+    id?: string;
+    name: string;
+    divisionBefore?: Division;
+    divisionAfter?: Division;
+    position?: number;
+    points?: number;
+    wins?: number;
+    draws?: number;
+    losses?: number;
+    goalsFor?: number;
+    goalsAgainst?: number;
+    /** Ex.: "Campeão", "Acesso garantido", "Rebaixado", "Permaneceu". */
+    outcome?: string;
+  };
+  player?: {
+    name: string;
+    matches: number;
+    goals: number;
+    assists: number;
+    yellowCards: number;
+    redCards: number;
+    averageRating?: number;
+    overallBefore: number;
+    overallAfter: number;
+    ageBefore: number;
+    ageAfter: number;
+    bankDelta: number;
+    promotedToSenior: boolean;
+    squadStatus?: SquadRoleStatus;
+    attributeDeltas: { key: string; label: string; delta: number }[];
+  };
+  manager?: {
+    name: string;
+    matches: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    boardConfidenceBefore: number;
+    boardConfidenceAfter: number;
+  };
+  trophiesWon: string[];
+  champions?: {
+    serieA: string;
+    serieB: string;
+    serieC: string;
+    serieD: string;
+    copa: string;
+    sub20: string;
+  };
+  promoted?: Record<string, string[]>;
+  relegated?: Record<string, string[]>;
+  awards?: {
+    worldBest?: string;
+    bestManager?: string;
+    bestYouth?: string;
+    userWonAward?: string;
+  };
+  topScorers: { playerName: string; clubName: string; goals: number; assists: number }[];
+  transferOffer?: string;
 }
 
 export interface OnlineStats {

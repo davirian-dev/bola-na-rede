@@ -35,6 +35,8 @@ const TRANSIENT_KEYS = [
   'seasonSummaryModalOpen',
   'nationalTeamModalOpen',
   'roundResultModalOpen',
+  'yearSummaryModalOpen',
+  'seasonSkipProgress',
 ] as const;
 
 type UnknownRecord = Record<string, unknown>;
@@ -106,6 +108,48 @@ export interface StorageLike {
   removeItem: (key: string) => void;
 }
 
+/**
+ * Pausa temporária da gravação do persist. Usada ao simular a temporada
+ * inteira: sem isso, cada uma das ~48 semanas serializaria e comprimiria
+ * o mundo inteiro (MBs) no localStorage, travando o celular. Quem pausa
+ * é responsável por despausar e forçar uma gravação final.
+ */
+let persistPaused = false;
+export function setPersistPaused(paused: boolean): void {
+  persistPaused = paused;
+}
+export function isPersistPaused(): boolean {
+  return persistPaused;
+}
+
+/**
+ * Storage do zustand/persist recebendo o objeto (não a string): permite
+ * pular a serialização inteira enquanto pausado. Com createJSONStorage, o
+ * JSON.stringify do mundo todo acontecia ANTES do setItem — pausar só a
+ * gravação não economizava nada na simulação da temporada.
+ */
+export function createCompressedPersistStorage(getStorage: () => StorageLike) {
+  const stringStorage = createCompressedStorage(getStorage);
+  return {
+    getItem: (name: string): { state: unknown; version?: number } | null => {
+      const raw = stringStorage.getItem(name);
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw) as { state: unknown; version?: number };
+      } catch {
+        return null;
+      }
+    },
+    setItem: (name: string, value: { state: unknown; version?: number }): void => {
+      if (persistPaused) return;
+      stringStorage.setItem(name, JSON.stringify(value));
+    },
+    removeItem: (name: string): void => {
+      stringStorage.removeItem(name);
+    },
+  };
+}
+
 export function createCompressedStorage(getStorage: () => StorageLike) {
   return {
     getItem: (name: string): string | null => {
@@ -128,6 +172,7 @@ export function createCompressedStorage(getStorage: () => StorageLike) {
       return null;
     },
     setItem: (name: string, value: string): void => {
+      if (persistPaused) return;
       const storage = getStorage();
       try {
         storage.setItem(name, 'LZ:' + LZString.compressToUTF16(value));
@@ -279,9 +324,19 @@ export function parseSaveFile(text: string): ParseSaveResult {
     return { ok: false, error: 'Arquivo grande demais para ser um save do Bola na Rede.' };
   }
 
+  // Backup local gravado como cópia crua do persist vem comprimido (LZ:).
+  let jsonText = text;
+  if (jsonText.startsWith('LZ:')) {
+    const decompressed = LZString.decompressFromUTF16(jsonText.slice(3));
+    if (!decompressed) {
+      return { ok: false, error: 'Este backup está corrompido. Sua carreira atual não foi alterada.' };
+    }
+    jsonText = decompressed;
+  }
+
   let parsed: unknown;
   try {
-    parsed = JSON.parse(text);
+    parsed = JSON.parse(jsonText);
   } catch {
     return {
       ok: false,
