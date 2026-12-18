@@ -71,6 +71,28 @@
   }
 }
 
+/* Rede de segurança mobile (360–430px): nenhum filho flex/grid pode
+   expandir a coluna além da tela e ser cortado na direita. Utilitários
+   min-w-* continuam vencendo pela especificidade da classe. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+*,
+*::before,
+*::after {
+  min-width: 0;
+}
+
+img,
+video,
+canvas,
+svg {
+  max-width: 100%;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);

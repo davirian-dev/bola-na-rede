@@ -11,6 +11,7 @@
 import React, { useState } from 'react';
 import { BookOpen, Check, Flag, Mic, Star, Target, X } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 import {
   CAREER_CHAPTERS,
   RELATIONSHIP_EFFECTS,
@@ -264,6 +265,8 @@ export function InterviewModal() {
   const answerInterview = useGameStore((s) => s.answerInterview);
   const dismissInterview = useGameStore((s) => s.dismissInterview);
   const [feedback, setFeedback] = useState<string | null>(null);
+  // Escape/voltar = sair sem declarar (mesmo efeito do botão X).
+  useModalDismiss(Boolean(interview), () => { dismissInterview(); setFeedback(null); });
 
   if (!interview) return null;
 

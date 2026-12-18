@@ -62,14 +62,14 @@ export default function CalendarioPage() {
   });
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-zinc-950 text-zinc-100 flex flex-col font-sans">
       <AppHeader />
       <GuestBanner />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col md:flex-row pb-24 md:pb-8">
+      <div className="flex-1 max-w-7xl w-full min-w-0 mx-auto flex flex-col md:flex-row pb-24 md:pb-8">
         <DesktopSidebar />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
+        <main className="flex-1 min-w-0 p-4 md:p-6 lg:p-8 space-y-6">
           {/* Topo do Calendário */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-zinc-900/60 p-5 rounded-2xl border border-zinc-800/80 backdrop-blur-sm">
             <div>

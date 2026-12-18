@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { ClubBadge } from '@/components/game/ClubBadge';
@@ -30,6 +32,7 @@ export function RoundResultModal({
   onClose,
   onOpenControversy,
 }: RoundResultModalProps) {
+  useModalDismiss(isOpen, onClose);
   const lastRoundResult = useGameStore((s) => s.lastRoundResult);
   const clubs = useGameStore((s) => s.clubs);
   const playerProfile = useGameStore((s) => s.playerProfile);

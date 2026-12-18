@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { useGameStore } from '@/store/gameStore';
 import { CustomUserMatchResult, TrainingFocus } from '@/types/game';
 import { useIsMounted } from '@/hooks/useIsMounted';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
@@ -210,6 +211,11 @@ export default function DashboardPage() {
   const [isCardGeneratorOpen, setIsCardGeneratorOpen] = useState(false);
   const [isTutorialOpen, setIsTutorialOpen] = useState(false);
 
+  // Fila de modais inline: Escape/voltar fecham só o topo (ver lib/modalStack).
+  useModalDismiss(Boolean(promotionModalOpen), closePromotionModal);
+  useModalDismiss(Boolean(seasonSummaryModalOpen && lastSeasonSummary), closeSeasonSummaryModal);
+  useModalDismiss(isTrainingModalOpen, () => setIsTrainingModalOpen(false));
+
   useEffect(() => {
     if (!mounted) return;
     
@@ -328,14 +334,14 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-background text-foreground flex flex-col">
       <GuestBanner />
       <AppHeader />
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden min-w-0 w-full max-w-full">
         <DesktopSidebar />
 
-        <main className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 pb-24 md:pb-8 max-w-6xl mx-auto w-full space-y-6">
+        <main className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 py-6 pb-24 md:pb-8 max-w-6xl mx-auto w-full space-y-6">
           {mode === 'manager' && managerProfile?.dismissed && (
             <div className="p-4 rounded-2xl bg-red-500/10 border-2 border-red-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -358,8 +364,49 @@ export default function DashboardPage() {
               <p className="text-xs text-muted-foreground mt-0.5">{managerProfile.boardWarning}</p>
             </div>
           )}
+          {/* CTA JOGAR no topo (mobile): próximo confronto sem rolar a tela */}
+          <div className="md:hidden rounded-2xl bg-card border-2 border-emerald-500/50 p-4 space-y-3 shadow-lg shadow-emerald-950/30">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
+                {currentWeek > 48 ? 'Fim da temporada' : `Semana ${currentWeek} de 48 • ${seasonYear}`}
+              </span>
+              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+                Próximo jogo
+              </span>
+            </div>
+            <p className="font-display text-base font-black text-foreground leading-tight">
+              {homeClub?.name || currentClub?.name || 'Seu clube'}
+              <span className="text-emerald-400 mx-1.5">×</span>
+              {awayClub?.name || 'Adversário'}
+            </p>
+            {currentWeek > 48 ? (
+              <button
+                type="button"
+                onClick={handleAdvanceWeek}
+                disabled={advancing}
+                className="w-full min-h-14 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg cursor-pointer disabled:opacity-50"
+              >
+                <Trophy className="w-5 h-5" />
+                Encerrar temporada e ver campeões
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  playWhistle();
+                  setIsLiveMatchOpen(true);
+                }}
+                className="w-full min-h-14 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 text-zinc-950 font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 transition-transform active:scale-95 cursor-pointer"
+              >
+                <span className="text-lg" aria-hidden>⚽</span>
+                JOGAR
+                <ChevronRight className="w-5 h-5 stroke-[3]" />
+              </button>
+            )}
+          </div>
+
           {/* Navegação Rápida de Abas do Dashboard */}
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar border-b border-border text-xs font-bold">
+          <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain snap-x pb-2 border-b border-border text-xs font-bold max-w-full" aria-label="Abas do painel (deslize para ver mais)">
             <button
               onClick={() => setActiveTab('overview')}
               className={`py-2 px-3.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
@@ -510,7 +557,7 @@ export default function DashboardPage() {
               <CareerStoryPanel />
 
               {/* Card Destaque: Perfil do Personagem */}
-              <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-card via-card to-emerald-950/20 border border-border shadow-md relative overflow-hidden">
+              <div className="w-full max-w-full p-4 sm:p-6 rounded-2xl bg-gradient-to-br from-card via-card to-emerald-950/20 border border-border shadow-md relative overflow-hidden">
                 <div className="absolute right-0 top-0 bottom-0 w-1/3 opacity-10 pointer-events-none">
                   <Image
                     src="/images/field-pattern.svg"
@@ -521,9 +568,9 @@ export default function DashboardPage() {
                   />
                 </div>
 
-                <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
+                <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 min-w-0">
                   {/* Identidade com Avatar SVG e Escudos */}
-                  <div className="flex items-center gap-3 sm:gap-4">
+                  <div className="flex flex-wrap items-center gap-3 sm:gap-4 min-w-0 w-full">
                     {/* Avatar Gráfico Personalizável */}
                     <div 
                       className="relative group cursor-pointer shrink-0" 
@@ -554,9 +601,9 @@ export default function DashboardPage() {
                       />
                     )}
 
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-2xl sm:text-3xl font-black text-foreground">
+                    <div className="min-w-0 flex-1 basis-44">
+                      <div className="flex flex-wrap items-center gap-2 min-w-0">
+                        <h2 className="font-display text-xl min-[400px]:text-2xl sm:text-3xl font-black text-foreground break-words">
                           {mode === 'player' ? playerProfile?.name : managerProfile?.name}
                         </h2>
                         {mode === 'player' && playerProfile && (
@@ -655,7 +702,7 @@ export default function DashboardPage() {
                         )}
                       </div>
 
-                      <p className="text-xs text-muted-foreground flex items-center gap-2 mt-0.5">
+                      <p className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
                         <span>{currentClub?.name}</span>
                         <span>•</span>
                         <span>{currentClub ? DIVISION_LABEL[currentClub.division] : ''}</span>

@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
@@ -95,6 +96,7 @@ export default function DesafiosPage() {
   const router = useRouter();
   const [completedScenarios, setCompletedScenarios] = useState<string[]>([]);
   const [activeModalScenario, setActiveModalScenario] = useState<ScenarioDef | null>(null);
+  useModalDismiss(Boolean(activeModalScenario), () => setActiveModalScenario(null));
 
   const handleStartScenario = (scenario: ScenarioDef) => {
     setActiveModalScenario(scenario);
@@ -108,13 +110,13 @@ export default function DesafiosPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-background text-foreground flex flex-col">
       <AppHeader />
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden min-w-0 w-full max-w-full">
         <DesktopSidebar />
 
-        <main className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 pb-24 md:pb-8 max-w-5xl mx-auto w-full space-y-6">
+        <main className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 py-6 pb-24 md:pb-8 max-w-5xl mx-auto w-full space-y-6">
           
           {/* Header da Página */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-border">

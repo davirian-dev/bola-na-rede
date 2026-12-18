@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { X, Play, RotateCcw, CheckCircle2, AlertTriangle } from 'lucide-react';
@@ -120,6 +122,7 @@ export const TacticalBoardMinigame: React.FC<TacticalBoardMinigameProps> = ({
   opponentOverall,
   onCompleted,
 }) => {
+  useModalDismiss(isOpen, onClose);
   const { updateManagerTacticalFamiliarity } = useGameStore() as {
     updateManagerTacticalFamiliarity?: (bonus: number) => void;
   };

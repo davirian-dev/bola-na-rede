@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { ChevronRight, ChevronLeft, X } from 'lucide-react';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 interface QuickTutorialProps {
   forceOpen?: boolean;
@@ -55,6 +56,8 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
     }
     if (onClose) onClose();
   };
+
+  useModalDismiss(isOpen, handleDismiss);
 
   const handleNext = () => {
     if (currentStep < STEPS.length - 1) {

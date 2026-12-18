@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Shield, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
@@ -31,6 +33,7 @@ export function NSSDefenseMinigame({
   opponentOverall,
   matchInfo,
 }: NSSDefenseMinigameProps) {
+  useModalDismiss(Boolean(onClose), () => onClose?.());
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const balance = useMinigameBalance({

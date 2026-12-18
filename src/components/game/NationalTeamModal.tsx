@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { evaluateCallUp, nextNationalFixture } from '@/engine/nationalTeam';
@@ -22,6 +24,7 @@ interface NationalTeamModalProps {
  * caps/gols; quem não atingiu o nível vê o requisito exato — sem bônus fake.
  */
 export function NationalTeamModal({ isOpen, onClose, tier }: NationalTeamModalProps) {
+  useModalDismiss(isOpen, onClose);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);
   const mode = useGameStore((s) => s.mode);

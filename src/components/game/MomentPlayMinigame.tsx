@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 // ==============================================================================
 // BOLA NA REDE — LANCE DECISIVO COM FÍSICA (Onda A)
 // Chutes/passes com física determinística, continuidade/combo e deslize
@@ -174,6 +176,7 @@ export function MomentPlayMinigame({
   onResult,
   onClose,
 }: MomentPlayMinigameProps) {
+  useModalDismiss(Boolean(onClose), () => onClose?.());
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const graphicsQuality = useGameStore((s) => s.graphicsQuality ?? 'auto');
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);

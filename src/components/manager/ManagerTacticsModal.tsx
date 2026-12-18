@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { TacticalFormation, ManagerTacticsPhilosophy, Player, Position } from '@/types/game';
@@ -93,6 +95,7 @@ const FORMATION_COORDINATES: Record<TacticalFormation, { role: Position; x: numb
 };
 
 export const ManagerTacticsModal: React.FC<ManagerTacticsModalProps> = ({ isOpen, onClose }) => {
+  useModalDismiss(isOpen, onClose);
   const {
     clubs,
     managerProfile,

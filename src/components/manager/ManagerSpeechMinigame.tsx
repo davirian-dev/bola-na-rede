@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useEffect, useRef } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { X, Mic, Volume2, Sparkles, RotateCcw } from 'lucide-react';
@@ -51,6 +53,7 @@ export const ManagerSpeechMinigame: React.FC<ManagerSpeechMinigameProps> = ({
   opponentOverall,
   onCompleted,
 }) => {
+  useModalDismiss(isOpen, onClose);
   const { updateManagerMorale } = useGameStore() as {
     updateManagerMorale?: (gain: number) => void;
   };

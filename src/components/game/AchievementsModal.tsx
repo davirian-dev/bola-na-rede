@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { AchievementTier } from '@/types/game';
@@ -14,6 +16,7 @@ interface AchievementsModalProps {
 }
 
 export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
+  useModalDismiss(isOpen, onClose);
   const tieredAchievements = useGameStore((s) => s.tieredAchievements) || INITIAL_TIERED_ACHIEVEMENTS;
   const claimReward = useGameStore((s) => s.claimTieredAchievementReward);
   const unlockedLegendCardIds = useGameStore((s) => s.unlockedLegendCardIds) || [];

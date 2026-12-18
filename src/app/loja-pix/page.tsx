@@ -73,14 +73,14 @@ function whatsappOrderUrl(pkg: ShopPackage): string {
 
 export default function LojaPixPage() {
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-zinc-950 text-zinc-100 flex flex-col font-sans">
       <AppHeader />
       <GuestBanner />
 
-      <div className="flex-1 max-w-7xl w-full mx-auto flex flex-col md:flex-row pb-24 md:pb-8">
+      <div className="flex-1 max-w-7xl w-full min-w-0 mx-auto flex flex-col md:flex-row pb-24 md:pb-8">
         <DesktopSidebar />
 
-        <main className="flex-1 p-4 md:p-6 lg:p-8 space-y-6">
+        <main className="flex-1 min-w-0 p-4 md:p-6 lg:p-8 space-y-6">
           {/* Topo da Loja */}
           <div className="bg-gradient-to-r from-emerald-950/40 via-zinc-900 to-zinc-900 p-6 rounded-2xl border border-emerald-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
             <div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useEffect, useRef } from 'react';
 import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
@@ -105,6 +107,7 @@ export function LiveMatchModal({
   awayClub,
   onFinishMatch,
 }: LiveMatchModalProps) {
+  useModalDismiss(isOpen, onClose);
   const mode = useGameStore((s) => s.mode);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);

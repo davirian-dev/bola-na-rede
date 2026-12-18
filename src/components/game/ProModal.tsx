@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '@/store/gameStore';
@@ -64,6 +66,7 @@ const PRO_FEATURES = [
 ];
 
 export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
+  useModalDismiss(isOpen, onClose);
   const planTier = useGameStore((s) => s.planTier);
   const setPlanTier = useGameStore((s) => s.setPlanTier);
   const syncWithSupabase = useGameStore((s) => s.syncWithSupabase);

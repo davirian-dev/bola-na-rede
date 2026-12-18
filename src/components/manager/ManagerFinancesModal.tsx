@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { DollarSign, Landmark, Building2, Briefcase, X, Shield, Check } from 'lucide-react';
@@ -10,6 +12,7 @@ interface ManagerFinancesModalProps {
 }
 
 export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOpen, onClose }) => {
+  useModalDismiss(isOpen, onClose);
   const {
     clubs,
     managerProfile,

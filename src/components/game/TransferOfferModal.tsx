@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React from 'react';
 import Image from 'next/image';
 import confetti from 'canvas-confetti';
@@ -24,6 +26,7 @@ interface TransferOfferModalProps {
 }
 
 export function TransferOfferModal({ isOpen, onClose }: TransferOfferModalProps) {
+  useModalDismiss(isOpen, onClose);
   const pendingTransferOffer = useGameStore((s) => s.pendingTransferOffer);
   const acceptTransferOffer = useGameStore((s) => s.acceptTransferOffer);
   const rejectTransferOffer = useGameStore((s) => s.rejectTransferOffer);

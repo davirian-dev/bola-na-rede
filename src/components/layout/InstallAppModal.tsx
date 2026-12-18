@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { 
@@ -25,6 +27,7 @@ interface InstallAppModalProps {
 }
 
 export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
+  useModalDismiss(isOpen, onClose);
   const { isInstallable, isInstalled, isIOS, isStandalone, promptInstall } = usePWAInstall();
   const mounted = useIsMounted();
   const appUrl = mounted ? window.location.origin : 'https://bolanarede.davirian.live';

@@ -1,4 +1,6 @@
 'use client';
+
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 // Treinador profundo: treino semanal, coletiva, base/olheiro e estádio evolutivo.
 import React, { useMemo, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
@@ -10,6 +12,7 @@ import {
 const fmt = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
 export function ManagerDeepModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+  useModalDismiss(isOpen, onClose);
   const manager = useGameStore((s) => s.managerProfile);
   const clubs = useGameStore((s) => s.clubs);
   const currentWeek = useGameStore((s) => s.currentWeek);

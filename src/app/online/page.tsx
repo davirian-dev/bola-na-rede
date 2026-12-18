@@ -185,14 +185,14 @@ export default function OnlineModePage() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-background text-foreground flex flex-col">
       <GuestBanner />
       <AppHeader />
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden min-w-0 w-full max-w-full">
         <DesktopSidebar />
 
-        <main className="flex-1 overflow-y-auto px-4 lg:px-8 py-6 pb-24 md:pb-8 max-w-5xl mx-auto w-full space-y-6">
+        <main className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 py-6 pb-24 md:pb-8 max-w-5xl mx-auto w-full space-y-6">
           {/* Toast de Feedback */}
           {syncToast && (
             <div className={`p-4 rounded-2xl border flex items-center justify-between gap-3 text-xs font-bold animate-in slide-in-from-top duration-200 ${
@@ -724,7 +724,7 @@ export default function OnlineModePage() {
                     { name: 'Lucas "Muralha"', club: 'Flamengo', val: 'R$ 25,00', icon: '⚡' },
                     { name: 'Gabriel Santos', club: 'Palmeiras', val: 'R$ 50,00', icon: '👑' },
                     { name: 'Matheus R.', club: 'Corinthians', val: 'R$ 10,00', icon: '⚽' },
-                    { name: 'Davi Gabriel', club: 'Real Madrid', val: 'R$ 50,00', icon: '🏆' },
+                    { name: 'Rafael T.', club: 'Real Madrid', val: 'R$ 50,00', icon: '🏆' },
                   ].map((sup, idx) => (
                     <div key={idx} className="p-3 rounded-2xl bg-secondary/40 border border-border flex items-center gap-2.5">
                       <span className="text-xl">{sup.icon}</span>

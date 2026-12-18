@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { Flame, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
@@ -44,6 +46,7 @@ export function NSSFreeKickMinigame({
   opponentOverall,
   matchInfo,
 }: NSSFreeKickMinigameProps) {
+  useModalDismiss(Boolean(onClose), () => onClose?.());
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const balance = useMinigameBalance({
     division: divisionOverride,

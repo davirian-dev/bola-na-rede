@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { ClubBadge } from '@/components/game/ClubBadge';
@@ -25,6 +27,7 @@ interface CareerShareCardModalProps {
 }
 
 export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalProps) {
+  useModalDismiss(isOpen, onClose);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);
   const clubs = useGameStore((s) => s.clubs);

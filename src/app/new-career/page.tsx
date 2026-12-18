@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { 
   Position, 
   PlayerStyle, 
@@ -93,6 +94,9 @@ export default function NewCareerPage() {
   const [playerSubStep, setPlayerSubStep] = useState<'profile' | 'playstyle_club'>('profile');
   const [chosenMode, setChosenMode] = useState<'player' | 'manager'>('player');
   const [isProModalOpen, setIsProModalOpen] = useState(false);
+  // Confirmação antes de sobrescrever uma carreira já salva neste aparelho.
+  const [overwriteConfirm, setOverwriteConfirm] = useState<string | null>(null);
+  useModalDismiss(Boolean(overwriteConfirm), () => setOverwriteConfirm(null));
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [avatar, setAvatar] = useState<CharacterAvatar>({
     skinTone: '#c68b59',
@@ -106,8 +110,9 @@ export default function NewCareerPage() {
   // -------------------------------------------------------------
   // FORMULÁRIO DO JOGADOR
   // -------------------------------------------------------------
-  const [playerName, setPlayerName] = useState('Davi Gabriel');
-  const [playerNickname, setPlayerNickname] = useState('Davi');
+  // Nome começa vazio: quem joga coloca o próprio nome (nada pré-preenchido).
+  const [playerName, setPlayerName] = useState('');
+  const [playerNickname, setPlayerNickname] = useState('');
   const [playerAge, setPlayerAge] = useState<number>(17);
   const [playerPosition, setPlayerPosition] = useState<Position>('PE');
   const [playerStyle, setPlayerStyle] = useState<PlayerStyle>('artilheiro');
@@ -132,7 +137,7 @@ export default function NewCareerPage() {
   // -------------------------------------------------------------
   // FORMULÁRIO DO TREINADOR
   // -------------------------------------------------------------
-  const [managerName, setManagerName] = useState('Professor Rian');
+  const [managerName, setManagerName] = useState('');
   const [managerAge, setManagerAge] = useState<number>(38);
   const [managerArchetype, setManagerArchetype] = useState<ManagerArchetype>('strategist');
   const [managerPhilosophy, setManagerPhilosophy] = useState<ManagerTacticsPhilosophy>('attacking');
@@ -476,11 +481,28 @@ export default function NewCareerPage() {
     setSelectedDivisionTab(club.division);
   };
 
-  const handleCreateCareer = async () => {
+  const handleCreateCareer = async (forceOverwrite = false) => {
     if (selectedClub && isClubLockedForPlan(selectedClub)) {
       setIsProModalOpen(true);
       return;
     }
+    if (!forceOverwrite) {
+      // Lê o estado atual da store (já hidratado) pra não apagar carreira
+      // existente sem a pessoa confirmar vendo o que vai perder.
+      const s = useGameStore.getState();
+      const existing = s.playerProfile || s.managerProfile;
+      if (existing) {
+        const clubName = s.clubs[existing.clubId]?.name;
+        const who = s.playerProfile
+          ? `${s.playerProfile.nickname || s.playerProfile.name} (jogador)`
+          : `${s.managerProfile?.name} (treinador)`;
+        setOverwriteConfirm(
+          `${who}${clubName ? ` no ${clubName}` : ''} — temporada ${s.seasonYear}, semana ${s.currentWeek} de 48.`
+        );
+        return;
+      }
+    }
+    setOverwriteConfirm(null);
     if (chosenMode === 'player') {
       const finalNumber = autoJerseyNumber
         ? (playerPosition === 'GOL' ? 1 :
@@ -495,8 +517,8 @@ export default function NewCareerPage() {
         : jerseyNumber;
 
       startPlayerCareer({
-        name: playerName.trim() || 'Davi Gabriel',
-        nickname: playerNickname.trim() || 'Davi',
+        name: playerName.trim() || 'Jogador',
+        nickname: playerNickname.trim() || playerName.trim().split(' ')[0] || 'Craque',
         age: playerAge,
         position: playerPosition,
         style: playerStyle,
@@ -648,10 +670,10 @@ export default function NewCareerPage() {
   ];
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-background text-foreground flex flex-col">
       <AppHeader />
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
+      <main className="flex-1 min-w-0 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
         {/* ============================================================ */}
         {/* ETAPA 1: ESCOLHA DE MODO DE CARREIRA */}
         {/* ============================================================ */}
@@ -803,7 +825,7 @@ export default function NewCareerPage() {
                         type="text"
                         value={playerName}
                         onChange={(e) => setPlayerName(e.target.value)}
-                        placeholder="Ex: Davi Gabriel"
+                        placeholder="Ex: Gabriel Silva"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     </div>
@@ -817,7 +839,7 @@ export default function NewCareerPage() {
                           type="text"
                           value={playerNickname}
                           onChange={(e) => setPlayerNickname(e.target.value)}
-                          placeholder="Ex: Davi"
+                          placeholder="Ex: Biel"
                           className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                       </div>
@@ -1608,7 +1630,7 @@ export default function NewCareerPage() {
                     {/* Botão Oficial de Iniciar Carreira */}
                     <button
                       type="button"
-                      onClick={handleCreateCareer}
+                      onClick={() => handleCreateCareer()}
                       className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-transform active:scale-95 cursor-pointer mt-4"
                     >
                       <Zap className="w-4 h-4 fill-current" />
@@ -1637,7 +1659,7 @@ export default function NewCareerPage() {
                         type="text"
                         value={managerName}
                         onChange={(e) => setManagerName(e.target.value)}
-                        placeholder="Ex: Professor Rian"
+                        placeholder="Ex: Professor Carlos"
                         className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     </div>
@@ -2058,7 +2080,7 @@ export default function NewCareerPage() {
 
                     <button
                       type="button"
-                      onClick={handleCreateCareer}
+                      onClick={() => handleCreateCareer()}
                       className="w-full py-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-transform active:scale-95 cursor-pointer mt-4"
                     >
                       <Zap className="w-4 h-4 fill-current" />
@@ -2072,6 +2094,51 @@ export default function NewCareerPage() {
         )}
       </main>
 
+      {/* Confirmação: já existe carreira salva neste aparelho */}
+      {overwriteConfirm && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="overwrite-title"
+            aria-describedby="overwrite-desc"
+            className="bg-card border-2 border-amber-500/60 rounded-3xl p-6 max-w-md w-full shadow-2xl space-y-4"
+          >
+            <h2 id="overwrite-title" className="font-display text-lg font-black text-foreground">
+              Apagar a carreira atual e começar outra?
+            </h2>
+            <p id="overwrite-desc" className="text-sm text-muted-foreground leading-relaxed">
+              Você já tem uma carreira salva neste aparelho: <strong className="text-foreground">{overwriteConfirm}</strong>{' '}
+              Começar uma nova <strong className="text-foreground">apaga essa carreira</strong> e não dá pra desfazer.
+              Se quiser guardar, volte ao painel e exporte o backup antes.
+            </p>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => router.push('/dashboard')}
+                className="w-full min-h-12 py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm cursor-pointer"
+              >
+                Continuar minha carreira atual
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCreateCareer(true)}
+                className="w-full min-h-12 py-3 px-4 rounded-xl bg-red-500/15 border border-red-500/50 text-red-400 font-black text-sm cursor-pointer"
+              >
+                Apagar e começar do zero
+              </button>
+              <button
+                type="button"
+                onClick={() => setOverwriteConfirm(null)}
+                className="w-full min-h-11 py-2.5 px-4 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-foreground font-bold text-sm cursor-pointer"
+              >
+                Voltar e pensar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Modal PRO Esportivo */}
       <ProModal
         isOpen={isProModalOpen}
@@ -2084,7 +2151,7 @@ export default function NewCareerPage() {
         onClose={() => setIsAvatarModalOpen(false)}
         initialAvatar={avatar}
         onSave={(newAvatar) => setAvatar(newAvatar)}
-        characterName={chosenMode === 'player' ? (playerNickname || playerName || 'Davi') : (managerName || 'Professor Rian')}
+        characterName={chosenMode === 'player' ? (playerNickname || playerName || 'Craque') : (managerName || 'Treinador')}
         clubName={selectedClub?.name || 'Clube Profissional'}
         clubPrimaryColor={selectedClub?.primaryColor}
         clubSecondaryColor={selectedClub?.secondaryColor}

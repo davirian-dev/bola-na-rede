@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { weeksRemainingInSeason } from '@/engine/seasonSkip';
 import { DIVISION_LABEL } from '@/data/divisionTabs';
 import { buildWhatsAppShareUrl } from '@/lib/shareResult';
@@ -61,6 +62,9 @@ export function SimulateSeasonButton({ className }: { className?: string }) {
   const cancelSeasonSimulation = useGameStore((s) => s.cancelSeasonSimulation);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Escape/voltar: fecha a confirmação; durante a simulação, para aqui.
+  useModalDismiss(confirmOpen, () => setConfirmOpen(false));
+  useModalDismiss(Boolean(progress), cancelSeasonSimulation);
 
   const remaining = weeksRemainingInSeason(currentWeek);
   const running = Boolean(progress);
@@ -247,6 +251,7 @@ export function YearSummaryModal() {
   const open = useGameStore((s) => s.yearSummaryModalOpen);
   const summary = useGameStore((s) => s.lastYearSummary);
   const close = useGameStore((s) => s.closeYearSummaryModal);
+  useModalDismiss(Boolean(open && summary), close);
 
   if (!open || !summary) return null;
 

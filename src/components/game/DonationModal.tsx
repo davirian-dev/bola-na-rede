@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '@/store/gameStore';
@@ -25,6 +27,7 @@ interface DonationModalProps {
 }
 
 export function DonationModal({ isOpen, onClose }: DonationModalProps) {
+  useModalDismiss(isOpen, onClose);
   const planTier = useGameStore((s) => s.planTier);
 
   const [copiedKey, setCopiedKey] = useState(false);

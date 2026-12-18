@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { sound } from '@/lib/soundEffects';
 import { Shield } from 'lucide-react';
@@ -46,6 +48,7 @@ export function GoalkeeperMinigame({
   onResult,
   onCancel,
 }: GoalkeeperMinigameProps) {
+  useModalDismiss(true, onCancel);
   const balance = useMinigameBalance({
     division: divisionOverride,
     opponentOverall,

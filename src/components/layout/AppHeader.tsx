@@ -52,9 +52,9 @@ export function AppHeader() {
   const currentClub = activeClubId ? clubs[activeClubId] : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/75 px-4 lg:px-6 py-2.5 flex items-center justify-between gap-4">
+    <header className="sticky top-0 z-40 w-full max-w-full border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/75 px-3 sm:px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       {/* Esquerda: Logo e Clube Atual */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 basis-40">
         <Link href="/dashboard" className="flex items-center gap-2 group">
           <div className="relative w-8 h-8 rounded-lg overflow-hidden border border-emerald-500/30">
             <Image
@@ -75,7 +75,7 @@ export function AppHeader() {
         </Link>
 
         {currentClub && (
-          <div className="flex items-center gap-2 pl-3 border-l border-border/80">
+          <div className="flex items-center gap-2 pl-2 sm:pl-3 border-l border-border/80 min-w-0">
             <ClubBadge
               primaryColor={currentClub.primaryColor}
               secondaryColor={currentClub.secondaryColor}
@@ -83,7 +83,7 @@ export function AppHeader() {
               size="sm"
             />
             <div className="leading-tight">
-              <span className="text-xs font-bold text-foreground block max-w-[120px] sm:max-w-[180px] truncate">
+              <span className="text-xs font-bold text-foreground block max-w-[104px] min-[400px]:max-w-[140px] sm:max-w-[180px] truncate">
                 {currentClub.name}
               </span>
               <span className="text-[10px] font-semibold text-muted-foreground flex items-center gap-1">
@@ -100,7 +100,7 @@ export function AppHeader() {
       </div>
 
       {/* Centro / Direita: Status da Carreira */}
-      <div className="flex items-center gap-2.5 sm:gap-4">
+      <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-4 min-w-0">
         {/* Temporada e Semana */}
         <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary text-secondary-foreground text-xs font-semibold">
           <Calendar className="w-3.5 h-3.5 text-muted-foreground" />

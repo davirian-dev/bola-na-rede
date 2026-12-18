@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { 
@@ -22,6 +24,7 @@ interface TorcidaFeedModalProps {
 }
 
 export function TorcidaFeedModal({ isOpen, onClose }: TorcidaFeedModalProps) {
+  useModalDismiss(isOpen, onClose);
   const fanPostsFeed = useGameStore((s) => s.fanPostsFeed) || [];
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);

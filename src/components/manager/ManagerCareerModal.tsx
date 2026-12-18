@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Award, Trophy, Calendar, Shield, X, Star, Users, Flame, Zap, Sparkles } from 'lucide-react';
@@ -11,6 +13,7 @@ interface ManagerCareerModalProps {
 }
 
 export const ManagerCareerModal: React.FC<ManagerCareerModalProps> = ({ isOpen, onClose }) => {
+  useModalDismiss(isOpen, onClose);
   const {
     clubs,
     managerProfile,

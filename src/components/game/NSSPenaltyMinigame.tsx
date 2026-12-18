@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
@@ -44,6 +46,7 @@ export function NSSPenaltyMinigame({
   opponentOverall,
   matchInfo,
 }: NSSPenaltyMinigameProps) {
+  useModalDismiss(Boolean(onClose), () => onClose?.());
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const balance = useMinigameBalance({

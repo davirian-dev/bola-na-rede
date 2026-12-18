@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useRef, useEffect } from 'react';
 import { 
   Download, 
@@ -39,6 +41,7 @@ export function CareerCardGenerator({
   const [format, setFormat] = useState<'stories' | 'square'>('stories');
   const [downloading, setDownloading] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  useModalDismiss(Boolean(onClose), () => onClose?.());
 
   const drawCard = () => {
     const canvas = canvasRef.current;

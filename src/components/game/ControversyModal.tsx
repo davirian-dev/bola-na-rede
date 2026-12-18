@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { ControversyOption } from '@/types/game';
@@ -25,6 +27,7 @@ interface ControversyModalProps {
 }
 
 export function ControversyModal({ isOpen, onClose }: ControversyModalProps) {
+  useModalDismiss(isOpen, onClose);
   const pendingControversy = useGameStore((s) => s.pendingControversy);
   const answerControversy = useGameStore((s) => s.answerControversy);
   const playerProfile = useGameStore((s) => s.playerProfile);

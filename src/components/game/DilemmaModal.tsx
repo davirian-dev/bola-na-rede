@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { DilemmaEvent, DilemmaOption } from '@/types/game';
@@ -29,6 +31,7 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
   dilemma,
   onClose,
 }) => {
+  useModalDismiss(isOpen, onClose);
   const answerDilemma = useGameStore((s) => s.answerDilemma);
   const [selectedOption, setSelectedOption] = useState<DilemmaOption | null>(null);
   const [confirmed, setConfirmed] = useState(false);

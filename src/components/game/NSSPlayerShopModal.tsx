@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { STAFF_CATALOG, SPONSOR_OFFERS, NRG_DRINKS_CATALOG } from '@/data/nssCatalogSeed';
@@ -28,6 +30,7 @@ interface NSSPlayerShopModalProps {
 }
 
 export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps) {
+  useModalDismiss(isOpen, onClose);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const buyBoot = useGameStore((s) => s.buyBoot);
   const equipBoot = useGameStore((s) => s.equipBoot);

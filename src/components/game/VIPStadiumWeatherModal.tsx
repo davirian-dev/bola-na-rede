@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { 
@@ -26,6 +28,7 @@ export function VIPStadiumWeatherModal({
   onClose,
   onOpenProModal,
 }: VIPStadiumWeatherModalProps) {
+  useModalDismiss(isOpen, onClose);
   const planTier = useGameStore((s) => s.planTier);
   const customPitchPattern = useGameStore((s) => s.customPitchPattern) || 'striped';
   const customWeather = useGameStore((s) => s.customWeather) || 'sunny';

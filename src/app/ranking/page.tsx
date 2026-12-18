@@ -179,7 +179,7 @@ export default function RankingPage() {
   const userUnlockedSkills = playerProfile?.unlockedEpicSkills || [];
 
   return (
-    <div className="max-w-7xl mx-auto space-y-6 pb-20">
+    <div className="w-full max-w-7xl mx-auto min-w-0 overflow-x-clip px-4 lg:px-8 py-6 space-y-6 pb-24 md:pb-20">
       {/* Top Banner de Apresentação */}
       <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-card via-card/90 to-amber-950/20 border border-border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="space-y-2">

@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useMemo } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Player, Position } from '@/types/game';
@@ -11,6 +13,7 @@ interface ManagerRosterModalProps {
 }
 
 export const ManagerRosterModal: React.FC<ManagerRosterModalProps> = ({ isOpen, onClose }) => {
+  useModalDismiss(isOpen, onClose);
   const {
     clubs,
     managerProfile,

@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Trophy, Crown, Sparkles, X, Award, Shield, Star, Medal } from 'lucide-react';
@@ -102,6 +104,7 @@ const OFFICIAL_TROPHIES: TrophyDef[] = [
 ];
 
 export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClose }) => {
+  useModalDismiss(isOpen, onClose);
   const mode = useGameStore((s) => s.mode);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);

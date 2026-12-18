@@ -243,7 +243,7 @@ export default function LandingAuthPage() {
       </header>
 
       {/* Conteúdo Principal */}
-      <main className="relative z-20 flex-1 flex flex-col items-center justify-center px-4 py-8 max-w-4xl mx-auto w-full">
+      <main className="relative z-20 flex-1 min-w-0 flex flex-col items-center justify-center px-4 py-8 max-w-4xl mx-auto w-full">
         {/* Hero Headline */}
         <div className="text-center mb-8 max-w-2xl">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider mb-4 shadow-sm">

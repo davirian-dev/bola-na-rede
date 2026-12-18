@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Flag, Flame, RotateCcw, Send, Target, Trophy, X } from 'lucide-react';
@@ -37,6 +39,7 @@ export default function PhaserPitchMinigame({
   opponentOverall,
   matchInfo,
 }: PhaserPitchMinigameProps) {
+  useModalDismiss(Boolean(onClose), () => onClose?.());
   const balance = useMinigameBalance({
     division: divisionOverride,
     opponentOverall,

@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { CharacterAvatar } from '@/types/game';
@@ -66,6 +68,7 @@ export function AvatarCreatorModal({
   clubPrimaryColor,
   clubSecondaryColor,
 }: AvatarCreatorModalProps) {
+  useModalDismiss(isOpen, onClose);
   const mode = useGameStore((s) => s.mode);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);

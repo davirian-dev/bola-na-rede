@@ -1,5 +1,7 @@
 'use client';
 
+import { useModalDismiss } from '@/hooks/useModalDismiss';
+
 // Circuito da Praia — freestyle/futebol arte do Bola na Rede.
 // Pista de cones/bonecos em praia/rua (cenário próprio, farol genérico),
 // joystick MOVE à esquerda + gesto SKILL à direita, cadeia de truques,
@@ -47,6 +49,7 @@ interface Hud {
 }
 
 export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', playerInitials = '10', shells = 0, bestScore = 0, celebrationId, playerName = 'Você', onSelectCelebration, customization, lifestyle = [], tournamentTitles = 0, lifeReputation = 0, careerRisk = 0, onUpdateProfile, onResult, onClose }: Props) {
+  useModalDismiss(true, onClose);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const qualitySetting = useGameStore((s) => s.graphicsQuality ?? 'auto');
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
