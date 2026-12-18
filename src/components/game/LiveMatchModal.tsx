@@ -1275,7 +1275,7 @@ export function LiveMatchModal({
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-28 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
 
         {/* 1. Header do Placar ao Vivo */}
-        <div className="flex items-center justify-between border-b border-border/80 pb-4 mb-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between border-b border-border/80 pb-3 sm:pb-4 mb-3">
           <div className="flex items-center gap-2">
             <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping inline-block" />
@@ -1283,9 +1283,9 @@ export function LiveMatchModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
             {!isFinished && (
-              <span className="flex items-center gap-1" role="group" aria-label="Modo da partida">
+              <span className="grid grid-cols-3 gap-1 flex-1 sm:flex sm:flex-none" role="group" aria-label="Modo da partida">
                 {([
                   ['full', '▶ Inteira'],
                   ['moments', '⚡ Momentos'],
@@ -1304,7 +1304,7 @@ export function LiveMatchModal({
                       setIsPlaying(true);
                       setComments((c) => [{ minute, text: pref === 'full' ? '▶️ Partida inteira, lance a lance.' : pref === 'moments' ? '⚡ Só momentos decisivos: relógio rápido, pausa nos lances.' : '⏩ Simulando o restante (sem lances decisivos)…', type: 'normal' as const }, ...c]);
                     }}
-                    className={`min-h-11 py-1 px-2.5 rounded-xl text-xs font-bold cursor-pointer ${matchPlayPreference === pref ? 'bg-amber-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
+                    className={`min-h-11 py-1 px-1 sm:px-2.5 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap cursor-pointer ${matchPlayPreference === pref ? 'bg-amber-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
                     title={pref === 'full' ? 'Jogar a partida inteira lance a lance' : pref === 'moments' ? 'Relógio rápido, pausa só nos momentos decisivos' : 'Simular até o apito final'}
                   >
                     {label}
@@ -1314,14 +1314,14 @@ export function LiveMatchModal({
             )}
             <button
               onClick={() => setSimSpeed((s) => s === 350 ? 120 : 350)}
-              className="py-1 px-2.5 rounded-xl bg-secondary text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
+              className="min-h-11 py-1 px-2 sm:px-2.5 rounded-xl bg-secondary text-[11px] sm:text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
             >
               <FastForward className="w-3.5 h-3.5" />
               {simSpeed === 120 ? '2x Veloz' : '1x Normal'}
             </button>
             <button
               onClick={() => (isFinished ? handleFinishMatchClick() : setConfirmAbandon(true))}
-              className="p-1.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              className="min-h-11 min-w-11 grid place-items-center rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors shrink-0 cursor-pointer"
               title="Abandonar partida (o resultado atual conta)"
             >
               <X className="w-5 h-5" />
@@ -1361,9 +1361,9 @@ export function LiveMatchModal({
         )}
 
         {/* 2. Placar Grande com Escudos e Cronômetro */}
-        <div className="p-4 sm:p-6 rounded-2xl bg-secondary/40 border border-border flex items-center justify-between mb-3">
+        <div className="p-3 sm:p-6 rounded-2xl bg-secondary/40 border border-border grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4 mb-3">
           {/* Clube Mandante */}
-          <div className="flex items-center gap-3 sm:gap-4 flex-1">
+          <div className="flex flex-col sm:flex-row items-center gap-1.5 sm:gap-4 min-w-0 text-center sm:text-left">
             <ClubBadge
               primaryColor={homeClub.primaryColor}
               secondaryColor={homeClub.secondaryColor}
@@ -1371,7 +1371,7 @@ export function LiveMatchModal({
               size="lg"
             />
             <div className="min-w-0">
-              <h3 className="font-display text-sm sm:text-lg font-black text-foreground truncate max-w-[160px] sm:max-w-xs" title={homeClub.name}>
+              <h3 className="font-display text-xs sm:text-lg font-black text-foreground leading-tight break-words line-clamp-2" title={homeClub.name}>
                 {homeClub.name}
               </h3>
               <span className="text-[10px] text-muted-foreground uppercase font-bold">Mandante</span>
@@ -1379,20 +1379,20 @@ export function LiveMatchModal({
           </div>
 
           {/* Placar Central e Minuto */}
-          <div className="text-center px-4 flex flex-col items-center">
+          <div className="text-center px-1 sm:px-4 flex flex-col items-center shrink-0">
             <span className="font-mono text-xs sm:text-sm font-black text-emerald-400 bg-emerald-950/80 px-3 py-0.5 rounded-full border border-emerald-500/30 mb-1">
               {minute}&apos; {minute >= 90 ? 'FIM' : ''}
             </span>
-            <div className="font-display text-3xl sm:text-5xl font-black tracking-wider text-foreground">
+            <div className="font-display text-2xl sm:text-5xl font-black tracking-wider text-foreground whitespace-nowrap">
               {homeScore} <span className="text-muted-foreground text-2xl sm:text-3xl">-</span> {awayScore}
             </div>
-            <span className="text-[10px] text-muted-foreground mt-0.5">Estádio {homeClub.stadiumName}</span>
+            <span className="hidden sm:block text-[10px] text-muted-foreground mt-0.5 max-w-[180px] truncate">Estádio {homeClub.stadiumName}</span>
           </div>
 
           {/* Clube Visitante */}
-          <div className="flex items-center justify-end gap-3 sm:gap-4 flex-1 text-right">
+          <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-1.5 sm:gap-4 min-w-0 text-center sm:text-right">
             <div className="min-w-0">
-              <h3 className="font-display text-sm sm:text-lg font-black text-foreground truncate max-w-[160px] sm:max-w-xs" title={awayClub.name}>
+              <h3 className="font-display text-xs sm:text-lg font-black text-foreground leading-tight break-words line-clamp-2" title={awayClub.name}>
                 {awayClub.name}
               </h3>
               <span className="text-[10px] text-muted-foreground uppercase font-bold">Visitante</span>
