@@ -5,6 +5,7 @@ import { generateGlobalClubs } from '@/data/globalLeaguesSeed';
 import {
   applyRealWorldData,
   REAL_COUNTS,
+  REAL_LEGENDS,
   REAL_COMPETITIONS,
   LEGACY_CLUB_ID_MAP,
   resolveLegacyClubId,
@@ -28,8 +29,27 @@ describe('dados reais integrados', () => {
   const clubs = buildWorld();
   const byDivision = (div: string) => Object.values(clubs).filter((c) => c.division === div);
 
-  it('contagens da base: 425 times/seleções, 1672 jogadores, 100 lendas, 100 técnicos', () => {
-    expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 100, coaches: 100, youthBases: 20 });
+  it('contagens da base: 425 times/seleções, 1672 jogadores, 160 lendas, 100 técnicos', () => {
+    expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 160, coaches: 100, youthBases: 20 });
+  });
+
+  it('lendas auditadas: 160 sem duplicado, posições cobertas, essenciais presentes', () => {
+    expect(REAL_LEGENDS).toHaveLength(REAL_COUNTS.legends);
+    const names = REAL_LEGENDS.map(([n]) => norm(n));
+    expect(new Set(names).size).toBe(names.length);
+    const byPos = (pos: string) => REAL_LEGENDS.filter(([, , p]) => p === pos).length;
+    for (const pos of ['GOL', 'ZAG', 'LD', 'LE', 'VOL', 'MC', 'MEI', 'PE', 'PD', 'ATA']) {
+      expect(byPos(pos), pos).toBeGreaterThanOrEqual(5);
+    }
+    expect(byPos('ATA')).toBeLessThan(REAL_LEGENDS.length / 2);
+    for (const essential of ['Marta', 'Zizinho', 'Gilmar', 'Daniel Alves', 'Alisson', 'Bobby Moore', 'Manuel Neuer', 'Luka Modrić', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah', 'Zlatan Ibrahimović']) {
+      expect(REAL_LEGENDS.some(([n]) => n === essential), essential).toBe(true);
+    }
+    for (const [, era, , rating] of REAL_LEGENDS) {
+      expect(era).toMatch(/\d{4}/);
+      expect(rating).toBeGreaterThanOrEqual(87);
+      expect(rating).toBeLessThanOrEqual(98);
+    }
   });
 
   it('mundo limpo: 466 = 425 reais + 41 das 2ª divisões europeias (extras fora dos 425)', () => {

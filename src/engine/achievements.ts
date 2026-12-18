@@ -106,7 +106,7 @@ function initialsOf(name: string): string {
 }
 
 /**
- * Catálogo das 100 lendas como cartas: as de rating menor desbloqueiam
+ * Catálogo das 160 lendas como cartas: as de rating menor desbloqueiam
  * cedo, as maiores (97–98) são o topo da carreira. Sem preço — só legado.
  */
 export const LEGEND_CARDS: LegendCard[] = [...REAL_LEGENDS]
