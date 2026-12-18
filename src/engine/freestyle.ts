@@ -8,7 +8,7 @@
 
 import { seededRng } from './momentPhysics';
 
-export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha' | 'x1' | 'x2' | 'rua' | 'torneio' | 'altinha' | 'panna';
+export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha' | 'x1' | 'x2' | 'rua' | 'torneio' | 'altinha' | 'panna' | 'equilibrio';
 export type SkillDirection = 'left' | 'right' | 'up' | 'down';
 
 export interface FreestyleTrick {
@@ -216,7 +216,7 @@ export function finishFreestyle(params: {
     ...params,
     shells,
     wonBattle: params.mode === 'batalha' ? params.score > (params.cpuScore ?? Infinity) : undefined,
-    rewardEligible: params.score >= FREESTYLE_REWARD_SCORE || params.bestChain >= FREESTYLE_REWARD_CHAIN || ((params.mode === 'x1' || params.mode === 'x2' || params.mode === 'rua' || params.mode === 'torneio' || params.mode === 'altinha' || params.mode === 'panna') && params.finished),
+    rewardEligible: params.score >= FREESTYLE_REWARD_SCORE || params.bestChain >= FREESTYLE_REWARD_CHAIN || ((params.mode === 'x1' || params.mode === 'x2' || params.mode === 'rua' || params.mode === 'torneio' || params.mode === 'altinha' || params.mode === 'panna' || params.mode === 'equilibrio') && params.finished),
   };
 }
 
@@ -461,6 +461,9 @@ export function tournamentAdvance(round: number, playerScore: number, opponent: 
 // ==============================================================================
 export interface PlayerCustomization {
   skin: string; hairColor: string; hairStyle: string; beard: boolean; tattoo: string;
+  tattooColor: string; tattooSize: 'pequena' | 'media' | 'grande'; tattooPlace: 'braco' | 'pescoco' | 'perna';
+  beardStyle: 'sem' | 'aparada' | 'cheia' | 'cavanhaque';
+  browSlit: 'sem' | '1-esquerda' | '1-direita' | '2-esquerda' | '2-direita' | '1-cada-lado';
   heightCm: number; body: 'leve' | 'atletico' | 'forte';
   shirtColor: string; shirtPattern: 'lisa' | 'listras' | 'faixa' | 'metade';
   shortsColor: string; socksColor: string; bootsColor: string;
@@ -469,6 +472,7 @@ export interface PlayerCustomization {
 }
 export const DEFAULT_CUSTOMIZATION: PlayerCustomization = {
   skin: '#c68642', hairColor: '#111827', hairStyle: 'cacheado', beard: false, tattoo: 'nenhuma',
+  tattooColor: '#1f2937', tattooSize: 'media', tattooPlace: 'braco', beardStyle: 'sem', browSlit: 'sem',
   heightCm: 178, body: 'atletico', shirtColor: '#16a34a', shirtPattern: 'faixa',
   shortsColor: '#111827', socksColor: '#facc15', bootsColor: '#f97316',
   number: 10, nickname: 'Craque', ballColor: '#ffffff', scenarioId: 'quadra-favela', flagColor: '#16a34a',
@@ -476,8 +480,13 @@ export const DEFAULT_CUSTOMIZATION: PlayerCustomization = {
 export const CUSTOM_OPTIONS = {
   skins: ['#5c3836', '#8d5524', '#c68642', '#e0ac69', '#f1c27d', '#ffdbac'],
   hairColors: ['#000000', '#3b2314', '#78350f', '#b45309', '#e5e7eb', '#2563eb', '#dc2626'],
-  hairStyles: ['curto', 'cacheado', 'moicano', 'coque', 'tranca', 'longo', 'careca'],
-  tattoos: ['nenhuma', 'braço tribal genérico', 'estrela no pescoço', 'bola no tornozelo', 'faixa no braço'],
+  hairStyles: ['curto', 'fade', 'cacheado', 'platinado', 'moicano', 'coque', 'tranca', 'tranca nagô', 'dread', 'mullet', 'risco na sobrancelha', 'longo', 'careca'],
+  beardStyles: ['sem', 'aparada', 'cheia', 'cavanhaque'] as const,
+  browSlits: ['sem', '1-esquerda', '1-direita', '2-esquerda', '2-direita', '1-cada-lado'] as const,
+  tattoos: ['nenhuma', 'tribal original', 'estrela', 'bola', 'faixa', 'raio', 'onda'],
+  tattooColors: ['#1f2937', '#111827', '#2563eb', '#dc2626', '#7c3aed', '#059669'],
+  tattooSizes: ['pequena', 'media', 'grande'] as const,
+  tattooPlaces: ['braco', 'pescoco', 'perna'] as const,
   bodies: ['leve', 'atletico', 'forte'] as const,
   patterns: ['lisa', 'listras', 'faixa', 'metade'] as const,
   colors: ['#16a34a', '#facc15', '#dc2626', '#2563eb', '#111827', '#f8fafc', '#f97316', '#db2777', '#0891b2', '#7c3aed'],
@@ -492,6 +501,16 @@ export function sanitizeCustomization(input: Partial<PlayerCustomization> | unde
   c.number = Math.max(1, Math.min(99, Math.round(c.number || 10)));
   c.nickname = String(c.nickname || 'Craque').slice(0, 16);
   if (!SCENARIOS.some((x) => x.id === c.scenarioId)) c.scenarioId = DEFAULT_CUSTOMIZATION.scenarioId;
+  if (!CUSTOM_OPTIONS.tattoos.includes(c.tattoo)) c.tattoo = c.tattoo && c.tattoo !== 'nenhuma' ? 'tribal original' : 'nenhuma';
+  if (!CUSTOM_OPTIONS.tattooColors.includes(c.tattooColor)) c.tattooColor = DEFAULT_CUSTOMIZATION.tattooColor;
+  if (!CUSTOM_OPTIONS.tattooSizes.includes(c.tattooSize)) c.tattooSize = 'media';
+  if (!CUSTOM_OPTIONS.tattooPlaces.includes(c.tattooPlace)) c.tattooPlace = 'braco';
+  if (!CUSTOM_OPTIONS.hairStyles.includes(c.hairStyle)) c.hairStyle = 'cacheado';
+  if (!input?.beardStyle && input?.beard) c.beardStyle = 'cheia'; // save antigo só tinha boolean
+  if (!CUSTOM_OPTIONS.beardStyles.includes(c.beardStyle)) c.beardStyle = c.beard ? 'cheia' : 'sem';
+  c.beard = c.beardStyle !== 'sem';
+  if (!input?.browSlit && c.hairStyle === 'risco na sobrancelha') c.browSlit = '1-direita';
+  if (!CUSTOM_OPTIONS.browSlits.includes(c.browSlit)) c.browSlit = 'sem';
   return c;
 }
 

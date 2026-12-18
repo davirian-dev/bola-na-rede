@@ -20,8 +20,9 @@ import {
   ALTINHA_PARTNERS, BATTLE_FORMATS, CONTRACT_STAGES, FLOW_SPECIAL, FREESTYLE_CAREER_STAGES, FREESTYLE_SCENES, TRICK_CATEGORIES, ballTouchPhysics, flowGain, judgeFreestyleRun, pannaResult, replayShareText, trickCategory, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, trickCardsForShells, FAME_POSTS, HOUSE_SPOTS, HOUSE_TIERS, ORIGIN_PHASES, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, ageScaleForPhase, altinhaJudge, altinhaTouchForDirection, altinhaWind, careerRiskOutcome, judgeTournamentRun, originPhaseForShells, temptationAllowedForPhase, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '@/engine/freestyle';
 import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
-import { ATLAS_FRAME_H, ATLAS_FRAME_W, atlasFrame, longShadow, parallaxOffset, particleBudget, texturePoints } from '@/engine/visualV2';
-import { PLAYER_ATLAS_V2, PLAYER_KIT_MASK_V2, SCENARIO_FAR_V2, SCENARIO_MID_V2 } from '@/engine/visualAssetsV2';
+import { longShadow, parallaxOffset, particleBudget, texturePoints } from '@/engine/visualV2';
+import { V3_FRAME_H, V3_FRAME_W, V3_FOOT_Y, atlasFrameV3, ballLiftV3, beardAssetKey, footAnchor, hairAssetKey, hexToRgb, recolorMap, spriteScale } from '@/engine/visualV3';
+import { EquilibrioState, equilibrioVerdict, equilibrioZone, gearForShells, newEquilibrio, startPose, stepEquilibrio } from '@/engine/equilibrio';
 
 interface Props {
   seed: string;
@@ -59,6 +60,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const [mode, setMode] = useState<FreestyleMode>('circuito');
   const [scenarioId, setScenarioId] = useState<ScenarioId>('praia-itapua');
   const [percussion, setPercussion] = useState(false);
+  const [visualStyle, setVisualStyle] = useState<'cartoon' | 'v3' | '3d'>(() => { const v = typeof window !== 'undefined' ? window.localStorage.getItem('bnr_visual_style') : null; return v === '3d' || v === 'v3' ? v : 'cartoon'; });
   const [haptics, setHaptics] = useState(true);
   const [showTutorial, setShowTutorial] = useState(() => typeof window === 'undefined' || !window.localStorage.getItem('bnr_freestyle_tutorial_seen'));
   const [showBook, setShowBook] = useState(false);
@@ -89,11 +91,12 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
     lastTrickId: null as string | null, time: 75, hits: 0, invulnUntil: 0,
     trickUntil: 0, message: '', finished: false, reported: false,
-    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(),
+    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(),
   });
   const skillStart = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
   const joyStart = useRef<{ x: number; id: number } | null>(null);
   const [joyKnob, setJoyKnob] = useState(0);
+  useEffect(() => { if (qualitySetting !== 'basico' && qualitySetting !== 'equilibrado') ensureV3Assets(); }, [qualitySetting]);
   const paused = showTutorial || panel !== 'none' || showBook || showCelebrations;
   const pausedRef = useRef(paused);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
@@ -101,11 +104,11 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const reset = useCallback((nextMode: FreestyleMode, nextRun: number) => {
     gameRef.current = {
       x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
-      lastTrickId: null, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna') ? 90 : 75, hits: 0,
+      lastTrickId: null, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, hits: 0,
       invulnUntil: 0, trickUntil: 0, message: '', finished: false, reported: false,
-      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(),
+      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(),
     };
-    setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna') ? 90 : 75, progress: 0, message: nextMode === 'altinha' ? 'Altinha na roda: pé ↑, cabeça ↓, peito ◀, coxa ▶, calcanhar ↓ rápido. Vento empurra — não deixa cair!' : nextMode === 'rua' ? 'Rua 4x4: dribla, toca bonito, enche a Barra de Estilo e ativa o ESPECIAL!' : nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
+    setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, progress: 0, message: nextMode === 'equilibrio' ? 'Equilíbrio da Bola: microajuste no MOVE pra manter no ponto verde. SKILL ↑ = pose arriscada (pontos x2,4, zona menor)!' : nextMode === 'altinha' ? 'Altinha na roda: pé ↑, cabeça ↓, peito ◀, coxa ▶, calcanhar ↓ rápido. Vento empurra — não deixa cair!' : nextMode === 'rua' ? 'Rua 4x4: dribla, toca bonito, enche a Barra de Estilo e ativa o ESPECIAL!' : nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
     void nextRun;
   }, []);
 
@@ -117,6 +120,18 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     if (now < g.trickUntil) return;
     const track = generateTrack(seed, 1);
     const nearDefender = track.some((o) => o.kind === 'boneco' && Math.abs(o.z - g.z) < 0.09 && Math.abs(o.x - g.x) < 0.45);
+    if (mode === 'equilibrio') {
+      if (direction === 'up' || direction === 'down') {
+        const before = g.eq.poses;
+        g.eq = startPose(g.eq, now);
+        if (g.eq.poses > before) { g.trickUntil = now + 600; g.message = '🔥 POSE! Zona menor, pontos x2,4 — segura o equilíbrio!'; }
+      } else {
+        // Toque curto = microajuste: empurra o marcador pra direção tocada.
+        g.eq = { ...g.eq, vel: g.eq.vel + (direction === 'right' ? 0.34 : -0.34) };
+      }
+      if (haptics && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(14);
+      return;
+    }
     if (mode === 'embaixadinha' && direction === 'up') {
       const timing = Math.abs(g.ballY - 0.12);
       if (timing > 0.35) { g.message = 'Fora do ritmo — a bola caiu!'; g.chain = 0; g.ballY = 0.4; g.ballVy = 0; return; }
@@ -236,7 +251,15 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         if (!g.finished) {
           g.time -= dt;
           if (mode === 'rua') g.styleMeter = decayStyleMeter(g.styleMeter, dt, now < g.specialUntil);
-          if (mode === 'embaixadinha' || mode === 'altinha') {
+          if (mode === 'equilibrio') {
+            const gear = gearForShells(shells);
+            // MOVE p/ direita empurra o marcador p/ direita: lean = -move na física.
+            g.eq = stepEquilibrio(g.eq, { dt, lean: -g.move, terrainGrip: scenario.grip, gear, now, seedNum: (seed.length % 7) });
+            g.score = g.eq.score; g.chain = Math.floor(g.eq.chain); g.bestChain = g.eq.bestChain;
+            g.tricks = Math.floor(g.eq.touches); g.x = g.eq.angle * 0.55;
+            g.z = Math.min(1, g.eq.distanceM / 300);
+            if (g.eq.fallen) g.time = Math.min(g.time, 0);
+          } else if (mode === 'embaixadinha' || mode === 'altinha') {
             g.ballVy -= 2.6 * dt;
             g.ballY += g.ballVy * dt;
             if (g.ballY <= 0) { g.ballY = 0.4; g.ballVy = 0; g.chain = 0; g.message = 'A bola caiu — recomeça a sequência!'; }
@@ -285,14 +308,14 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           const done = g.time <= 0 || (!isDuel && g.z >= 1) || g.hits >= 3 || (isDuel && (g.goals >= 3 || g.cpuGoals >= 3));
           if (done) {
             g.finished = true;
-            const finishedTrack = mode === 'torneio' ? g.score > opponent.targetScore : isDuel ? g.goals > g.cpuGoals : g.z >= 1;
+            const finishedTrack = mode === 'equilibrio' ? g.eq.distanceM >= 40 : mode === 'torneio' ? g.score > opponent.targetScore : isDuel ? g.goals > g.cpuGoals : g.z >= 1;
             if (finishedTrack && mode !== 'embaixadinha' && mode !== 'altinha' && !isDuel) g.score += 500;
             if (mode === 'rua') g.score = ruaStyleScore({ trickPoints: g.score, goals: g.goals, bestChain: g.bestChain, specialsUsed: g.specialsUsed, won: g.goals > g.cpuGoals });
             else if (isDuel) g.score += finishDuel(g.goals, g.cpuGoals).bonus;
             const result = finishFreestyle({
               sessionId: `freestyle-${seed}-${mode}-${run}-${gameRef.current.startedAt}`,
               mode, score: g.score, bestChain: g.bestChain, tricks: g.tricks,
-              finished: finishedTrack || mode === 'embaixadinha' || mode === 'altinha' || isDuel, cpuScore,
+              finished: finishedTrack || mode === 'embaixadinha' || mode === 'altinha' || mode === 'equilibrio' || isDuel, cpuScore,
               won: isDuel || (mode as string) === 'rua' ? g.goals > g.cpuGoals : undefined,
             });
             if (mode === 'torneio') {
@@ -309,7 +332,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
                 ...(adv.champion ? { tournamentTitles: tournamentTitles + 1 } : {}),
               });
             }
-            g.message = mode === 'torneio' ? g.message : mode === 'rua'
+            g.message = mode === 'equilibrio' ? `⚖️ ${equilibrioVerdict(g.eq.distanceM)} ${Math.floor(g.eq.distanceM)}m • ${Math.floor(g.eq.touches)} toques • ${g.eq.poses} pose(s) • ${g.score} pts` : mode === 'torneio' ? g.message : mode === 'rua'
               ? `Rua 4x4: você ${g.goals} x ${g.cpuGoals} CPU • ${g.score} pts de estilo • ${g.specialsUsed} momento(s) especial(is) ⚡`
               : isDuel
               ? g.goals > g.cpuGoals ? `${mode.toUpperCase()} é seu! ${g.goals} x ${g.cpuGoals} na CPU 🏆` : g.goals === g.cpuGoals ? `Empate no ${mode.toUpperCase()}: ${g.goals} x ${g.cpuGoals}` : `CPU levou o ${mode.toUpperCase()}: ${g.cpuGoals} x ${g.goals}. Tenta a caneta!`
@@ -322,7 +345,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           }
         }
         ctx.setTransform(canvas.width / 560, 0, 0, canvas.width / 560, 0, 0);
-        drawScene(ctx, 560, 400, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebration, celebrateAt.current, quality.id, scenario, seed, { color: custom.shirtColor || homeColor, pattern: custom.shirtPattern, socks: custom.socksColor, boots: custom.bootsColor });
+        drawScene(ctx, 560, 400, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebration, celebrateAt.current, quality.id, scenario, seed, custom, g.eq, gearForShells(shells).zone, visualStyle);
         drawnOnce = true;
         if (now - hudAt > 200 && !g.finished) {
           hudAt = now;
@@ -333,7 +356,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, run, seed, qualitySetting, homeColor, playerInitials, scenarioId, celebrationId, shells, custom.shirtColor, custom.number, custom.shirtPattern, custom.socksColor, custom.bootsColor]);
+  }, [mode, run, seed, qualitySetting, homeColor, playerInitials, scenarioId, celebrationId, shells, custom, visualStyle]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -417,7 +440,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   return (
     <div className="space-y-3">
       <div className="bnr-scroll-row" aria-label="Modos freestyle (deslize para ver mais)">
-        {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1']] as [FreestyleMode, string][]).map(([id, label]) => (
+        {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1'], ['equilibrio', '⚖️ Equilíbrio']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}
             className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
@@ -438,6 +461,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           {SCENARIOS.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
         </select>
         <button type="button" onClick={() => setPercussion((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-secondary cursor-pointer">{percussion ? '🥁 Percussão ON' : '🥁 Percussão'}</button>
+        <button type="button" aria-label="Estilo do personagem: cartoon, v3 limpo ou boneco 3D Ultra" onClick={() => { const next = visualStyle === 'cartoon' ? 'v3' : visualStyle === 'v3' ? '3d' : 'cartoon'; setVisualStyle(next); try { window.localStorage.setItem('bnr_visual_style', next); } catch { /* segue */ } }} className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${visualStyle !== 'v3' ? 'bg-amber-400 text-zinc-950' : 'bg-secondary'}`}>{visualStyle === 'cartoon' ? '🎨 Cartoon ON' : visualStyle === '3d' ? '🧊 Boneco 3D ON' : '🎨 Estilo: v3 limpo'}</button>
         <select aria-label="Qualidade gráfica" value={qualitySetting} onChange={(e) => setGraphicsQuality(e.target.value as typeof qualitySetting)}
           className="ml-auto bg-secondary rounded-xl px-2 py-2.5 min-h-[44px] text-[11px] font-bold">
           {QUALITY_OPTIONS.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
@@ -452,6 +476,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         {mode === 'batalha' && <span>CPU: {cpuScore} pts</span>}
         {(mode === 'x1' || mode === 'x2' || mode === 'panna') && <span>⚽ Você {hud.goals} x {hud.cpuGoals} CPU (primeiro a 3)</span>}
         {mode === 'rua' && <span>🏙️ Rua 4x4: você {hud.goals} x {hud.cpuGoals} CPU • 90s</span>}
+        {mode === 'equilibrio' && <span>⚖️ {gearForShells(shells).icon} {gearForShells(shells).name} • ponto verde = combo • pose x2,4</span>}
         <span>{scenarioById(scenarioId).icon} {scenarioById(scenarioId).description}</span>
         {bestScore > 0 && <span>Recorde: {bestScore}</span>}
       </div>
@@ -481,7 +506,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       {showTutorial && (
         <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-[11px] space-y-1.5">
           <p className="font-black">🎓 Tutorial rápido (10s)</p>
-          <p>⏸️ O tempo só corre depois do tutorial. ◀ MOVE conduz • ✨ SKILL desliza truque • varia o truque pra subir combo • na Rua, enche a barra e aperta ESPECIAL • Altinha: toca no ritmo sem deixar cair.</p>
+          <p>⏸️ O tempo só corre depois do tutorial. ◀ MOVE conduz • ✨ SKILL desliza truque • varia o truque pra subir combo • na Rua, enche a barra e aperta ESPECIAL • Altinha: toca no ritmo sem deixar cair. Equilíbrio: microajuste curto no MOVE, pose no SKILL ↑.</p>
           <div className="flex gap-1.5">
             <button type="button" onClick={() => { setShowTutorial(false); try { window.localStorage.setItem('bnr_freestyle_tutorial_seen', '1'); } catch { /* segue */ } }} className="px-3 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 text-emerald-950 font-black cursor-pointer">Entendi, bora jogar</button>
             <button type="button" onClick={() => setHaptics((v) => !v)} className="px-3 py-2 rounded-xl bg-secondary font-black cursor-pointer">{haptics ? '📳 Vibração ON' : '📴 Vibração OFF'}</button>
@@ -510,7 +535,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
             const s = skillStart.current; if (!s || s.id !== e.pointerId) return; skillStart.current = null;
             const dx = e.clientX - s.x; const dy = e.clientY - s.y;
             const dist = Math.hypot(dx, dy);
-            if (dist < 14) { if (mode === 'embaixadinha' || mode === 'altinha') doSkill('up'); return; }
+            if (dist < 14) { if (mode === 'embaixadinha' || mode === 'altinha' || mode === 'equilibrio') doSkill('up'); return; }
             const fast = dist / Math.max(1, performance.now() - s.t) > 0.55;
             doSkill(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), fast);
           }}
@@ -518,7 +543,9 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       </div>
 
       <div className="grid grid-cols-4 gap-1.5" aria-label="Truques por botão (alternativa ao gesto)">
-        {((mode === 'altinha'
+        {((mode === 'equilibrio'
+          ? [['left', '◀ Inclinar'], ['up', '▲ Pose 🔥'], ['down', '▼ Pose 🔥'], ['right', '▶ Inclinar']]
+          : mode === 'altinha'
           ? [['left', '◀ Peito'], ['up', '▲ Pé'], ['down', '▼ Cabeça/Calcanhar'], ['right', '▶ Coxa']]
           : [['left', '◀ Pedalada'], ['up', '▲ Chapéu'], ['down', mode === 'x2' ? '▼ Tabela c/ parceiro' : '▼ Lambreta'], ['right', '▶ Corte']]) as [SkillDirection, string][]).map(([dir, label]) => (
           <button key={dir} type="button" onClick={() => doSkill(dir, true)} className="min-h-12 py-2.5 px-1 rounded-2xl bg-secondary text-xs font-bold cursor-pointer active:bg-amber-400 active:text-zinc-950">{label}</button>
@@ -673,10 +700,23 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
               <select value={custom.hairStyle} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, hairStyle: e.target.value }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
                 {CUSTOM_OPTIONS.hairStyles.map((h) => <option key={h} value={h}>{h}</option>)}
               </select></label>
-            <label className="font-bold">Tatuagem genérica
+            <label className="font-bold">Tatuagem (desenho original)
               <select value={custom.tattoo} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, tattoo: e.target.value }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
                 {CUSTOM_OPTIONS.tattoos.map((t) => <option key={t} value={t}>{t}</option>)}
               </select></label>
+            <label className="font-bold">Lugar da tatuagem
+              <select value={custom.tattooPlace} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, tattooPlace: e.target.value as PlayerCustomization['tattooPlace'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {CUSTOM_OPTIONS.tattooPlaces.map((t) => <option key={t} value={t}>{t === 'braco' ? 'Braço' : t === 'pescoco' ? 'Pescoço' : 'Perna'}</option>)}
+              </select></label>
+            <label className="font-bold">Tamanho da tatuagem
+              <select value={custom.tattooSize} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, tattooSize: e.target.value as PlayerCustomization['tattooSize'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {CUSTOM_OPTIONS.tattooSizes.map((t) => <option key={t} value={t}>{t === 'media' ? 'Média' : t === 'pequena' ? 'Pequena' : 'Grande'}</option>)}
+              </select></label>
+            <div className="font-bold">Cor da tatuagem
+              <div className="flex gap-1.5 mt-1">{CUSTOM_OPTIONS.tattooColors.map((color) => (
+                <button key={color} type="button" aria-label={`Cor da tatuagem ${color}`} onClick={() => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, tattooColor: color }) })}
+                  className={`w-7 h-7 rounded-full border-2 cursor-pointer ${custom.tattooColor === color ? 'border-amber-300 scale-110' : 'border-white/30'}`} style={{ background: color }} />
+              ))}</div></div>
             <label className="font-bold">Padrão da camisa
               <select value={custom.shirtPattern} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, shirtPattern: e.target.value as PlayerCustomization['shirtPattern'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
                 {CUSTOM_OPTIONS.patterns.map((t) => <option key={t} value={t}>{t}</option>)}
@@ -690,7 +730,13 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
                 {SCENARIOS.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
               </select></label>
             <label className="font-bold">Barba
-              <button type="button" onClick={() => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, beard: !custom.beard }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2 cursor-pointer">{custom.beard ? 'Com barba ✓' : 'Sem barba'}</button></label>
+              <select value={custom.beardStyle} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, beardStyle: e.target.value as PlayerCustomization['beardStyle'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {CUSTOM_OPTIONS.beardStyles.map((t) => <option key={t} value={t}>{t === 'sem' ? 'Sem barba' : t === 'aparada' ? 'Barba aparada' : t === 'cheia' ? 'Barba cheia' : 'Cavanhaque'}</option>)}
+              </select></label>
+            <label className="font-bold">Risco na sobrancelha
+              <select value={custom.browSlit} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, browSlit: e.target.value as PlayerCustomization['browSlit'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {CUSTOM_OPTIONS.browSlits.map((t) => <option key={t} value={t}>{t === 'sem' ? 'Sem risco' : t === '1-cada-lado' ? '1 em cada lado' : t.replace('-', ' risco(s) ')}</option>)}
+              </select></label>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <label className="font-bold">Apelido
@@ -815,21 +861,23 @@ function drawScene(
   homeColor: string, initials: string, particles: number, now: number,
   celebration?: ReturnType<typeof celebrationById>, celebrateAt = 0, qualityId = 'equilibrado',
   scenario = scenarioById(undefined), seed = 'pelada',
-  kit: { color: string; pattern: string; socks: string; boots: string } = { color: homeColor, pattern: 'faixa', socks: '#facc15', boots: '#f97316' },
+  custom: PlayerCustomization = sanitizeCustomization(undefined),
+  eq?: EquilibrioState, eqZone = 0.2, visualStyle: 'cartoon' | 'v3' | '3d' = 'cartoon',
 ) {
   // Céu, mar e farol genérico (cenário próprio de praia)
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.45);
   sky.addColorStop(0, scenario.sky); sky.addColorStop(1, '#fef3c7');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h * 0.45);
   ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, h * 0.3, w, h * 0.15);
-  // Camadas pré-renderizadas (Alto/Ultra) com parallax pelo movimento do jogador.
-  const layers = qualityId === 'ultra' || qualityId === 'alto' ? visualLayers() : null;
+  // Camadas v3 por cenário (Alto/Ultra) com parallax; 3D exagera a profundidade.
+  const layers = qualityId === 'ultra' || qualityId === 'alto' ? scenarioLayersV3(scenario.id) : null;
+  const depthBoost = visualStyle === '3d' && qualityId === 'ultra' ? 1.8 : 1;
   if (layers?.far.complete && layers.far.naturalWidth > 0) {
-    ctx.drawImage(layers.far, parallaxOffset(g.x, 'far') - 20, h * 0.06, w + 40, h * 0.42);
+    ctx.drawImage(layers.far, parallaxOffset(g.x, 'far') * depthBoost - 24, 0, w + 48, h * 0.62);
   }
   if (layers?.mid.complete && layers.mid.naturalWidth > 0) {
-    ctx.globalAlpha = 0.92;
-    ctx.drawImage(layers.mid, parallaxOffset(g.x, 'mid') - 30, h * 0.24, w + 60, h * 0.3);
+    ctx.globalAlpha = 0.95;
+    ctx.drawImage(layers.mid, parallaxOffset(g.x, 'mid') * depthBoost - 34, h * 0.1, w + 68, h * 0.62);
     ctx.globalAlpha = 1;
   }
   if (qualityId !== 'basico' && !layers) {
@@ -843,11 +891,11 @@ function drawScene(
   }
   ctx.fillStyle = 'rgba(255,255,255,.75)';
   for (let i = 0; i < Math.min(24, particles); i++) ctx.fillRect((i * 67 + now / 60) % w, h * 0.32 + (i % 4) * 7, 22, 2);
-  // Farol listrado desenhado por nós
-  ctx.fillStyle = '#f8fafc'; ctx.fillRect(w * 0.84, h * 0.08, 20, 92);
+  // Farol listrado desenhado por nós (só sem camadas v3)
+  if (!layers) { ctx.fillStyle = '#f8fafc'; ctx.fillRect(w * 0.84, h * 0.08, 20, 92);
   ctx.fillStyle = '#111827';
   for (let i = 0; i < 3; i++) ctx.fillRect(w * 0.84, h * 0.08 + 14 + i * 28, 20, 12);
-  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(w * 0.84 + 10, h * 0.08 - 4, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(w * 0.84 + 10, h * 0.08 - 4, 7, 0, Math.PI * 2); ctx.fill(); }
   // Bandeirinhas verde-amarelas genéricas + torcida da comunidade
   for (let row = 0; row < (qualityId === 'basico' ? 1 : 2); row++) {
     for (let i = 0; i < 18; i++) {
@@ -946,24 +994,44 @@ function drawScene(
   const py = h * 0.86;
   const tricking = now < g.trickUntil;
   const bob = Math.sin(now / 130) * 3 - (pose ? pose.jump : 0);
-  // Atlas v2 pré-renderizado no PC: corpo+expressão e kit tingível
-  // (cor/padrão da personalização). Alto/Ultra; Básico = desenho leve.
+  // Atlas v3 limpo: personalização completa (pele/cabelo/barba/tattoo/kit),
+  // contato pé no chão (sola em py+36), ciclo preso à velocidade.
   let spriteDrawn = false;
+  let ballAnchor = { x: px + 30, y: py + 30 };
+  const speedFactor = scenario.speed * (1 + Math.min(0.5, g.chain * 0.04)) * (mode === 'rua' && g.chain >= 3 ? 1.25 : 1);
+  const balancing = mode === 'equilibrio';
   if ((qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
-    const assets = visualLayers();
-    const frame = atlasFrame(now, { celebrating, tricking });
-    const dw = 118; const dh = dw * ATLAS_FRAME_H / ATLAS_FRAME_W;
-    const dx = px - dw / 2; const dy = py + 36 - dh + bob;
+    const frame = atlasFrameV3(now, { celebrating, tricking: tricking && !balancing, balancing }, speedFactor);
+    const scale = spriteScale(custom);
+    const dw = (visualStyle === '3d' && qualityId === 'ultra' ? 132 : 118) * scale.x;
+    const dh = dw * V3_FRAME_H / V3_FRAME_W * scale.y;
+    const dx = px - dw / 2;
+    const dy = py + 36 - dh * (V3_FOOT_Y / V3_FRAME_H) + (celebrating ? bob : 0);
     const shadow = longShadow(dh, qualityId);
     ctx.fillStyle = `rgba(60,30,5,${shadow.alpha})`;
-    ctx.beginPath(); ctx.ellipse(px + shadow.dx * 0.45, py + 36, dw * 0.52, 9, -0.12, 0, Math.PI * 2); ctx.fill();
-    const kitCanvas = tintedKit(assets.kit, kit.color, kit.pattern);
-    if (kitCanvas) ctx.drawImage(kitCanvas, frame * ATLAS_FRAME_W, 0, ATLAS_FRAME_W, ATLAS_FRAME_H, dx, dy, dw, dh);
-    if (assets.body.complete && assets.body.naturalWidth > 0) {
-      ctx.drawImage(assets.body, frame * ATLAS_FRAME_W, 0, ATLAS_FRAME_W, ATLAS_FRAME_H, dx, dy, dw, dh);
+    ctx.beginPath(); ctx.ellipse(px + shadow.dx * 0.45, py + 37, dw * 0.42, 8, -0.12, 0, Math.PI * 2); ctx.fill();
+    const composite = playerCompositeV3(custom, visualStyle === '3d' && qualityId === 'ultra');
+    if (composite) {
+      ctx.save();
+      if (balancing && eq) { // inclina com o equilíbrio, pivô no pé
+        ctx.translate(px, py + 36); ctx.rotate(eq.angle * 0.34); ctx.translate(-px, -(py + 36));
+      }
+      if (visualStyle === '3d' && qualityId === 'ultra') { // sway de câmera leve
+        ctx.translate(Math.sin(now / 900) * 3, 0);
+      }
+      if (visualStyle === 'cartoon') {
+        // Contorno limpo cartoon: silhueta escura deslocada atrás do sprite.
+        const sil = silhouetteV3(composite);
+        if (sil) for (const [ox, oy] of [[-2.5, 0], [2.5, 0], [0, -2.5], [0, 2.5], [-1.8, -1.8], [1.8, 1.8]] as const) {
+          ctx.drawImage(sil, frame * V3_FRAME_W, 0, V3_FRAME_W, V3_FRAME_H, dx + ox, dy + oy, dw, dh);
+        }
+      }
+      ctx.drawImage(composite, frame * V3_FRAME_W, 0, V3_FRAME_W, V3_FRAME_H, dx, dy, dw, dh);
+      ctx.restore();
       spriteDrawn = true;
+      const anchor = footAnchor(frame);
+      ballAnchor = { x: dx + anchor.x * dw, y: dy + anchor.y * dh };
     }
-    // Partículas de poeira/brilho (Ultra mais, Básico nenhuma)
     const budget = particleBudget(qualityId, g.chain);
     for (let i = 0; i < budget; i++) {
       const t = texturePoints(seed + i, 1)[0];
@@ -999,17 +1067,19 @@ function drawScene(
   ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.strokeText(initials, px + 4, py - 52 + bob);
   ctx.fillText(initials, px + 4, py - 52 + bob);
   if (!spriteDrawn) {
-    const myLook = playerLook(seed, 0);
-    ctx.fillStyle = myLook.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = myLook.hair; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = custom.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = custom.hairStyle === 'platinado' ? '#e5e7eb' : custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
+    if (custom.beardStyle !== 'sem') { ctx.fillStyle = custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 50 + bob, 11, 0.15 * Math.PI, 0.85 * Math.PI); ctx.fill(); }
     // Braços balançando na corrida
     const swing = Math.sin(now / 130) * 10;
     ctx.strokeStyle = homeColor; ctx.lineWidth = 9; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(px - 22, py - 34 + bob); ctx.lineTo(px - 34, py - 6 + bob + swing);
     ctx.moveTo(px + 22, py - 34 + bob); ctx.lineTo(px + 34, py - 6 + bob - swing); ctx.stroke();
   }
-  const ballLift = (mode === 'embaixadinha' || mode === 'altinha' ? g.ballY * 90 : tricking ? 26 : 0) * scenario.bounce;
-  const bx = px + 30; const by = py + 30 - ballLift;
+  const ballLift = (mode === 'embaixadinha' || mode === 'altinha' ? g.ballY * 90
+    : ballLiftV3(now, { celebrating, tricking: tricking && !balancing, balancing }, speedFactor) * 110) * scenario.bounce;
+  const bx = spriteDrawn ? ballAnchor.x + 14 : px + 30;
+  const by = (spriteDrawn ? ballAnchor.y : py + 30) - ballLift;
   ctx.fillStyle = `rgba(0,0,0,${Math.max(0.08, 0.3 - ballLift / 300)})`;
   ctx.beginPath(); ctx.ellipse(bx, py + 42, Math.max(6, 15 - ballLift / 9), 4, 0, 0, Math.PI * 2); ctx.fill();
   if (g.chain >= 2 && qualityId !== 'basico') { for (let i = 1; i <= 4; i++) {
@@ -1030,40 +1100,144 @@ function drawScene(
   vignette.addColorStop(0, 'rgba(0,0,0,0)'); vignette.addColorStop(1, 'rgba(0,0,0,.28)');
   ctx.fillStyle = vignette; ctx.fillRect(0, 0, w, h);
   }
+  if (balancing && eq) {
+    const barW = Math.min(420, w - 80); const barX = (w - barW) / 2; const barY = h - 34;
+    const zone = equilibrioZone({ zone: eqZone } as never, now < eq.poseUntil);
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.roundRect(barX - 8, barY - 22, barW + 16, 46, 12); ctx.fill();
+    ctx.fillStyle = '#dc2626'; ctx.beginPath(); ctx.roundRect(barX, barY, barW, 12, 6); ctx.fill();
+    ctx.fillStyle = '#f59e0b'; ctx.fillRect(barX + barW * (0.5 - zone * 1.9), barY, barW * zone * 3.8, 12);
+    ctx.fillStyle = '#22c55e'; ctx.fillRect(barX + barW * (0.5 - zone / 2), barY, barW * zone, 12);
+    const markerX = barX + barW * (0.5 + Math.max(-0.5, Math.min(0.5, eq.angle / 2)));
+    ctx.fillStyle = '#fff'; ctx.fillRect(markerX - 2, barY - 6, 4, 24);
+    ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fef3c7';
+    ctx.fillText(`⚖️ ${Math.floor(eq.distanceM)}m • ${Math.floor(eq.touches)} toques${now < eq.poseUntil ? ' • POSE x2,4 🔥' : ''}`, w / 2, barY - 10);
+  }
   if (g.chain >= 3) {
     ctx.fillStyle = '#f59e0b'; ctx.font = '900 20px sans-serif';
     ctx.fillText(`🔥 x${chainMultiplier(g.chain).toFixed(2).replace('.', ',')}`, w / 2, 30);
   }
 }
 
-interface VisualAssets { body: HTMLImageElement; kit: HTMLImageElement; far: HTMLImageElement; mid: HTMLImageElement; }
-let visualCache: VisualAssets | null = null;
-function visualLayers(): VisualAssets {
-  if (!visualCache) {
-    const mk = (src: string) => { const img = new Image(); img.src = src; return img; };
-    visualCache = {
-      body: mk(PLAYER_ATLAS_V2), kit: mk(PLAYER_KIT_MASK_V2),
-      far: mk(SCENARIO_FAR_V2), mid: mk(SCENARIO_MID_V2),
-    };
-  }
-  return visualCache;
+// --- Assets v3 (chunk lazy: Básico/Equilibrado não baixam os 679KB) ---
+type V3Module = typeof import('@/engine/visualAssetsV3');
+let v3Module: V3Module | null = null;
+let v3Loading = false;
+const v3Images = new Map<string, HTMLImageElement>();
+function ensureV3Assets() {
+  if (v3Module || v3Loading || typeof window === 'undefined') return;
+  v3Loading = true;
+  void import('@/engine/visualAssetsV3').then((mod) => {
+    v3Module = mod;
+    for (const [name, src] of Object.entries(mod)) {
+      const img = new Image(); img.src = src as string; v3Images.set(name, img);
+    }
+  }).catch(() => { v3Loading = false; });
 }
-const kitCache = new Map<string, HTMLCanvasElement>();
-/** Tinge a máscara do kit com cor+padrão da personalização (cache por combinação). */
-function tintedKit(mask: HTMLImageElement, color: string, pattern: string): HTMLCanvasElement | null {
-  if (!mask.complete || mask.naturalWidth === 0 || typeof document === 'undefined') return null;
-  const key = `${color}|${pattern}`;
-  const hit = kitCache.get(key); if (hit) return hit;
-  const c = document.createElement('canvas'); c.width = mask.naturalWidth; c.height = mask.naturalHeight;
+function v3Img(name: string): HTMLImageElement | null {
+  const img = v3Images.get(name);
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+function scenarioLayersV3(scenarioId: string): { far: HTMLImageElement; mid: HTMLImageElement } | null {
+  ensureV3Assets();
+  const key = scenarioId.toUpperCase().replace(/-/g, '_');
+  const far = v3Img(`SCENARIO_${key}_FAR_V3`); const mid = v3Img(`SCENARIO_${key}_MID_V3`);
+  return far && mid ? { far, mid } : null;
+}
+
+const compositeCache = new Map<string, HTMLCanvasElement>();
+/**
+ * Composite do personagem v3 com a personalização: corpo + cabelo + barba +
+ * tatuagem (lugar/tamanho) + risco sobrancelha (+ shade 3D no Ultra),
+ * recolorido pelos placeholders. Cache por combinação; 1x por troca.
+ */
+function playerCompositeV3(custom: PlayerCustomization, shade3d: boolean): HTMLCanvasElement | null {
+  ensureV3Assets();
+  if (typeof document === 'undefined') return null;
+  const key = JSON.stringify([custom.skin, custom.hairColor, custom.hairStyle, custom.beardStyle, custom.browSlit,
+    custom.tattoo, custom.tattooColor, custom.tattooSize, custom.tattooPlace,
+    custom.shirtColor, custom.shirtPattern, custom.shortsColor, custom.socksColor, custom.bootsColor, shade3d]);
+  const hit = compositeCache.get(key); if (hit) return hit;
+  const body = v3Img('PLAYER_ATLAS_V3');
+  const hair = v3Img(`PLAYER_HAIR_${hairAssetKey(custom.hairStyle)}_V3`);
+  if (!body || !hair) return null;
+  const c = document.createElement('canvas');
+  c.width = body.naturalWidth; c.height = body.naturalHeight;
   const x = c.getContext('2d'); if (!x) return null;
-  x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
-  x.globalCompositeOperation = 'destination-in'; x.drawImage(mask, 0, 0);
-  x.globalCompositeOperation = 'source-atop';
-  if (pattern === 'listras') { x.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < c.width; i += 64) x.fillRect(i, 0, 26, c.height); }
-  else if (pattern === 'faixa') { x.fillStyle = '#facc15'; x.fillRect(0, c.height * 0.42, c.width, 16); }
-  else if (pattern === 'metade') { x.fillStyle = 'rgba(255,255,255,.9)'; for (let f = 0; f < 12; f++) x.fillRect(f * ATLAS_FRAME_W + ATLAS_FRAME_W / 2, 0, ATLAS_FRAME_W / 2, c.height); }
-  x.globalCompositeOperation = 'multiply'; x.drawImage(mask, 0, 0); // sombra/dobra do tecido
-  x.globalCompositeOperation = 'destination-in'; x.drawImage(mask, 0, 0);
-  kitCache.set(key, c);
+  x.drawImage(body, 0, 0);
+  x.drawImage(hair, 0, 0);
+  const beardKey = beardAssetKey(custom.beardStyle);
+  const beard = beardKey ? v3Img(`PLAYER_BEARD_${beardKey}_V3`) : null;
+  if (beard) x.drawImage(beard, 0, 0);
+  if (custom.browSlit !== 'sem') {
+    const brow = v3Img(`PLAYER_BROW_${custom.browSlit.toUpperCase().replace(/-/g, '_')}_V3`);
+    if (brow) x.drawImage(brow, 0, 0);
+  }
+  if (custom.tattoo !== 'nenhuma') {
+    const tattoo = v3Img(`PLAYER_TATTOO_${custom.tattooPlace.toUpperCase()}_V3`);
+    if (tattoo) {
+      const sizeScale = custom.tattooSize === 'pequena' ? 0.72 : custom.tattooSize === 'grande' ? 1.35 : 1;
+      // Escala em torno da âncora aproximada de cada lugar, frame a frame.
+      const anchor = custom.tattooPlace === 'pescoco' ? { x: 100, y: 92 } : custom.tattooPlace === 'perna' ? { x: 92, y: 262 } : { x: 172, y: 196 };
+      for (let f = 0; f < 24; f++) {
+        x.save();
+        x.translate(f * V3_FRAME_W + anchor.x, anchor.y);
+        x.scale(sizeScale, sizeScale);
+        x.drawImage(tattoo, f * V3_FRAME_W, 0, V3_FRAME_W, V3_FRAME_H, -anchor.x, -anchor.y, V3_FRAME_W, V3_FRAME_H);
+        x.restore();
+      }
+    }
+  }
+  // Recolor placeholders -> personalização (vizinho mais próximo p/ bordas AA).
+  const effective = custom.hairStyle === 'platinado' ? { ...custom, hairColor: '#e5e7eb' } : custom;
+  const map = recolorMap(effective);
+  if (custom.shirtPattern !== 'faixa') map.set('253,224,71', hexToRgb(custom.shirtColor));
+  map.set('45,55,70', hexToRgb(custom.tattooColor));
+  const entries = [...map.entries()].map(([k, rgb]) => ({ from: k.split(',').map(Number), rgb }));
+  const img = x.getImageData(0, 0, c.width, c.height);
+  const data = img.data;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    let best: [number, number, number] | null = null; let bestDist = 3600;
+    for (const e of entries) {
+      const dr = data[i] - e.from[0]; const dg = data[i + 1] - e.from[1]; const db = data[i + 2] - e.from[2];
+      const dist = dr * dr + dg * dg + db * db;
+      if (dist < bestDist) { bestDist = dist; best = e.rgb; }
+    }
+    if (best) { data[i] = best[0]; data[i + 1] = best[1]; data[i + 2] = best[2]; }
+  }
+  x.putImageData(img, 0, 0);
+  // Padrão da camisa sobre a máscara (listras/metade), faixa já vem no atlas.
+  if (custom.shirtPattern === 'listras' || custom.shirtPattern === 'metade') {
+    const mask = v3Img('PLAYER_SHIRT_MASK_V3');
+    if (mask) {
+      const pat = document.createElement('canvas'); pat.width = c.width; pat.height = c.height;
+      const px = pat.getContext('2d');
+      if (px) {
+        px.fillStyle = 'rgba(255,255,255,.92)';
+        if (custom.shirtPattern === 'listras') { for (let i = 0; i < pat.width; i += 56) px.fillRect(i, 0, 24, pat.height); }
+        else { for (let f = 0; f < 24; f++) px.fillRect(f * V3_FRAME_W + V3_FRAME_W / 2, 0, V3_FRAME_W / 2, pat.height); }
+        px.globalCompositeOperation = 'destination-in'; px.drawImage(mask, 0, 0);
+        x.drawImage(pat, 0, 0);
+      }
+    }
+  }
+  if (shade3d) {
+    const shade = v3Img('PLAYER_SHADE3D_V3');
+    if (shade) { x.globalCompositeOperation = 'overlay'; x.drawImage(shade, 0, 0); x.globalCompositeOperation = 'source-over'; }
+  }
+  if (compositeCache.size > 8) compositeCache.clear();
+  compositeCache.set(key, c);
+  return c;
+}
+
+const silhouetteCache = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+function silhouetteV3(composite: HTMLCanvasElement): HTMLCanvasElement | null {
+  const hit = silhouetteCache.get(composite); if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = composite.width; c.height = composite.height;
+  const x = c.getContext('2d'); if (!x) return null;
+  x.drawImage(composite, 0, 0);
+  x.globalCompositeOperation = 'source-in';
+  x.fillStyle = '#10231b'; x.fillRect(0, 0, c.width, c.height);
+  silhouetteCache.set(composite, c);
   return c;
 }
