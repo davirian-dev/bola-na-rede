@@ -6,6 +6,8 @@ import {
   applyRealWorldData,
   REAL_COUNTS,
   REAL_LEGENDS,
+  REAL_COACHES,
+  REAL_COACH_LEGENDS,
   REAL_COMPETITIONS,
   LEGACY_CLUB_ID_MAP,
   resolveLegacyClubId,
@@ -29,8 +31,8 @@ describe('dados reais integrados', () => {
   const clubs = buildWorld();
   const byDivision = (div: string) => Object.values(clubs).filter((c) => c.division === div);
 
-  it('contagens da base: 425 times/seleções, 1672 jogadores, 160 lendas, 100 técnicos', () => {
-    expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 160, coaches: 100, youthBases: 20 });
+  it('contagens da base: 425 times/seleções, 1672 jogadores, 161 lendas, 101 técnicos', () => {
+    expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 161, coaches: 101, youthBases: 20 });
   });
 
   it('lendas auditadas: 160 sem duplicado, posições cobertas, essenciais presentes', () => {
@@ -42,13 +44,45 @@ describe('dados reais integrados', () => {
       expect(byPos(pos), pos).toBeGreaterThanOrEqual(5);
     }
     expect(byPos('ATA')).toBeLessThan(REAL_LEGENDS.length / 2);
-    for (const essential of ['Marta', 'Zizinho', 'Gilmar', 'Daniel Alves', 'Alisson', 'Bobby Moore', 'Manuel Neuer', 'Luka Modrić', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah', 'Zlatan Ibrahimović']) {
+    for (const essential of ['Marta', 'Zizinho', 'Gilmar', 'Daniel Alves', 'Alisson', 'Bobby Moore', 'Manuel Neuer', 'Luka Modrić', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah', 'Zlatan Ibrahimović', 'Rogério Ceni']) {
       expect(REAL_LEGENDS.some(([n]) => n === essential), essential).toBe(true);
     }
+    const ceni = REAL_LEGENDS.find(([n]) => n === 'Rogério Ceni');
+    expect(ceni?.[1]).toContain('131 gols');
+    expect(ceni?.[2]).toBe('GOL');
+    expect(ceni?.[3]).toBe(91);
     for (const [, era, , rating] of REAL_LEGENDS) {
       expect(era).toMatch(/\d{4}/);
       expect(rating).toBeGreaterThanOrEqual(87);
       expect(rating).toBeLessThanOrEqual(98);
+    }
+  });
+
+
+  it('lista de lendas/técnicos do Davi completa, sem duplicado e OVR coerente', () => {
+    const players = [
+      'Pelé', 'Lionel Messi', 'Diego Maradona', 'Cristiano Ronaldo', 'Johan Cruyff', 'Alfredo Di Stéfano',
+      'Ronaldo', 'Zinédine Zidane', 'Garrincha', 'Ronaldinho', 'Marta', 'Ferenc Puskás', 'Eusébio', 'Zico',
+      'Michel Platini', 'Romário', 'Marco van Basten', 'Xavi Hernández', 'Andrés Iniesta', 'Franz Beckenbauer',
+      'Paolo Maldini', 'Cafu', 'Roberto Carlos', 'Lev Yashin', 'Gianluigi Buffon', 'Manuel Neuer',
+    ];
+    for (const name of players) {
+      const found = REAL_LEGENDS.find(([n]) => n === name);
+      expect(found, name).toBeDefined();
+      expect(found![3], name).toBeGreaterThanOrEqual(90);
+    }
+    const coaches = [
+      'Alex Ferguson', 'Pep Guardiola', 'Carlo Ancelotti', 'Rinus Michels', 'Johan Cruyff', 'Arrigo Sacchi',
+      'José Mourinho', 'Telê Santana', 'Zagallo', 'Zinedine Zidane', 'Helenio Herrera', 'Vicente del Bosque',
+      'Jürgen Klopp', 'Carlos Bianchi', 'Luiz Felipe Scolari',
+    ];
+    const allCoaches = [...REAL_COACHES, ...REAL_COACH_LEGENDS];
+    expect(allCoaches).toHaveLength(REAL_COUNTS.coaches);
+    expect(new Set(allCoaches.map(([n]) => norm(n))).size).toBe(allCoaches.length);
+    for (const name of coaches) {
+      const found = allCoaches.find(([n]) => n === name);
+      expect(found, name).toBeDefined();
+      expect(found![4], name).toBeGreaterThanOrEqual(87);
     }
   });
 
