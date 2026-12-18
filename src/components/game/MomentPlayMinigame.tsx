@@ -97,9 +97,10 @@ function drawAnimatedPlayer(ctx: CanvasRenderingContext2D, x: number, y: number,
   if (o.pose === 'bicycle') ctx.rotate(-2.4);
   if (o.pose === 'head') ctx.translate(0, -10 * s + Math.sin(o.phase) * 2 * s);
   if (o.shadow) {
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    // Sombra longa da hora dourada no detalhe (Ultra/Alto), curta no básico.
+    ctx.fillStyle = o.detail ? 'rgba(60,30,5,0.32)' : 'rgba(0,0,0,0.35)';
     ctx.beginPath();
-    ctx.ellipse(0, 2 * s, 16 * s, 5 * s, 0, 0, Math.PI * 2);
+    ctx.ellipse(o.detail ? 12 * s : 0, 2 * s, (o.detail ? 26 : 16) * s, 5 * s, o.detail ? -0.1 : 0, 0, Math.PI * 2);
     ctx.fill();
   }
   const swing = o.pose === 'run' ? Math.sin(o.phase) * 14 * s : o.pose === 'kick' ? 16 * s : 4 * s;
@@ -126,7 +127,15 @@ function drawAnimatedPlayer(ctx: CanvasRenderingContext2D, x: number, y: number,
   // Calção
   ctx.fillStyle = '#18181b';
   ctx.fillRect(-11 * s, -38 * s, 22 * s, 14 * s);
-  // Camisa do kit (listras verticais no detalhe)
+  // Camisa do kit (listras verticais no detalhe) com volume/tecido
+  if (o.detail) {
+    const grad = ctx.createLinearGradient(-14 * s, 0, 14 * s, 0);
+    grad.addColorStop(0, 'rgba(0,0,0,0.35)'); grad.addColorStop(0.45, 'rgba(255,255,255,0.16)'); grad.addColorStop(1, 'rgba(0,0,0,0.18)');
+    ctx.fillStyle = o.kit;
+    ctx.beginPath(); ctx.roundRect(-14 * s, -66 * s, 28 * s, 30 * s, 6 * s); ctx.fill();
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.roundRect(-14 * s, -66 * s, 28 * s, 30 * s, 6 * s); ctx.fill();
+  }
   ctx.fillStyle = o.kit;
   ctx.beginPath();
   ctx.roundRect(-14 * s, -66 * s, 28 * s, 30 * s, 6 * s);
@@ -162,6 +171,25 @@ function drawAnimatedPlayer(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.arc(0, -79 * s, 10 * s, Math.PI, Math.PI * 2);
   ctx.fill();
   if (o.detail && o.seedNum % 4 === 0) ctx.fillRect(-3 * s, -90 * s, 6 * s, 8 * s); // moicano
+  if (o.detail) {
+    // Expressão: foco no lance, esforço no chute/mergulho, alegria no cabeceio.
+    ctx.fillStyle = '#1c1410';
+    for (const ex of [-3.5, 3.5]) { ctx.beginPath(); ctx.arc(ex * s, -75 * s, 1.3 * s, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = hair; ctx.lineWidth = 1.6 * s; ctx.lineCap = 'round';
+    const browY = o.pose === 'kick' || o.pose === 'dive' ? -79.5 : -80.5;
+    ctx.beginPath();
+    ctx.moveTo(-6 * s, browY * s); ctx.lineTo(-1.5 * s, (browY + (o.pose === 'kick' ? 1.4 : 0)) * s);
+    ctx.moveTo(6 * s, browY * s); ctx.lineTo(1.5 * s, (browY + (o.pose === 'kick' ? 1.4 : 0)) * s);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(90,45,30,0.9)'; ctx.lineWidth = 1.5 * s;
+    ctx.beginPath();
+    if (o.pose === 'head' || o.pose === 'bicycle') ctx.arc(0, -70.5 * s, 3.4 * s, 0.15 * Math.PI, 0.85 * Math.PI);
+    else { ctx.moveTo(-2.6 * s, -69.5 * s); ctx.lineTo(2.6 * s, -69.5 * s); }
+    ctx.stroke();
+    // Luz de contorno dourada no ombro/cabeça
+    ctx.strokeStyle = 'rgba(250,204,21,0.55)'; ctx.lineWidth = 1.6 * s;
+    ctx.beginPath(); ctx.arc(0, -76 * s, 10 * s, -0.9, 0.5); ctx.stroke();
+  }
   ctx.restore();
 }
 

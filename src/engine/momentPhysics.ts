@@ -535,6 +535,8 @@ export interface DeviceHints {
   screenWidth?: number;
   batteryLevel?: number;
   batteryCharging?: boolean;
+  /** Hz da tela (120 no Galaxy S23+): aparelho forte + tela rápida = Ultra. */
+  refreshRate?: number;
 }
 
 export function detectQuality(hints: DeviceHints): GraphicsQualityPreset {
@@ -547,7 +549,8 @@ export function detectQuality(hints: DeviceHints): GraphicsQualityPreset {
   const cores = hints.hardwareConcurrency ?? 4;
   const dpr = hints.devicePixelRatio ?? 1.5;
   if (memory <= 2 || cores <= 2) return 'basico';
-  if (memory >= 8 && cores >= 8 && dpr >= 2.5) return 'ultra';
+  if (memory >= 8 && cores >= 8 && dpr >= 2.3) return 'ultra';
+  if ((hints.refreshRate ?? 60) >= 100 && memory >= 6 && cores >= 6 && dpr >= 2) return 'ultra';
   if (memory >= 6 && cores >= 6) return 'alto';
   return 'equilibrado';
 }

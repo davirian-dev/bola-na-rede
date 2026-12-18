@@ -20,7 +20,8 @@ import {
   ALTINHA_PARTNERS, BATTLE_FORMATS, CONTRACT_STAGES, FLOW_SPECIAL, FREESTYLE_CAREER_STAGES, FREESTYLE_SCENES, TRICK_CATEGORIES, ballTouchPhysics, flowGain, judgeFreestyleRun, pannaResult, replayShareText, trickCategory, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, trickCardsForShells, FAME_POSTS, HOUSE_SPOTS, HOUSE_TIERS, ORIGIN_PHASES, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, ageScaleForPhase, altinhaJudge, altinhaTouchForDirection, altinhaWind, careerRiskOutcome, judgeTournamentRun, originPhaseForShells, temptationAllowedForPhase, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '@/engine/freestyle';
 import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
-import { PLAYER_SPRITE_DATA_URI } from '@/engine/playerSprite';
+import { ATLAS_FRAME_H, ATLAS_FRAME_W, atlasFrame, longShadow, parallaxOffset, particleBudget, texturePoints } from '@/engine/visualV2';
+import { PLAYER_ATLAS_V2, PLAYER_KIT_MASK_V2, SCENARIO_FAR_V2, SCENARIO_MID_V2 } from '@/engine/visualAssetsV2';
 
 interface Props {
   seed: string;
@@ -321,7 +322,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           }
         }
         ctx.setTransform(canvas.width / 560, 0, 0, canvas.width / 560, 0, 0);
-        drawScene(ctx, 560, 400, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebration, celebrateAt.current, quality.id, scenario, seed);
+        drawScene(ctx, 560, 400, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebration, celebrateAt.current, quality.id, scenario, seed, { color: custom.shirtColor || homeColor, pattern: custom.shirtPattern, socks: custom.socksColor, boots: custom.bootsColor });
         drawnOnce = true;
         if (now - hudAt > 200 && !g.finished) {
           hudAt = now;
@@ -332,7 +333,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, run, seed, qualitySetting, homeColor, playerInitials, scenarioId, celebrationId, shells, custom.shirtColor, custom.number]);
+  }, [mode, run, seed, qualitySetting, homeColor, playerInitials, scenarioId, celebrationId, shells, custom.shirtColor, custom.number, custom.shirtPattern, custom.socksColor, custom.bootsColor]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -814,13 +815,24 @@ function drawScene(
   homeColor: string, initials: string, particles: number, now: number,
   celebration?: ReturnType<typeof celebrationById>, celebrateAt = 0, qualityId = 'equilibrado',
   scenario = scenarioById(undefined), seed = 'pelada',
+  kit: { color: string; pattern: string; socks: string; boots: string } = { color: homeColor, pattern: 'faixa', socks: '#facc15', boots: '#f97316' },
 ) {
   // Céu, mar e farol genérico (cenário próprio de praia)
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.45);
   sky.addColorStop(0, scenario.sky); sky.addColorStop(1, '#fef3c7');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h * 0.45);
   ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, h * 0.3, w, h * 0.15);
-  if (qualityId !== 'basico') {
+  // Camadas pré-renderizadas (Alto/Ultra) com parallax pelo movimento do jogador.
+  const layers = qualityId === 'ultra' || qualityId === 'alto' ? visualLayers() : null;
+  if (layers?.far.complete && layers.far.naturalWidth > 0) {
+    ctx.drawImage(layers.far, parallaxOffset(g.x, 'far') - 20, h * 0.06, w + 40, h * 0.42);
+  }
+  if (layers?.mid.complete && layers.mid.naturalWidth > 0) {
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(layers.mid, parallaxOffset(g.x, 'mid') - 30, h * 0.24, w + 60, h * 0.3);
+    ctx.globalAlpha = 1;
+  }
+  if (qualityId !== 'basico' && !layers) {
     ctx.fillStyle = 'rgba(255,255,255,.85)';
     for (let i = 0; i < 5; i++) { const cx = ((i * 137 + now / 90) % (w + 90)) - 45; const cy = 26 + (i % 3) * 22;
       ctx.beginPath(); ctx.ellipse(cx, cy, 34, 11, 0, 0, Math.PI * 2); ctx.ellipse(cx + 24, cy + 3, 24, 9, 0, 0, Math.PI * 2); ctx.fill(); }
@@ -845,7 +857,7 @@ function drawScene(
     }
   }
   const looks = [playerLook(seed, 1), playerLook(seed, 2), playerLook(seed, 3), playerLook(seed, 4)];
-  for (let i = 0; i < Math.min(36, particles + 12); i++) {
+  for (let i = 0; i < (layers ? 0 : Math.min(36, particles + 12)); i++) {
     const look = looks[i % looks.length];
     ctx.fillStyle = look.skin;
     ctx.beginPath(); ctx.arc(12 + (i * 37) % (w - 24), h * 0.4 + (i % 3) * 9, 4, 0, Math.PI * 2); ctx.fill();
@@ -854,6 +866,13 @@ function drawScene(
   }
   // Areia + pista
   ctx.fillStyle = scenario.ground; ctx.fillRect(0, h * 0.45, w, h * 0.55);
+  if (qualityId !== 'basico') {
+    for (const t of texturePoints(seed + scenario.id, qualityId === 'ultra' ? 240 : 120)) {
+      const ty = h * 0.46 + t.y * h * 0.52; const spread = 0.24 + (ty / h - 0.45) * 1.15;
+      ctx.fillStyle = t.light ? 'rgba(255,255,255,.14)' : 'rgba(0,0,0,.16)';
+      ctx.beginPath(); ctx.ellipse(w / 2 + (t.x - 0.5) * w * spread * 2, ty, t.r * (1 + t.y * 2), t.r, 0, 0, Math.PI * 2); ctx.fill();
+    }
+  }
   ctx.fillStyle = 'rgba(0,0,0,.14)';
   ctx.beginPath();
   ctx.moveTo(w * 0.38, h * 0.45); ctx.lineTo(w * 0.62, h * 0.45); ctx.lineTo(w * 0.96, h); ctx.lineTo(w * 0.04, h); ctx.closePath(); ctx.fill();
@@ -927,17 +946,30 @@ function drawScene(
   const py = h * 0.86;
   const tricking = now < g.trickUntil;
   const bob = Math.sin(now / 130) * 3 - (pose ? pose.jump : 0);
-  // Sprite original gerado no PC do Davi (RX 6600): Ultra/Alto usa animação
-  // em 8 frames; Básico mantém desenho leve em código.
+  // Atlas v2 pré-renderizado no PC: corpo+expressão e kit tingível
+  // (cor/padrão da personalização). Alto/Ultra; Básico = desenho leve.
   let spriteDrawn = false;
   if ((qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
-    const holder = window as unknown as { __bolaSprite?: HTMLImageElement };
-    if (!holder.__bolaSprite) { holder.__bolaSprite = new Image(); holder.__bolaSprite.src = PLAYER_SPRITE_DATA_URI; }
-    const sprite = holder.__bolaSprite;
-    if (sprite.complete && sprite.naturalWidth > 0 && !celebrating) {
-      const frame = Math.floor(now / 85) % 12;
-      ctx.drawImage(sprite, frame * 160, 0, 160, 200, px - 52, py - 96 + bob, 104, 130);
+    const assets = visualLayers();
+    const frame = atlasFrame(now, { celebrating, tricking });
+    const dw = 118; const dh = dw * ATLAS_FRAME_H / ATLAS_FRAME_W;
+    const dx = px - dw / 2; const dy = py + 36 - dh + bob;
+    const shadow = longShadow(dh, qualityId);
+    ctx.fillStyle = `rgba(60,30,5,${shadow.alpha})`;
+    ctx.beginPath(); ctx.ellipse(px + shadow.dx * 0.45, py + 36, dw * 0.52, 9, -0.12, 0, Math.PI * 2); ctx.fill();
+    const kitCanvas = tintedKit(assets.kit, kit.color, kit.pattern);
+    if (kitCanvas) ctx.drawImage(kitCanvas, frame * ATLAS_FRAME_W, 0, ATLAS_FRAME_W, ATLAS_FRAME_H, dx, dy, dw, dh);
+    if (assets.body.complete && assets.body.naturalWidth > 0) {
+      ctx.drawImage(assets.body, frame * ATLAS_FRAME_W, 0, ATLAS_FRAME_W, ATLAS_FRAME_H, dx, dy, dw, dh);
       spriteDrawn = true;
+    }
+    // Partículas de poeira/brilho (Ultra mais, Básico nenhuma)
+    const budget = particleBudget(qualityId, g.chain);
+    for (let i = 0; i < budget; i++) {
+      const t = texturePoints(seed + i, 1)[0];
+      const drift = (now / (14 + (i % 5) * 4) + i * 47) % (w + 30);
+      ctx.fillStyle = i % 3 ? 'rgba(255,236,190,.5)' : 'rgba(245,158,11,.65)';
+      ctx.beginPath(); ctx.arc(drift - 15, h * 0.5 + t.y * h * 0.45 + Math.sin(now / 300 + i) * 4, t.r, 0, Math.PI * 2); ctx.fill();
     }
   }
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px, py + 34, 34, 8, 0, 0, Math.PI * 2); ctx.fill();
@@ -964,8 +996,8 @@ function drawScene(
   ctx.restore();
   }
   ctx.fillStyle = '#fff'; ctx.font = '900 22px sans-serif'; ctx.textAlign = 'center';
-  ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.strokeText(initials, px, py - 8 + bob);
-  ctx.fillText(initials, px, py - 8 + bob);
+  ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.strokeText(initials, px + 4, py - 52 + bob);
+  ctx.fillText(initials, px + 4, py - 52 + bob);
   if (!spriteDrawn) {
     const myLook = playerLook(seed, 0);
     ctx.fillStyle = myLook.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
@@ -1002,4 +1034,36 @@ function drawScene(
     ctx.fillStyle = '#f59e0b'; ctx.font = '900 20px sans-serif';
     ctx.fillText(`🔥 x${chainMultiplier(g.chain).toFixed(2).replace('.', ',')}`, w / 2, 30);
   }
+}
+
+interface VisualAssets { body: HTMLImageElement; kit: HTMLImageElement; far: HTMLImageElement; mid: HTMLImageElement; }
+let visualCache: VisualAssets | null = null;
+function visualLayers(): VisualAssets {
+  if (!visualCache) {
+    const mk = (src: string) => { const img = new Image(); img.src = src; return img; };
+    visualCache = {
+      body: mk(PLAYER_ATLAS_V2), kit: mk(PLAYER_KIT_MASK_V2),
+      far: mk(SCENARIO_FAR_V2), mid: mk(SCENARIO_MID_V2),
+    };
+  }
+  return visualCache;
+}
+const kitCache = new Map<string, HTMLCanvasElement>();
+/** Tinge a máscara do kit com cor+padrão da personalização (cache por combinação). */
+function tintedKit(mask: HTMLImageElement, color: string, pattern: string): HTMLCanvasElement | null {
+  if (!mask.complete || mask.naturalWidth === 0 || typeof document === 'undefined') return null;
+  const key = `${color}|${pattern}`;
+  const hit = kitCache.get(key); if (hit) return hit;
+  const c = document.createElement('canvas'); c.width = mask.naturalWidth; c.height = mask.naturalHeight;
+  const x = c.getContext('2d'); if (!x) return null;
+  x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(mask, 0, 0);
+  x.globalCompositeOperation = 'source-atop';
+  if (pattern === 'listras') { x.fillStyle = 'rgba(255,255,255,.85)'; for (let i = 0; i < c.width; i += 64) x.fillRect(i, 0, 26, c.height); }
+  else if (pattern === 'faixa') { x.fillStyle = '#facc15'; x.fillRect(0, c.height * 0.42, c.width, 16); }
+  else if (pattern === 'metade') { x.fillStyle = 'rgba(255,255,255,.9)'; for (let f = 0; f < 12; f++) x.fillRect(f * ATLAS_FRAME_W + ATLAS_FRAME_W / 2, 0, ATLAS_FRAME_W / 2, c.height); }
+  x.globalCompositeOperation = 'multiply'; x.drawImage(mask, 0, 0); // sombra/dobra do tecido
+  x.globalCompositeOperation = 'destination-in'; x.drawImage(mask, 0, 0);
+  kitCache.set(key, c);
+  return c;
 }
