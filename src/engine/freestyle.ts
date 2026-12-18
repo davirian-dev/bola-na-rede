@@ -83,12 +83,16 @@ export function unlockedTricks(shells: number): FreestyleTrick[] {
   return FREESTYLE_TRICKS.filter((t) => shells >= t.unlockShells);
 }
 
-export function trickForDirection(direction: SkillDirection, shells: number, fast: boolean): FreestyleTrick {
+export function trickForDirection(direction: SkillDirection, shells: number, fast: boolean, rotation = 0): FreestyleTrick {
   const pool = unlockedTricks(shells).filter((t) => t.direction === direction);
   if (!pool.length) return FREESTYLE_TRICKS[0];
-  // Gesto rápido usa o truque mais avançado desbloqueado naquela direção.
+  // Rotação pelo repertório desbloqueado: gesto rápido gira pela metade
+  // avançada, devagar pela metade básica. Antes só os 2 extremos apareciam
+  // (2-4 truques de 40 numa sessão) e o livro inteiro era enfeite.
   const sorted = [...pool].sort((a, b) => a.points - b.points);
-  return fast ? sorted[sorted.length - 1] : sorted[0];
+  const half = Math.max(1, Math.ceil(sorted.length / 2));
+  const rot = Math.abs(Math.floor(rotation)) % half;
+  return fast ? sorted[sorted.length - 1 - rot] : sorted[rot];
 }
 
 export interface TrackObstacle {
@@ -135,13 +139,16 @@ export function judgeTrick(params: {
   chain: number;
   nearDefender: boolean;
   dribbling: number;
+  /** Quantas vezes esse truque já saiu na sessão (repetição rende menos). */
+  usedCount?: number;
 }): TrickJudgement {
   const repeated = params.lastTrickId === params.trick.id;
   const chain = repeated ? Math.max(0, params.chain - 2) : params.chain + 1;
   const multiplier = chainMultiplier(chain);
   const skillBonus = 1 + Math.max(0, Math.min(50, params.dribbling - 50)) / 200;
   const nearBonus = params.nearDefender ? 1.5 : 1;
-  const points = Math.round(params.trick.points * multiplier * skillBonus * nearBonus * (repeated ? 0.4 : 1));
+  const sessionRepeat = 1 / (1 + Math.max(0, params.usedCount ?? 0) * 0.3);
+  const points = Math.round(params.trick.points * multiplier * skillBonus * nearBonus * (repeated ? 0.4 : 1) * sessionRepeat);
   return {
     points,
     chain,
@@ -157,16 +164,18 @@ export function judgeTrick(params: {
 
 /** Conchas (1-3) pelo desempenho — desbloqueiam truques, sem moeda paga. */
 export function shellsForScore(score: number, finished: boolean): number {
-  if (!finished) return score >= 1500 ? 1 : 0;
-  if (score >= 4500) return 3;
-  if (score >= 2500) return 2;
+  // Calibrado pela simulação: sessão comum faz 8-12 mil; 3 conchas é prêmio
+  // de sessão boa/variada, não automático (antes 4.500 = sempre 3).
+  if (!finished) return score >= 6000 ? 1 : 0;
+  if (score >= 14000) return 3;
+  if (score >= 8000) return 2;
   return 1;
 }
 
 /** CPU da batalha 1x1: alvo determinístico por seed e nível. */
 export function cpuBattleScore(seed: string, level = 1): number {
   const rng = seededRng(`freestyle-cpu-${seed}-${level}`);
-  return Math.round(1800 + level * 350 + rng() * 900);
+  return Math.round(7000 + level * 1500 + rng() * 3000);
 }
 
 export interface FreestyleResult {
@@ -181,7 +190,7 @@ export interface FreestyleResult {
   rewardEligible: boolean;
 }
 
-export const FREESTYLE_REWARD_SCORE = 2000;
+export const FREESTYLE_REWARD_SCORE = 6000;
 export const FREESTYLE_REWARD_CHAIN = 6;
 
 export function finishFreestyle(params: {
@@ -206,7 +215,7 @@ export function finishFreestyle(params: {
 export function styleRanking(playerScore: number, seed: string): { name: string; score: number; you?: boolean }[] {
   const rng = seededRng(`freestyle-ranking-${seed}`);
   const rivals = ['Rei da Areia (CPU)', 'Moleque do Calçadão (CPU)', 'Rainha da Lambreta (CPU)', 'Capitão da Pelada (CPU)']
-    .map((name) => ({ name, score: Math.round(1200 + rng() * 4200) }));
+    .map((name) => ({ name, score: Math.round(4000 + rng() * 12000) }));
   return [...rivals, { name: 'Você', score: playerScore, you: true }].sort((a, b) => b.score - a.score);
 }
 
@@ -417,14 +426,14 @@ export function tournamentOpponent(seed: string, round: number): TournamentOppon
   const name = TOURNAMENT_RIVALS[Math.floor(rng() * TOURNAMENT_RIVALS.length)];
   return {
     name: `${name} (CPU)`, round: r, roundLabel: TOURNAMENT_ROUNDS[r],
-    targetScore: Math.round(1600 + r * 850 + rng() * 700),
+    targetScore: Math.round(6000 + r * 3500 + rng() * 2000),
     scenarioId: SCENARIOS[Math.floor(rng() * SCENARIOS.length)].id,
     style: ['variedade total', 'truque pesado', 'ritmo e embaixadinha', 'caneta e lambreta'][r],
   };
 }
 export interface JudgeScore { estilo: number; variedade: number; execucao: number; total: number; verdict: string; }
 export function judgeTournamentRun(params: { score: number; tricks: number; bestChain: number; distinctTricks: number; finished: boolean }): JudgeScore {
-  const estilo = Math.min(40, Math.round(params.score / 110));
+  const estilo = Math.min(40, Math.round(params.score / 350));
   const variedade = Math.min(30, params.distinctTricks * 4 + Math.min(10, params.bestChain));
   const execucao = Math.min(30, Math.round(params.tricks * 1.6) + (params.finished ? 8 : 0));
   const total = estilo + variedade + execucao;

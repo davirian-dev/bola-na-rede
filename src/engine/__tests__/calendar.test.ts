@@ -52,7 +52,7 @@ describe('Sub-20 com todas as bases brasileiras', () => {
     }
   });
 
-  it('toda base A/B/C/D joga nas semanas 1-12 (12 partidas, sem semana morta)', () => {
+  it('toda base A/B/C/D joga nas semanas 1-14 (14 partidas, sem semana morta)', () => {
     const brClubs = Object.values(clubs).filter((c) => ['A', 'B', 'C', 'D'].includes(c.division));
     expect(brClubs).toHaveLength(156);
     expect(cal.sub20Tournament.standings).toHaveLength(156);
@@ -60,7 +60,7 @@ describe('Sub-20 com todas as bases brasileiras', () => {
       const weeks = clubFixtures(cal.allFixtures, club.id, true)
         .map((f) => f.week)
         .sort((a, b) => a - b);
-      expect(weeks, `${club.name} (${club.division})`).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      expect(weeks, `${club.name} (${club.division})`).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     }
   });
 });
@@ -130,7 +130,7 @@ describe('findNextUserFixture (dashboard)', () => {
   });
 
   it('sem jogo na semana atual, aponta a próxima do clube (não a de outro)', () => {
-    // Semana 20: Sub-20 já acabou (semanas 1-12); próxima do jovem não existe
+    // Semana 20: Sub-20 já acabou (semanas 1-14); próxima do jovem não existe
     // na base — retorna undefined em vez de confronto alheio.
     const dClub = Object.values(clubs).find((c) => c.division === 'D')!;
     expect(findNextUserFixture(cal.allFixtures, dClub.id, true, 20)).toBeUndefined();
@@ -288,10 +288,10 @@ describe('calendário de 48 semanas (mundo limpo A/B/C=20, D=96)', () => {
     expect(count('copa_brasil', 'oitavas')).toBe(16);
     expect(count('copa_brasil', 'final')).toBe(2);
     // Sub-20 (itens 1-2 prevalecem sobre as 20 bases do item 3): todas as
-    // 156 bases A/B/C/D, semanas 1-12.
+    // 156 bases A/B/C/D, semanas 1-14.
     expect(cal.sub20Tournament.standings).toHaveLength(156);
     expect([...new Set(cal.sub20Tournament.fixtures.map((f) => f.week))].sort((a, b) => a - b))
-      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      .toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]);
     // Chaveamento nasce com vagas rotuladas, não com finalista pré-definido
     const copaFinal = cal.copaDoBrasil.fixtures.filter((f) => f.stage === 'final');
     expect(copaFinal.every((f) => isSlotId(f.homeClubId) && isSlotId(f.awayClubId))).toBe(true);

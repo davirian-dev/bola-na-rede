@@ -40,7 +40,8 @@ describe('freestyle Circuito da Praia', () => {
   });
 
   it('conchas, batalha CPU e recompensa têm limiar honesto', () => {
-    expect(shellsForScore(5000, true)).toBe(3);
+    expect(shellsForScore(15000, true)).toBe(3);
+    expect(shellsForScore(5000, true)).toBe(1);
     expect(shellsForScore(100, false)).toBe(0);
     const cpu = cpuBattleScore('x');
     expect(cpu).toBe(cpuBattleScore('x'));
@@ -179,7 +180,7 @@ describe('freestyle Circuito da Praia', () => {
   });
 
   it('ranking de estilo é local contra CPU nomeada', () => {
-    const ranking = styleRanking(9999, 'seed');
+    const ranking = styleRanking(99999, 'seed');
     expect(ranking[0].you).toBe(true);
     expect(ranking.slice(1).every((r) => r.name.includes('CPU'))).toBe(true);
   });

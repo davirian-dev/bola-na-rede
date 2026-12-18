@@ -2901,7 +2901,7 @@ export const useGameStore = create<GameStore>()(
               },
             },
             userRating,
-            { legendCardBonus: equippedLegend?.trainingBonus },
+            { legendCardBonus: equippedLegend?.trainingBonus, playedMatch: !!userClubMatch },
           );
 
           // Benefícios do Staff & Patrocinadores estilo NSS

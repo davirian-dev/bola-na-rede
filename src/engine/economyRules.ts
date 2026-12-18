@@ -179,7 +179,7 @@ export function signingBonusFor(offeredWage: number, rng: () => number = Math.ra
 /** Ganhos de atributo por semana via minigame de treino. */
 export const TRAINING_WEEKLY_GAIN_LIMIT = 3;
 /** Freestyle: limiar p/ recompensa semanal (atributo via pool de treino). */
-export const FREESTYLE_REWARD_SCORE = 2000;
+export const FREESTYLE_REWARD_SCORE = 6000;
 export const FREESTYLE_REWARD_CHAIN = 6;
 
 export const TRAINING_SKILL_TO_ATTRIBUTE: Record<string, string> = {

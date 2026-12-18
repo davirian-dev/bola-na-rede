@@ -767,7 +767,7 @@ export function generateAnnualCalendar(
   const serieDIds = byDivision('D');
   const serieDGroupCount = [32, 16, 8, 4].find((g) => serieDIds.length / g >= 4.5) || 4;
   const serieDGroups = serieDIds.length >= 8
-    ? groupStageFixtures(serieDIds, serieDGroupCount, 'serie_d', 'D', 'sequential', true)
+    ? groupStageFixtures(serieDIds, serieDGroupCount, 'serie_d', 'D', [1,3,5,7,9,11,13,15,17,19,21,23], true)
     : undefined;
   const serieDFixtures = serieDGroups
     ? [
@@ -888,7 +888,7 @@ export function generateAnnualCalendar(
 
   const sub20GroupFixtures = (group: string[], division?: Division): Fixture[] => {
     if (group.length < 2) return [];
-    const rounds = roundRobinRounds(group, true).slice(0, 12);
+    const rounds = roundRobinRounds(group, true).slice(0, 14);
     return fixturesFromRounds(
       rounds,
       rounds.map((_, i) => i + 1),

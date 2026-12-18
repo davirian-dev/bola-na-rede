@@ -83,7 +83,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
     x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
     lastTrickId: null as string | null, time: 75, hits: 0, invulnUntil: 0,
     trickUntil: 0, message: '', finished: false, reported: false,
-    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(),
+    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(),
   });
   const skillStart = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
   const joyStart = useRef<{ x: number; id: number } | null>(null);
@@ -97,7 +97,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
       lastTrickId: null, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna') ? 90 : 75, hits: 0,
       invulnUntil: 0, trickUntil: 0, message: '', finished: false, reported: false,
-      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(),
+      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(),
     };
     setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna') ? 90 : 75, progress: 0, message: nextMode === 'altinha' ? 'Altinha na roda: pé ↑, cabeça ↓, peito ◀, coxa ▶, calcanhar ↓ rápido. Vento empurra — não deixa cair!' : nextMode === 'rua' ? 'Rua 4x4: dribla, toca bonito, enche a Barra de Estilo e ativa o ESPECIAL!' : nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
     void nextRun;
@@ -130,8 +130,9 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       g.invulnUntil = now + 500; g.trickUntil = now + 450;
       return;
     }
-    const trick = trickForDirection(direction, shells, fast);
-    const judged = judgeTrick({ trick, lastTrickId: g.lastTrickId, chain: g.chain, nearDefender, dribbling });
+    const trick = trickForDirection(direction, shells, fast, g.tricks);
+    const judged = judgeTrick({ trick, lastTrickId: g.lastTrickId, chain: g.chain, nearDefender, dribbling, usedCount: g.trickCounts.get(trick.id) ?? 0 });
+    g.trickCounts.set(trick.id, (g.trickCounts.get(trick.id) ?? 0) + 1);
     const duelBonus = (mode === 'x1' || mode === 'x2') ? duelBonusForTrick(trick.id, nearDefender) : 0;
     const specialActive = mode === 'rua' && now < g.specialUntil;
     const stylePoints = specialActive ? judged.points * 2 : judged.points;

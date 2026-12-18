@@ -20,17 +20,19 @@ export const TRAINING_FOCUS_ATTRIBUTES: Record<Exclude<TrainingFocus, 'rest'>, A
   physical: ['jumping', 'heading', 'pace'],
 };
 
-const FOCUS_WEIGHTS = [1.5, 1.25, 0.9];
+const FOCUS_WEIGHTS = [1.2, 1.0, 0.7];
 
 /** Curva por idade: jovem evolui rápido, auge mantém, veterano quase para. */
 export function baseGrowthForAge(age: number): number {
-  if (age <= 18) return 0.5;
-  if (age <= 21) return 0.42;
-  if (age <= 25) return 0.28;
-  if (age <= 28) return 0.18;
-  if (age <= 31) return 0.1;
-  if (age <= 34) return 0.05;
-  return 0.02;
+  // Calibrado por simulação de temporada: curva antiga dava +21 OVR/ano
+  // (57->78) e matava a escada. Jovem bom sobe ~+6-8/temporada.
+  if (age <= 18) return 0.26;
+  if (age <= 21) return 0.22;
+  if (age <= 25) return 0.15;
+  if (age <= 28) return 0.1;
+  if (age <= 31) return 0.06;
+  if (age <= 34) return 0.03;
+  return 0.01;
 }
 
 /**
@@ -120,7 +122,7 @@ export function applyMissionXp(
 export function progressPlayerAttributes(
   profile: PlayerCareerProfile,
   lastMatchRating?: number,
-  options?: { legendCardBonus?: number },
+  options?: { legendCardBonus?: number; playedMatch?: boolean },
 ): {
   updatedProfile: PlayerCareerProfile;
   attributeChanges: Record<string, number>;
@@ -174,8 +176,11 @@ export function progressPlayerAttributes(
 
   const newOverall = calculateOverall(profile.position, attrs);
 
+  // Energia tem custo de verdade (antes só subia e travava em 100:
+  // energético/descanso eram inúteis). Treino+ jogo cansa; descanso recupera.
   let newEnergy = profile.energy;
-  newEnergy = Math.min(100, newEnergy + (focus === 'rest' ? 40 : 15));
+  const energyDelta = focus === 'rest' ? 35 : options?.playedMatch ? -4 : -1;
+  newEnergy = Math.max(5, Math.min(100, newEnergy + energyDelta));
 
   // Lesão conta semanas de verdade (antes nunca decrementava).
   const injuryWeeks = profile.isInjured
@@ -205,6 +210,12 @@ export function progressPlayerAttributes(
     trainingProgress: progress,
     overall: newOverall,
     energy: newEnergy,
+    // Moral deriva p/ 65 e reage à nota (antes começava 95 e só subia).
+    morale: Math.max(0, Math.min(100,
+      profile.morale
+      + Math.sign(65 - profile.morale) * Math.min(3, Math.abs(65 - profile.morale))
+      + (lastMatchRating === undefined ? 0 : lastMatchRating >= 7.5 ? 4 : lastMatchRating >= 6.5 ? 1 : lastMatchRating < 5.5 ? -5 : -1),
+    )),
     isInjured: injuryWeeks !== undefined && injuryWeeks > 0 ? profile.isInjured : false,
     injuryWeeks,
     isYouthTeam: promotedToSenior ? false : profile.isYouthTeam,

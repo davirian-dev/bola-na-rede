@@ -61,9 +61,9 @@ export const SHOT_TYPES: MomentTypeDef[] = [
   { id: 'forte', kind: 'shot', label: 'Forte', hint: 'Bomba de longe, erro maior', distance: 26, sigma: 0.5, speed: 31, startHeight: 0.11, arc: 0.6, spin: 0.05, topspin: 0.2, points: 240, attribute: 'shooting' },
   { id: 'chapado', kind: 'shot', label: 'Chapado', hint: 'Topspin: a bola mergulha no fim', distance: 20, sigma: 0.34, speed: 27, startHeight: 0.11, arc: 0.85, spin: 0.1, topspin: 1, points: 250, attribute: 'shooting' },
   { id: 'cobertura', kind: 'shot', label: 'Cobertura', hint: 'Cavadinha por cima do goleiro', distance: 14, sigma: 0.3, speed: 15, startHeight: 0.11, arc: 1.7, spin: 0, topspin: 0, points: 260, attribute: 'finishing' },
-  { id: 'bicicleta', kind: 'shot', label: 'Bicicleta', hint: 'De costas, bola aérea — maior recompensa', distance: 12, sigma: 0.62, speed: 23, startHeight: 1.7, arc: 0.8, spin: 0.1, topspin: 0.3, points: 320, attribute: 'finishing' },
+  { id: 'bicicleta', kind: 'shot', label: 'Bicicleta', hint: 'De costas, bola aérea — maior recompensa', distance: 12, sigma: 0.74, speed: 23, startHeight: 1.7, arc: 0.8, spin: 0.1, topspin: 0.3, points: 320, attribute: 'finishing' },
   { id: 'primeira', kind: 'shot', label: 'De primeira', hint: 'Bola vem rolando: timing manda', distance: 17, sigma: 0.4, speed: 26, startHeight: 0.3, arc: 0.55, spin: 0.1, topspin: 0.2, points: 240, attribute: 'finishing' },
-  { id: 'trivela', kind: 'shot', label: 'Trivela', hint: 'Parte externa, foge do goleiro', distance: 19, sigma: 0.44, speed: 24, startHeight: 0.11, arc: 0.7, spin: 0.85, topspin: 0, points: 270, attribute: 'finishing' },
+  { id: 'trivela', kind: 'shot', label: 'Trivela', hint: 'Parte externa, foge do goleiro', distance: 19, sigma: 0.44, speed: 24, startHeight: 0.11, arc: 0.7, spin: 0.58, topspin: 0, points: 270, attribute: 'finishing' },
   { id: 'folha_seca', kind: 'shot', label: 'Folha seca', hint: 'Sem spin: balança no ar, ninguém sabe', distance: 24, sigma: 0.48, speed: 26, startHeight: 0.11, arc: 1.0, spin: 0, topspin: 0.55, points: 280, attribute: 'shooting', wall: true },
   { id: 'penalti', kind: 'shot', label: 'Pênalti', hint: '11m, goleiro escolhe o canto pela seed', distance: 11, sigma: 0.14, speed: 24, startHeight: 0.11, arc: 0.4, spin: 0.15, topspin: 0, points: 200, attribute: 'composure' },
   { id: 'falta', kind: 'shot', label: 'Falta', hint: 'Por cima/por fora da barreira', distance: 22, sigma: 0.3, speed: 23, startHeight: 0.11, arc: 1.1, spin: 0.65, topspin: 0.35, points: 260, attribute: 'shooting', wall: true },
@@ -229,12 +229,15 @@ export function resolveMoment(input: MomentInput): MomentResult {
 
   // Goleiro: escolhe o canto pela seed (anti-reroll), alcance pelo OVR rival.
   const keeperGuess = rng();
+  // Perto do gol o goleiro lê menos (pênalti/bicicleta não podem converter
+  // menos que chute de longe): acerto do canto cai com a proximidade.
+  const keeperReadChance = clamp(0.62 - Math.max(0, 20 - def.distance) * 0.022, 0.36, 0.62);
   const keeperDiveX = isShot
-    ? keeperGuess < 0.55
+    ? keeperGuess < keeperReadChance
       ? targetX * (0.72 + rng() * 0.34) * (0.82 + opponent / 260) * (1.12 - attribute / 320)
       : -Math.sign(targetX || 1) * (1.1 + rng() * 1.7)
     : 0;
-  const keeperReach = 0.94 + (opponent - 50) / 85; // ~1,0m..1,6m
+  const keeperReach = (0.94 + (opponent - 50) / 85) * (1.15 - attribute / 250); // atributo alto tira do alcance
 
   // Defensor no caminho do passe (cápsula): posição pela seed.
   const defenderZ = def.distance * (0.45 + rng() * 0.2);
