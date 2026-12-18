@@ -35,6 +35,8 @@ interface Props {
   customization?: PlayerCustomization;
   lifestyle?: string[];
   tournamentTitles?: number;
+  /** Total da coleção de troféus (vitrine) p/ sala da casa sincronizar. */
+  trophyCount?: number;
   lifeReputation?: number;
   careerRisk?: number;
   onUpdateProfile?: (patch: Record<string, unknown>) => void;
@@ -48,7 +50,7 @@ interface Hud {
   judge?: ReturnType<typeof judgeFreestyleRun>;
 }
 
-export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', playerInitials = '10', shells = 0, bestScore = 0, celebrationId, playerName = 'Você', onSelectCelebration, customization, lifestyle = [], tournamentTitles = 0, lifeReputation = 0, careerRisk = 0, onUpdateProfile, onResult, onClose }: Props) {
+export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', playerInitials = '10', shells = 0, bestScore = 0, celebrationId, playerName = 'Você', onSelectCelebration, customization, lifestyle = [], tournamentTitles = 0, trophyCount = 0, lifeReputation = 0, careerRisk = 0, onUpdateProfile, onResult, onClose }: Props) {
   useModalDismiss(true, onClose);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const qualitySetting = useGameStore((s) => s.graphicsQuality ?? 'auto');
@@ -284,6 +286,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
               sessionId: `freestyle-${seed}-${mode}-${run}-${gameRef.current.startedAt}`,
               mode, score: g.score, bestChain: g.bestChain, tricks: g.tricks,
               finished: finishedTrack || mode === 'embaixadinha' || mode === 'altinha' || isDuel, cpuScore,
+              won: isDuel || (mode as string) === 'rua' ? g.goals > g.cpuGoals : undefined,
             });
             if (mode === 'torneio') {
               const judge = judgeTournamentRun({ score: g.score, tricks: g.tricks, bestChain: g.bestChain, distinctTricks: g.distinct.size, finished: g.z >= 1 });
@@ -561,7 +564,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
                   if (!spot) { setHouseMsg('Chega perto de um cômodo liberado pra interagir.'); return; }
                   if (spot.id === 'tv') setHouseMsg(`📺 Entrevista: "${custom.nickname}, da rua pro mundo!" Fama: ${followers.toLocaleString('pt-BR')} seguidores fictícios.`);
                   else if (spot.id === 'celular') setHouseMsg(`📱 Post fictício: "${FAME_POSTS[Math.floor(housePos.x * 10) % FAME_POSTS.length]}" • ${followers.toLocaleString('pt-BR')} seguidores`);
-                  else if (spot.id === 'trofeus') setHouseMsg(`🏆 ${tournamentTitles} título(s) de campeonato, recorde ${bestScore} pts. A estante tá enchendo!`);
+                  else if (spot.id === 'trofeus') setHouseMsg(`🏆 Vitrine: ${trophyCount} conquista(s) no total — ${tournamentTitles} título(s) de freestyle, recorde ${bestScore} pts. Sincronizado com a Sala de Troféus!`);
                   else setHouseMsg(`${spot.icon} ${spot.action}: ${spot.effect}.`);
                   if (spot.id === 'tv' || spot.id === 'celular') onUpdateProfile?.({ lifeReputation: lifeReputation + 1 });
                 }}>

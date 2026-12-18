@@ -19,6 +19,7 @@ import {
   Club
 } from '@/types/game';
 import { ClubBadge } from '@/components/game/ClubBadge';
+import { PositionPackCard } from '@/components/game/PositionPackPanel';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { ProModal } from '@/components/game/ProModal';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
@@ -974,6 +975,7 @@ export default function NewCareerPage() {
                           </option>
                         ))}
                       </select>
+                      <PositionPackCard position={playerPosition} />
                     </div>
 
                     {/* Físico: Altura e Peso */}

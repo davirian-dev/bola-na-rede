@@ -8,6 +8,7 @@
 
 import { PlayerAttributes, PlayerCareerProfile, TrainingFocus } from '@/types/game';
 import { calculateOverall } from '@/lib/calculations';
+import { packFor, trainingFocusMultiplier } from '@/engine/positionPacks';
 
 export type AttributeKey = keyof PlayerAttributes;
 
@@ -140,11 +141,13 @@ export function progressPlayerAttributes(
   else if (lastMatchRating !== undefined && lastMatchRating >= 7.5) baseGrowth += 0.18;
   else if (lastMatchRating !== undefined && lastMatchRating < 5.5) baseGrowth *= 0.6;
   baseGrowth *= 1 + Math.max(0, Math.min(0.15, options?.legendCardBonus || 0));
+  // Pacote da posição: treinar no foco recomendado rende 15% a mais.
+  baseGrowth *= trainingFocusMultiplier(profile.position, focus);
 
-  if (focus !== 'rest') {
-    const focusAttrs = isGoalkeeper && focus === 'defending'
+  const focusAttrs = focus === 'rest' ? [] : isGoalkeeper && focus === 'defending'
       ? (['elasticity', 'positioning', 'defending'] as AttributeKey[])
       : TRAINING_FOCUS_ATTRIBUTES[focus];
+  if (focus !== 'rest') {
     focusAttrs.forEach((attr, i) => {
       const amount = baseGrowth * (FOCUS_WEIGHTS[i] ?? 0.8);
       const applied = applyFractionalGain(
@@ -155,6 +158,16 @@ export function progressPlayerAttributes(
       // acumulada (a UI não mostra mais "+0" como se nada tivesse acontecido).
       changes[attr] = applied > 0 ? applied : Number((progress[attr] || 0).toFixed(2));
     });
+  }
+
+  // Atributo principal do pacote da posição evolui um pouco toda semana
+  // (goleiro ganha elasticidade, ponta ganha ritmo…) mesmo fora do foco.
+  if (focus !== 'rest') {
+    const keyAttr = packFor(profile.position).keyAttributes[0];
+    if (!focusAttrs.includes(keyAttr)) {
+      applyFractionalGain(attrs, progress, keyAttr, baseGrowth * 0.35,
+        attributeCap(profile.potential, focus, keyAttr, isGoalkeeper));
+    }
   }
 
   // Declínio do veterano também fracionário e determinístico (sem sorteio):

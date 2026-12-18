@@ -12,6 +12,7 @@ import {
 import { simulateWeekMatches } from './quickSim';
 import { calculateSeasonAwards, updateClubRankings, checkAndUnlockEpicSkills } from './awardsEngine';
 import { emptyFinanceLedger } from './managerEngine';
+import { buildTeamOfYear } from './teamOfYear';
 
 export interface SeasonSummaryResult {
   nextState: Partial<GameState>;
@@ -205,11 +206,17 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     });
   }
 
-  // 4. Calcula Premiações de Fim de Temporada (The Best, Melhor Técnico, Revelação)
+  // 4. Calcula Premiações de Fim de Temporada (Melhor Jogador do Mundo, Melhor Treinador, Revelação, Time do Ano)
   const seasonAwards = calculateSeasonAwards(state, {
     champA,
     champCopa,
     champSub20,
+  });
+  // Time do Ano entra no histórico de premiações (11 + banco + técnico).
+  seasonAwards.teamOfYear = buildTeamOfYear(state, {
+    year: currentYear,
+    coachName: seasonAwards.bestManager[0]?.name,
+    coachClubName: seasonAwards.bestManager[0]?.clubName,
   });
 
   // 5. Atualiza o Ranking Nacional de Clubes estilo Brasfoot (76 clubes brasileiros com pontos)
@@ -322,7 +329,7 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       week: 1,
       seasonYear: nextYear,
       category: 'destaque' as const,
-      headline: `The Best / Bola de Ouro ${currentYear}: ${seasonAwards.worldBest[0]?.name} é eleito o Melhor do Mundo!`,
+      headline: `Melhor Jogador do Mundo ${currentYear}: ${seasonAwards.worldBest[0]?.name} vence a votação da temporada!`,
       body: `Em cerimônia de gala, ${seasonAwards.worldBest[0]?.name} superou ${seasonAwards.worldBest[1]?.name} e ${seasonAwards.worldBest[2]?.name} para receber a honraria máxima do futebol internacional.`,
     },
     {

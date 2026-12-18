@@ -133,6 +133,7 @@ import {
   TRANSFER_PROBE_COOLDOWN_WEEKS,
 } from '@/engine/economyRules';
 import { CELEBRATIONS } from '@/engine/freestyle';
+import { accumulatePositionStats, applyPositionSwitch, emptyPositionStats, packFor } from '@/engine/positionPacks';
 import { LegendArchetypeId } from '@/types/game';
 
 interface GameStoreActions {
@@ -185,6 +186,7 @@ interface GameStoreActions {
   setPlanTier: (tier: 'free' | 'pro') => void;
   setMatchSimSystem: (system: MatchSimSystem) => void;
   setGraphicsQuality: (quality: 'auto' | 'basico' | 'equilibrado' | 'alto' | 'ultra') => void;
+  setMatchPlayPreference: (pref: 'full' | 'moments' | 'simulate') => void;
 
   // Treinos e Modais
   setTrainingFocus: (focus: TrainingFocus) => void;
@@ -202,7 +204,7 @@ interface GameStoreActions {
   fireStaffMember: (role: 'agent' | 'physio' | 'press') => { success: boolean; message: string };
   signSponsorContract: (contract: SponsorContract) => { success: boolean; message: string };
   applyMinigameResult: (params: { goalsScored: number; assistsProvided?: number; ratingBonus: number; isMatchClutch?: boolean; trainingSkill?: string }) => { success: boolean; message: string; remainingThisWeek: number };
-  applyFreestyleResult: (params: { sessionId: string; score: number; bestChain: number; tricks: number; shells: number; wonBattle?: boolean }) => { success: boolean; message: string };
+  applyFreestyleResult: (params: { sessionId: string; score: number; bestChain: number; tricks: number; shells: number; wonBattle?: boolean; mode?: string; won?: boolean }) => { success: boolean; message: string };
   setCelebration: (celebrationId: string) => { success: boolean; message: string };
   updateFreestyleProfile: (patch: Partial<import('@/types/game').FreestyleProgress>) => { success: boolean; message: string };
 
@@ -287,6 +289,8 @@ interface GameStoreActions {
 
   // Versatilidade Posicional & Desafios
   setTrainingSecondaryPosition: (position: Position | null) => { success: boolean; message: string };
+  switchMainPosition: (position: Position) => { success: boolean; message: string };
+  recordMomentRecord: (params: { kind: 'pass' | 'shot'; success: boolean; goal: boolean; distanceM: number; speedKmh: number; impactX: number; impactY: number; chain?: number }) => void;
   claimTieredAchievementReward: (achievementId: string) => { success: boolean; message: string };
   equipLegendCard: (cardId: string | undefined) => { success: boolean; message: string };
 }
@@ -610,6 +614,7 @@ export const useGameStore = create<GameStore>()(
       currentWeek: 1,
       planTier: 'free',
       graphicsQuality: 'auto',
+      matchPlayPreference: 'full',
       isGuest: true,
       clubs: initialCombinedClubs,
       realWorldVersion: REAL_WORLD_VERSION,
@@ -1193,7 +1198,7 @@ export const useGameStore = create<GameStore>()(
         };
       },
 
-      applyFreestyleResult: ({ sessionId, score, bestChain, tricks, shells, wonBattle }) => {
+      applyFreestyleResult: ({ sessionId, score, bestChain, tricks, shells, wonBattle, mode, won }) => {
         const state = get();
         const player = state.playerProfile;
         if (!player) return { success: false, message: 'Freestyle é do Modo Jogador.' };
@@ -1210,6 +1215,10 @@ export const useGameStore = create<GameStore>()(
           totalTricks: (prev.totalTricks || 0) + Math.max(0, Math.floor(tricks || 0)),
           shells: (prev.shells || 0) + Math.max(0, Math.min(3, Math.floor(shells || 0))),
           battleWins: (prev.battleWins || 0) + (wonBattle ? 1 : 0),
+          x1Wins: (prev.x1Wins || 0) + (mode === 'x1' && won ? 1 : 0),
+          x2Wins: (prev.x2Wins || 0) + (mode === 'x2' && won ? 1 : 0),
+          pannaWins: (prev.pannaWins || 0) + (mode === 'panna' && won ? 1 : 0),
+          ruaWins: (prev.ruaWins || 0) + (mode === 'rua' && won ? 1 : 0),
           lastSessionId: sessionId,
           lastRewardWeek: eligible && !rewardedThisWeek ? state.currentWeek : prev.lastRewardWeek,
           lastRewardSeasonYear: eligible && !rewardedThisWeek ? state.seasonYear : prev.lastRewardSeasonYear,
@@ -1597,6 +1606,9 @@ export const useGameStore = create<GameStore>()(
       setGraphicsQuality: (quality) => {
         set({ graphicsQuality: quality });
       },
+      setMatchPlayPreference: (pref) => {
+        set({ matchPlayPreference: pref });
+      },
 
       startPlayerCareer: ({ 
         name, 
@@ -1847,7 +1859,7 @@ export const useGameStore = create<GameStore>()(
           style,
           clubId: club.id,
           isYouthTeam: !isSeniorStarter,
-          trainingFocus: position === 'GOL' || ['ZAG','LD','LE','VOL'].includes(position) ? 'defending' : ['MC','MEI'].includes(position) ? 'passing' : ['PE','PD'].includes(position) ? 'pace' : 'finishing',
+          trainingFocus: packFor(position).recommendedFocus,
           trainingProgress: {},
           careerRecords: { hatTricks: 0, derbyPlayed: 0, derbyWins: 0, invincibleStreak: 0, bestInvincibleStreak: 0, promotedToSenior: false },
           nationalTeam: { status: 'none', caps: 0, goals: 0, assists: 0, trophies: [] },
@@ -1909,6 +1921,8 @@ export const useGameStore = create<GameStore>()(
             redCards: 0,
             averageRating: 6.0,
           },
+          positionStats: emptyPositionStats(),
+          positionHistory: [],
           lifestyleAssets: ['Chuteira Básica de Treino', 'Celular Simples'],
           avatar: avatar || {
             skinTone: '#c68b59',
@@ -2879,17 +2893,43 @@ export const useGameStore = create<GameStore>()(
             redCards += userReds;
           }
 
+          // Estatísticas do pacote da posição + clean sheet de verdade
+          // (antes cleanSheets nunca incrementava).
+          const oppGoalsThisMatch = userClubMatch
+            ? (userClubMatch.homeClubId === updatedPlayerProfile.clubId
+              ? userClubMatch.awayGoals || 0
+              : userClubMatch.homeGoals || 0)
+            : 0;
+          const updatedPositionStats = userClubMatch
+            ? accumulatePositionStats(updatedPlayerProfile.positionStats, {
+                position: updatedPlayerProfile.position,
+                rating: userRating,
+                goals: (userClubMatch.scorers || []).filter((sc) => sc.playerId === updatedPlayerProfile?.id).length,
+                assists: (userClubMatch.scorers || []).filter((sc) => sc.assistPlayerId === updatedPlayerProfile?.id).length,
+                oppGoals: oppGoalsThisMatch,
+                attributes: updatedPlayerProfile.attributes,
+              })
+            : updatedPlayerProfile.positionStats;
+          const cleanSheets = (updatedPlayerProfile.stats.cleanSheets || 0)
+            + (userClubMatch && oppGoalsThisMatch === 0 ? 1 : 0);
+
           const equippedLegend = (state.unlockedLegendCardIds || []).includes(state.equippedLegendCardId || '')
             ? getLegendCard(state.equippedLegendCardId)
             : undefined;
           const prog = progressPlayerAttributes(
             {
               ...updatedPlayerProfile,
+              positionStats: updatedPositionStats,
+              overallHistory: [
+                ...(updatedPlayerProfile.overallHistory || []).slice(-95),
+                { seasonYear: state.seasonYear, week: state.currentWeek, overall: updatedPlayerProfile.overall },
+              ],
               stats: {
                 ...updatedPlayerProfile.stats,
                 matchesPlayed,
                 goals,
                 assists,
+                cleanSheets,
                 yellowCards,
                 redCards,
                 // Estreia = a própria nota (a fórmula antiga gerava 13+).
@@ -4802,6 +4842,57 @@ export const useGameStore = create<GameStore>()(
           },
         });
         return { success: true, message: `Treinamento intensivo para a posição ${position} iniciado! A cada semana você ganhará adaptabilidade.` };
+      },
+
+      switchMainPosition: (position: Position) => {
+        const state = get();
+        if (state.mode !== 'player' || !state.playerProfile) {
+          return { success: false, message: 'Disponível apenas no Modo Jogador.' };
+        }
+        const { profile, cost } = applyPositionSwitch(state.playerProfile, position);
+        if (!cost.allowed) {
+          return { success: false, message: cost.reason || 'Troca não permitida.' };
+        }
+        set({ playerProfile: profile });
+        return {
+          success: true,
+          message: cost.adaptationWeeks > 0
+            ? `Nova posição principal: ${packFor(position).label}. ${cost.label}. Treino ajustado pro foco recomendado do pacote.`
+            : `Nova posição principal: ${packFor(position).label}. Troca livre, sem penalidade.`,
+        };
+      },
+
+      recordMomentRecord: ({ kind, success, goal, distanceM, speedKmh, impactX, impactY, chain }) => {
+        const state = get();
+        const player = state.playerProfile;
+        if (!player) return;
+        const prev = player.momentRecords || {
+          longestGoalM: 0, longestPassM: 0, hardestShotKmh: 0,
+          bestDribbleChain: 0, distanceGoals: 0,
+          shotHeatmap: [0, 0, 0, 0, 0, 0], passHeatmap: [0, 0, 0, 0, 0, 0],
+        };
+        // Zona do mapa de calor: 3 colunas (esq/centro/dir) x 2 linhas (baixo/alto)
+        const col = impactX < -1.2 ? 0 : impactX > 1.2 ? 2 : 1;
+        const row = impactY > 1.2 ? 0 : 1;
+        const zone = row * 3 + col;
+        const shotHeatmap = [...prev.shotHeatmap];
+        const passHeatmap = [...prev.passHeatmap];
+        if (kind === 'shot') shotHeatmap[zone] = (shotHeatmap[zone] || 0) + 1;
+        else passHeatmap[zone] = (passHeatmap[zone] || 0) + 1;
+        set({
+          playerProfile: {
+            ...player,
+            momentRecords: {
+              longestGoalM: goal ? Math.max(prev.longestGoalM, Math.round(distanceM)) : prev.longestGoalM,
+              longestPassM: kind === 'pass' && success ? Math.max(prev.longestPassM, Math.round(distanceM)) : prev.longestPassM,
+              hardestShotKmh: kind === 'shot' ? Math.max(prev.hardestShotKmh, Math.round(speedKmh)) : prev.hardestShotKmh,
+              bestDribbleChain: Math.max(prev.bestDribbleChain, chain || 0, player.freestyle?.bestChain || 0),
+              distanceGoals: prev.distanceGoals + (goal && distanceM >= 25 ? 1 : 0),
+              shotHeatmap,
+              passHeatmap,
+            },
+          },
+        });
       },
 
       claimTieredAchievementReward: (achievementId: string) => {

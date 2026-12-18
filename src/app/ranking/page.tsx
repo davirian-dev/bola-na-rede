@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { useGameStore } from '@/store/gameStore';
 import { ClubBadge } from '@/components/game/ClubBadge';
+import TeamOfYearPanel from '@/components/game/TeamOfYearPanel';
 import { EPIC_SKILLS_CATALOG } from '@/data/epicSkillsSeed';
 import { Division } from '@/types/game';
 import { DIVISION_TABS, DIVISION_LABEL, normalizeSearch } from '@/data/divisionTabs';
@@ -201,7 +202,7 @@ export default function RankingPage() {
             Rankings & Premiações Oficiais
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
-            A consagração máxima do esporte: Bola de Ouro (The Best), Melhor Técnico do Ano, Ranking Oficial dos 76 Clubes e a Árvore de Habilidades Épicas desbloqueadas por glórias históricas.
+            A consagração máxima do esporte: Melhor Jogador do Mundo, Melhor Treinador, Time do Ano, Ranking Oficial dos 76 Clubes e a Árvore de Habilidades Épicas desbloqueadas por glórias históricas.
           </p>
         </div>
 
@@ -216,6 +217,8 @@ export default function RankingPage() {
           </div>
         </div>
       </div>
+
+      <TeamOfYearPanel />
 
       {/* Seletor de Abas Estilo Brasfoot */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2 p-1.5 bg-card border border-border rounded-2xl shadow-sm">
@@ -282,7 +285,7 @@ export default function RankingPage() {
               <span className="text-3xl">🥇</span>
               <div>
                 <h3 className="font-display text-base font-black text-amber-500 dark:text-amber-400">
-                  Eleição da Bola de Ouro / The Best {seasonYear}
+                  Eleição do Melhor Jogador do Mundo {seasonYear}
                 </h3>
                 <p className="text-xs text-muted-foreground">
                   Votação apurada anualmente entre jornalistas, técnicos e capitães com base em gols, assistências, notas médias e títulos.
@@ -382,7 +385,7 @@ export default function RankingPage() {
           <div className="p-5 rounded-2xl bg-card border border-border space-y-2">
             <h4 className="font-bold text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
               <Info className="w-4 h-4 text-emerald-500" />
-              Como Ganhar a Bola de Ouro?
+              Como ganhar o Melhor Jogador do Mundo?
             </h4>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs text-muted-foreground">
               <div className="p-3 rounded-xl bg-secondary">
@@ -697,7 +700,7 @@ export default function RankingPage() {
                   Árvore de Habilidades Épicas (Inovação Exclusiva)
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Ao ser artilheiro, líder de assistências, campeão ou vencer a Bola de Ouro, seu atleta desbloqueia superpoderes permanentes nos lances de jogo!
+                  Ao ser artilheiro, líder de assistências, campeão ou vencer o Melhor Jogador do Mundo, seu atleta desbloqueia superpoderes permanentes nos lances de jogo!
                 </p>
               </div>
             </div>

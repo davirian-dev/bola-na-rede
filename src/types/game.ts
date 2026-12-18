@@ -453,6 +453,10 @@ export interface FreestyleProgress {
   totalTricks?: number;
   shells?: number;
   battleWins?: number;
+  x1Wins?: number;
+  x2Wins?: number;
+  pannaWins?: number;
+  ruaWins?: number;
   lastSessionId?: string;
   lastRewardWeek?: number;
   lastRewardSeasonYear?: number;
@@ -545,6 +549,22 @@ export interface PlayerCareerProfile {
   secondaryPositions?: Position[]; // Posições secundárias já dominadas (sem penalidade)
   positionAdaptability?: Partial<Record<Position, number>>; // 0 a 100% de adaptação em posições em treino
   trainingPosition?: Position;   // Posição secundária atualmente em treino semanal
+  /** Pacotes por posição: estatísticas próprias (defesas, desarmes, dribles…). */
+  positionStats?: import('@/engine/positionPacks').PositionSeasonStats;
+  /** Histórico de trocas de posição principal. */
+  positionHistory?: { position: Position; fromPosition: Position }[];
+  /** Evolução do overall semana a semana (gráfico do perfil). */
+  overallHistory?: { seasonYear: number; week: number; overall: number }[];
+  /** Recordes de distância/velocidade dos lances decisivos + mapa de calor. */
+  momentRecords?: {
+    longestGoalM: number;
+    longestPassM: number;
+    hardestShotKmh: number;
+    bestDribbleChain: number;
+    distanceGoals: number; // gols de 25m+
+    shotHeatmap: number[]; // 6 zonas (3 colunas x 2 linhas)
+    passHeatmap: number[];
+  };
   squadStatus?: SquadRoleStatus; // Status no elenco: reserva, titular ou estrela da equipe
   starterContention?: number;    // Expectativa do Técnico / Disputa pela vaga (0 a 100%)
   tacticalStance?: TacticalStance; // Postura tática individual (atacar, defender, segurar o jogo)
@@ -932,6 +952,8 @@ export interface AwardCandidate {
 
 export interface SeasonAwards {
   year: number;
+  /** Time do Ano da temporada (11 + banco + técnico). Save antigo sem o campo. */
+  teamOfYear?: import('@/engine/teamOfYear').TeamOfYear;
   worldBest: AwardCandidate[];    // Top 3 Bola de Ouro / The Best
   bestManager: AwardCandidate[];  // Top 3 Melhor Técnico do Ano
   bestYouth: AwardCandidate[];    // Top 3 Revelação da Base (Sub-20)
@@ -1054,6 +1076,8 @@ export interface GameState {
   soundMuted?: boolean;
   /** Qualidade gráfica dos lances (Onda A). Save antigo sem o campo = 'auto'. */
   graphicsQuality?: 'auto' | 'basico' | 'equilibrado' | 'alto' | 'ultra';
+  /** Como jogar a partida: inteira lance a lance, só momentos decisivos ou simular. */
+  matchPlayPreference?: 'full' | 'moments' | 'simulate';
   freeProTrialUsed?: boolean;
   lastRoundResult?: {
     week: number;

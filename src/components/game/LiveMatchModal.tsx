@@ -12,6 +12,9 @@ import {
   computeUserRating,
   EFFORT_ENERGY_COST,
   EFFORT_TRIGGER_MINUTES,
+  fatigueInjuryMultiplier,
+  momentMinutesForPosition,
+  staminaAtMinute,
   emptyMatchCounters,
   goalConversionChance,
   injuryChancePerMoment,
@@ -112,6 +115,8 @@ export function LiveMatchModal({
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);
   const drinkEnergyCan = useGameStore((s) => s.drinkEnergyCan);
+  const matchPlayPreference = useGameStore((s) => s.matchPlayPreference ?? 'full');
+  const setMatchPlayPreference = useGameStore((s) => s.setMatchPlayPreference);
 
   // Anti-reroll: se há snapshot desta partida (fechou/recarregou no meio),
   // retoma exatamente de onde parou em vez de sortear um jogo novo.
@@ -126,7 +131,7 @@ export function LiveMatchModal({
   // Estados do Placar e Cronômetro
   const [minute, setMinute] = useState(snapshot?.minute ?? 0);
   const [isPlaying, setIsPlaying] = useState(!snapshot?.isFinished);
-  const [simSpeed, setSimSpeed] = useState<number>(350); // ms por minuto
+  const [simSpeed, setSimSpeed] = useState<number>(() => matchPlayPreference === 'moments' ? 60 : matchPlayPreference === 'simulate' ? 35 : 350); // ms por minuto
   const [homeScore, setHomeScore] = useState(snapshot?.homeScore ?? 0);
   const [awayScore, setAwayScore] = useState(snapshot?.awayScore ?? 0);
   const [scorers, setScorers] = useState<{ playerId: string; name: string; minute: number; assistPlayerId?: string; assistPlayerName?: string }[]>(snapshot?.scorers ?? []);
@@ -188,6 +193,8 @@ export function LiveMatchModal({
   const [userSentOff, setUserSentOff] = useState(snapshot?.userSentOff ?? false);
   const [userSubbedOff, setUserSubbedOff] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  const [simRest, setSimRest] = useState(matchPlayPreference === 'simulate');
+  const simRestRef = useRef(matchPlayPreference === 'simulate');
 
   // Contadores de eventos (estatísticas derivadas, coerentes com o placar)
   const [counters, setCounters] = useState<MatchEventCounters>(snapshot?.counters ?? emptyMatchCounters());
@@ -559,13 +566,13 @@ export function LiveMatchModal({
         }));
 
         // Momento decisivo conforme esforço (sem usuário lesionado/expulso/substituído)
-        const triggerMinutes = EFFORT_TRIGGER_MINUTES[effortRef.current];
-        if (mode === 'player' && !userOutRef.current && triggerMinutes.includes(nextMin)) {
+        const triggerMinutes = momentMinutesForPosition(effortRef.current, playerProfile?.position);
+        if (!simRestRef.current && mode === 'player' && !userOutRef.current && triggerMinutes.includes(nextMin)) {
           setIsPlaying(false);
 
           // Lesão: probabilidade por PARTIDA (2% esforço 2, 8% esforço 3),
           // rateada por momento. Só grava no perfil ao concluir/abandonar.
-          if (Math.random() < injuryChancePerMoment(effortRef.current)) {
+          if (Math.random() < injuryChancePerMoment(effortRef.current) * fatigueInjuryMultiplier(staminaAtMinute({ minute: nextMin, effort: effortRef.current, position: playerProfile?.position, startEnergy: playerProfile?.energy }))) {
             setUserInjuredInMatch(true);
             setComments((c) => [
               { minute: nextMin, text: `🏥 LESÃO MUSCULAR! A intensidade causou uma fisgada forte na coxa de ${userActorName}! O atleta sai de maca!`, type: 'card' },
@@ -595,7 +602,7 @@ export function LiveMatchModal({
             { minute: 45, text: `⏸️ Fim do primeiro tempo! Equipes descem para os vestiários.${captainNote}`, type: 'normal' },
             ...c
           ]);
-          if (mode === 'manager') {
+          if (mode === 'manager' && !simRestRef.current) {
             setIsPlaying(false);
           }
         }
@@ -1260,6 +1267,34 @@ export function LiveMatchModal({
           </div>
 
           <div className="flex items-center gap-2">
+            {!isFinished && (
+              <span className="flex items-center gap-1" role="group" aria-label="Modo da partida">
+                {([
+                  ['full', '▶ Inteira'],
+                  ['moments', '⚡ Momentos'],
+                  ['simulate', '⏩ Simular'],
+                ] as const).map(([pref, label]) => (
+                  <button
+                    key={pref}
+                    type="button"
+                    aria-pressed={matchPlayPreference === pref}
+                    onClick={() => {
+                      setMatchPlayPreference(pref);
+                      const simulating = pref === 'simulate';
+                      setSimRest(simulating);
+                      simRestRef.current = simulating;
+                      setSimSpeed(pref === 'full' ? 350 : pref === 'moments' ? 60 : 35);
+                      setIsPlaying(true);
+                      setComments((c) => [{ minute, text: pref === 'full' ? '▶️ Partida inteira, lance a lance.' : pref === 'moments' ? '⚡ Só momentos decisivos: relógio rápido, pausa nos lances.' : '⏩ Simulando o restante (sem lances decisivos)…', type: 'normal' as const }, ...c]);
+                    }}
+                    className={`min-h-11 py-1 px-2.5 rounded-xl text-xs font-bold cursor-pointer ${matchPlayPreference === pref ? 'bg-amber-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground hover:text-foreground'}`}
+                    title={pref === 'full' ? 'Jogar a partida inteira lance a lance' : pref === 'moments' ? 'Relógio rápido, pausa só nos momentos decisivos' : 'Simular até o apito final'}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </span>
+            )}
             <button
               onClick={() => setSimSpeed((s) => s === 350 ? 120 : 350)}
               className="py-1 px-2.5 rounded-xl bg-secondary text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer"
@@ -2270,8 +2305,15 @@ export function LiveMatchModal({
               <div className="pt-2 border-t border-border mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
                 <span>{isPlaying ? 'Partida em andamento...' : 'Partida pausada para lance'}</span>
                 {mode === 'player' && playerProfile && (
-                  <span className="font-bold text-emerald-400">
-                    Energia: {playerProfile.energy}% (esforço cobra -{EFFORT_ENERGY_COST[effortLevel]} no fim)
+                  <span className="flex items-center gap-2 font-bold text-emerald-400">
+                    <span>Fôlego: {staminaAtMinute({ minute, effort: effortLevel, position: playerProfile.position, startEnergy: playerProfile.energy })}%</span>
+                    <span className="w-20 h-2 rounded-full bg-zinc-800 overflow-hidden inline-block">
+                      <span
+                        className="block h-full bg-emerald-500 transition-all"
+                        style={{ width: `${staminaAtMinute({ minute, effort: effortLevel, position: playerProfile.position, startEnergy: playerProfile.energy })}%` }}
+                      />
+                    </span>
+                    <span className="text-muted-foreground font-semibold">energia {playerProfile.energy}% · esforço cobra -{EFFORT_ENERGY_COST[effortLevel]} no fim</span>
                   </span>
                 )}
               </div>

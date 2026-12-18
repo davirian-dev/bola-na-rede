@@ -10,6 +10,7 @@ import {
   ClubRankingItem, 
   Club
 } from '@/types/game';
+import { packFor, positionAwardScore } from '@/engine/positionPacks';
 
 /**
  * Pontos atribuídos no Ranking Nacional de Clubes estilo Brasfoot / CBF
@@ -52,19 +53,15 @@ export function calculateSeasonAwards(
     const userClub = state.clubs[p.clubId] || champions.champA;
     const userWonTitle = [champions.champA.id, champions.champCopa.id, champions.champSub20.id].includes(p.clubId);
 
-    const votes = Math.round(
-      (p.stats.goals * 3.5) +
-      (p.stats.assists * 2.8) +
-      (p.stats.averageRating * 9.0) +
-      (p.overall * 0.45) +
-      (userWonTitle ? 35 : 0) +
-      (p.reputation * 0.3)
-    );
+    // Votação pela métrica do pacote da posição: goleiro não compete só
+    // por gol — defesas e jogos sem sofrer gol contam (Luva de Ouro etc.).
+    const packAward = positionAwardScore(p.position, p.positionStats, p);
+    const votes = packAward.score + (userWonTitle ? 35 : 0);
 
     candidatePool.push({
       name: p.name,
       club: userClub,
-      statsLabel: `${p.stats.goals} gols · ${p.stats.assists} assistências · Nota ${p.stats.averageRating}`,
+      statsLabel: `${packFor(p.position).award.name}: ${packAward.statsLabel}`,
       votesPoints: votes,
       isUser: true,
       avatarIcon: '⭐',

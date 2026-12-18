@@ -71,6 +71,9 @@ import { EPIC_SKILLS_CATALOG } from '@/data/epicSkillsSeed';
 import { NRGType, Position } from '@/types/game';
 import { PerformanceIndicator } from '@/components/game/PerformanceIndicator';
 import { TRAINABLE_POSITIONS, calculatePositionPenalty } from '@/engine/positionEngine';
+import { PositionPackDashboard } from '@/components/game/PositionPackPanel';
+import PlayerStatsPanel from '@/components/game/PlayerStatsPanel';
+import { buildTrophyCollection, collectionTotal } from '@/engine/trophyCollection';
 import { 
   Play, 
   FastForward, 
@@ -146,6 +149,9 @@ export default function DashboardPage() {
   const seasonRivalry = useGameStore((s) => s.seasonRivalry);
   const tieredAchievements = useGameStore((s) => s.tieredAchievements);
   const setTrainingSecondaryPosition = useGameStore((s) => s.setTrainingSecondaryPosition);
+  const switchMainPosition = useGameStore((s) => s.switchMainPosition);
+  const matchPlayPreference = useGameStore((s) => s.matchPlayPreference ?? 'full');
+  const setMatchPlayPreference = useGameStore((s) => s.setMatchPlayPreference);
   const trophies = useGameStore((s) => s.trophies);
 
   const mounted = useIsMounted();
@@ -328,6 +334,16 @@ export default function DashboardPage() {
     }, 350);
   };
 
+  // Como jogar a partida: inteira / só momentos / simular (preferência salva)
+  const handlePlayMatch = () => {
+    if (matchPlayPreference === 'simulate') {
+      handleAdvanceWeek();
+      return;
+    }
+    playWhistle();
+    setIsLiveMatchOpen(true);
+  };
+
   const trainingOptions: { id: TrainingFocus; label: string; desc: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'finishing', label: 'Finalização & Frieza', desc: '+Chute e Compostura', icon: Target },
     { id: 'pace', label: 'Velocidade & Drible', desc: '+Ritmo e Controle', icon: Zap },
@@ -394,18 +410,33 @@ export default function DashboardPage() {
                 Encerrar temporada e ver campeões
               </button>
             ) : (
+              <>
               <button
                 type="button"
-                onClick={() => {
-                  playWhistle();
-                  setIsLiveMatchOpen(true);
-                }}
+                onClick={handlePlayMatch}
                 className="w-full min-h-14 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 text-zinc-950 font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 transition-transform active:scale-95 cursor-pointer"
               >
                 <span className="text-lg" aria-hidden>⚽</span>
-                JOGAR
+                {matchPlayPreference === 'simulate' ? 'SIMULAR PARTIDA' : matchPlayPreference === 'moments' ? 'JOGAR MOMENTOS' : 'JOGAR PARTIDA INTEIRA'}
                 <ChevronRight className="w-5 h-5 stroke-[3]" />
               </button>
+              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Como jogar a partida">
+                {([['full', '▶ Inteira'], ['moments', '⚡ Momentos'], ['simulate', '⏩ Simular']] as const).map(([pref, label]) => (
+                  <button
+                    key={pref}
+                    type="button"
+                    aria-pressed={matchPlayPreference === pref}
+                    onClick={() => setMatchPlayPreference(pref)}
+                    className={`min-h-11 py-2 rounded-xl text-xs font-bold cursor-pointer ${matchPlayPreference === pref ? 'bg-emerald-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-muted-foreground text-center">
+                {matchPlayPreference === 'full' ? 'Partida completa lance a lance, com lances decisivos da tua posição.' : matchPlayPreference === 'moments' ? 'Relógio rápido e pausa só nos momentos decisivos.' : 'Simula a partida e avança a semana.'} Dá pra trocar no meio do jogo.
+              </p>
+              </>
             )}
           </div>
 
@@ -446,7 +477,7 @@ export default function DashboardPage() {
               className="py-2 px-3.5 rounded-xl text-amber-500 hover:text-amber-400 font-bold flex items-center gap-1.5 shrink-0"
             >
               <Award className="w-3.5 h-3.5" />
-              Rankings & The Best
+              Rankings & Premiações
               <ArrowUpRight className="w-3 h-3 opacity-60" />
             </Link>
             <button
@@ -2490,6 +2521,9 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
+                    <PositionPackDashboard profile={playerProfile} onSwitch={switchMainPosition} />
+                    <PlayerStatsPanel />
+
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       {/* Lado Esquerdo: Posições Dominadas e Posição em Treino */}
                       <div className="space-y-3">
@@ -2960,10 +2994,7 @@ export default function DashboardPage() {
               {/* 4. O Grande Botão JOGAR com a Bola Verde do New Star Soccer */}
               <button
                 type="button"
-                onClick={() => {
-                  playWhistle();
-                  setIsLiveMatchOpen(true);
-                }}
+                onClick={handlePlayMatch}
                 className="py-2.5 px-4 sm:px-6 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 hover:from-emerald-400 hover:to-emerald-300 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg shadow-emerald-500/30 transition-all active:scale-95 cursor-pointer animate-pulse shrink-0"
               >
                 <span className="text-base">⚽</span>
@@ -3241,6 +3272,7 @@ export default function DashboardPage() {
                 customization={playerProfile?.freestyle?.customization}
                 lifestyle={playerProfile?.freestyle?.lifestyle ?? []}
                 tournamentTitles={playerProfile?.freestyle?.tournamentTitles ?? 0}
+                trophyCount={collectionTotal(buildTrophyCollection(useGameStore.getState() as never))}
                 lifeReputation={playerProfile?.freestyle?.lifeReputation ?? 0}
                 careerRisk={playerProfile?.freestyle?.careerRisk ?? 0}
                 onUpdateProfile={(patch) => updateFreestyleProfile(patch as never)}

@@ -331,3 +331,44 @@ export function summarizeMatchStats(
     cornersAway: counters.cornersAway,
   };
 }
+
+// ------------------------------------------------------------------------------
+// Partida completa jogável: cansaço, momentos por posição, simular restante
+// ------------------------------------------------------------------------------
+
+/** Fôlego (%) no minuto: drena pelo esforço, goleiro cansa menos correndo. */
+export function staminaAtMinute(params: {
+  minute: number;
+  effort: EffortLevel;
+  position?: string;
+  startEnergy?: number;
+}): number {
+  const drainPerMinute = params.effort === 3 ? 0.95 : params.effort === 2 ? 0.62 : 0.38;
+  const positionFactor = params.position === 'GOL' ? 0.45
+    : params.position === 'LD' || params.position === 'LE' || params.position === 'PD' || params.position === 'PE' ? 1.15
+    : 1;
+  const start = params.startEnergy ?? 100;
+  return Math.max(5, Math.round(start - params.minute * drainPerMinute * positionFactor));
+}
+
+/**
+ * Minutos dos lances decisivos na partida completa: base pelo esforço +
+ * lance tardio da posição (goleiro/defesa decidem no fim, atacante no começo
+ * do segundo tempo). Sem repetir minuto.
+ */
+export function momentMinutesForPosition(effort: EffortLevel, position?: string): number[] {
+  const base = [...EFFORT_TRIGGER_MINUTES[effort]];
+  const extra = position === 'GOL' || position === 'ZAG' ? 86
+    : position === 'VOL' || position === 'LD' || position === 'LE' ? 79
+    : position === 'ATA' || position === 'PD' || position === 'PE' ? 55
+    : 68;
+  if (effort >= 2 && !base.includes(extra)) base.push(extra);
+  return base.sort((a, b) => a - b);
+}
+
+/** Risco extra de lesão quando o fôlego acaba (multiplicador). */
+export function fatigueInjuryMultiplier(stamina: number): number {
+  if (stamina < 25) return 2.2;
+  if (stamina < 45) return 1.5;
+  return 1;
+}

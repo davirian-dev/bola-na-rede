@@ -12,6 +12,7 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
+import { packFor } from '@/engine/positionPacks';
 import {
   MOMENT_TYPES,
   PASS_TYPES,
@@ -179,6 +180,12 @@ export function MomentPlayMinigame({
   useModalDismiss(Boolean(onClose), () => onClose?.());
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const graphicsQuality = useGameStore((s) => s.graphicsQuality ?? 'auto');
+  const playerPosition = useGameStore((s) => s.playerProfile?.position);
+  const recordMomentRecord = useGameStore((s) => s.recordMomentRecord);
+  // Lances do pacote da posição vêm primeiro, marcados com ★.
+  const recommendedMoments = playerPosition ? packFor(playerPosition).momentTypeIds : [];
+  const orderedTypes = <T extends { id: string }>(types: T[]): T[] =>
+    [...types].sort((a, b) => Number(recommendedMoments.includes(b.id)) - Number(recommendedMoments.includes(a.id)));
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
 
   const [playMode, setPlayMode] = useState<MomentPlayMode>(initialPlayMode);
@@ -319,6 +326,17 @@ export function MomentPlayMinigame({
       () => {
         const result = stateRef.current.result;
         if (!result) return;
+        // Recordes de distância/velocidade + mapa de calor (vitrine/perfil)
+        recordMomentRecord({
+          kind: result.kind,
+          success: result.success,
+          goal: result.outcome === 'goal',
+          distanceM: MOMENT_TYPES[result.typeId].distance,
+          speedKmh: result.speedAtImpact * 3.6,
+          impactX: result.impact.x,
+          impactY: result.impact.y,
+          chain: playMode === 'continuity' ? combo + (result.success ? 1 : 0) : undefined,
+        });
         if (playMode === 'continuity') {
           const gained = result.success ? Math.round(result.points * comboMultiplier(combo)) : 0;
           const total = points + gained;
@@ -362,6 +380,11 @@ export function MomentPlayMinigame({
     (releasedEarly: boolean) => {
       if (stateRef.current.phase !== 'idle') return;
       const result = evaluateSwipe(stateRef.current.swipePath, swipe.teammates, swipe.defenders, releasedEarly);
+      recordMomentRecord({
+        kind: 'pass', success: result.success, goal: result.outcome === 'goal',
+        distanceM: result.reached * 8, speedKmh: 0, impactX: 0, impactY: 0,
+        chain: result.reached,
+      });
       setSwipeResult(result);
       stateRef.current.phase = 'result';
       setPhase('result');
@@ -872,9 +895,9 @@ export function MomentPlayMinigame({
           <div>
             <p className="text-[11px] font-black uppercase tracking-wide text-zinc-400 mb-1">Passes</p>
             <div className="flex flex-wrap gap-1.5">
-              {PASS_TYPES.map((t) => (
+              {orderedTypes(PASS_TYPES).map((t) => (
                 <button key={t.id} type="button" aria-pressed={typeId === t.id} title={t.hint} onClick={() => { setTypeId(t.id); resetAttempt(); }} className={chipClass(typeId === t.id)}>
-                  {t.label}
+                  {recommendedMoments.includes(t.id) ? '★ ' : ''}{t.label}
                 </button>
               ))}
             </div>
@@ -882,9 +905,9 @@ export function MomentPlayMinigame({
           <div>
             <p className="text-[11px] font-black uppercase tracking-wide text-zinc-400 mb-1">Chutes</p>
             <div className="flex flex-wrap gap-1.5">
-              {SHOT_TYPES.map((t) => (
+              {orderedTypes(SHOT_TYPES).map((t) => (
                 <button key={t.id} type="button" aria-pressed={typeId === t.id} title={t.hint} onClick={() => { setTypeId(t.id); resetAttempt(); }} className={chipClass(typeId === t.id)}>
-                  {t.label}
+                  {recommendedMoments.includes(t.id) ? '★ ' : ''}{t.label}
                 </button>
               ))}
             </div>

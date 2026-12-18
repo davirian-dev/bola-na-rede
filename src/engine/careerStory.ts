@@ -25,6 +25,7 @@ import {
   RelationshipKey,
   RelationshipMeters,
 } from '@/types/game';
+import { packFor } from '@/engine/positionPacks';
 
 export const clampMeter = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
 
@@ -315,15 +316,10 @@ export function buildObjectiveCard(state: GameState): MatchObjectiveCard | null 
         : { id: 'not_lose', kind: 'not_lose', label: isHome ? 'Defender a casa: não perder' : 'Voltar com ponto na bagagem' };
 
   const pool: MatchObjective[] = [];
-  if (state.mode === 'player') {
-    const pos = state.playerProfile?.position;
-    if (pos === 'GOL' || pos === 'ZAG' || pos === 'LD' || pos === 'LE' || pos === 'VOL') {
-      pool.push({ id: 'clean', kind: 'clean_sheet', label: 'Sair sem sofrer gol' });
-    } else {
-      pool.push({ id: 'goal_part', kind: 'goal_participation', label: 'Participar de um gol (gol ou assistência)' });
-    }
-    pool.push({ id: 'rating', kind: 'rating', target: 7, label: 'Terminar com nota 7,0 ou mais' });
-    pool.push({ id: 'score', kind: 'score_goal', label: 'Balançar as redes' });
+  if (state.mode === 'player' && state.playerProfile) {
+    // Objetivos do pacote da posição: goleiro busca jogo sem sofrer gol,
+    // centroavante busca balançar as redes, ponta busca participar do gol.
+    pool.push(...packFor(state.playerProfile.position).objectives);
   } else {
     pool.push({ id: 'clean', kind: 'clean_sheet', label: 'Sair sem sofrer gol' });
     pool.push({ id: 'score', kind: 'score_goal', label: 'Time marcar pelo menos um gol' });

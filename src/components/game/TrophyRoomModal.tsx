@@ -4,7 +4,10 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { Trophy, Crown, Sparkles, X, Award, Shield, Star, Medal } from 'lucide-react';
+import { Trophy, Crown, Sparkles, X, Award, Shield, Star, Medal, Share2 } from 'lucide-react';
+import { AWARD_CATALOG, buildTrophyCollection, CATEGORY_LABEL, collectionTotal, trophyCollectionShareText, TrophyCategory } from '@/engine/trophyCollection';
+import { shareResultText } from '@/lib/shareResult';
+import { QUICK_PLAY_URL } from '@/lib/quickStart';
 
 interface TrophyRoomModalProps {
   isOpen: boolean;
@@ -26,40 +29,40 @@ interface TrophyDef {
 const OFFICIAL_TROPHIES: TrophyDef[] = [
   {
     id: 'world_cup',
-    name: 'Copa do Mundo FIFA',
+    name: 'Mundial de Seleções',
     tier: 'world',
     gloryPoints: 1000,
     icon: '🌍',
     image: '/images/trophies/copa-do-mundo.webp',
     gradient: 'from-amber-400 via-yellow-500 to-amber-700',
     badgeColor: 'border-yellow-400 text-yellow-300',
-    description: 'O ápice absoluto do futebol mundial com a Seleção Brasileira ou Internacional.',
+    description: 'O ápice absoluto do futebol mundial com a tua seleção.',
   },
   {
     id: 'champions_league',
-    name: 'Champions League',
+    name: 'Liga dos Campeões da Europa',
     tier: 'continental',
     gloryPoints: 500,
     icon: '⭐',
     image: '/images/trophies/champions-league.webp',
     gradient: 'from-blue-400 via-indigo-600 to-slate-900',
     badgeColor: 'border-blue-400 text-blue-300',
-    description: 'A taça das orelhudas: o maior torneio de clubes do planeta terra.',
+    description: 'O maior torneio de clubes da Europa.',
   },
   {
     id: 'libertadores',
-    name: 'Copa Libertadores',
+    name: 'Copa Continental da América',
     tier: 'continental',
     gloryPoints: 450,
     icon: '🏆',
     image: '/images/trophies/libertadores.webp',
     gradient: 'from-amber-500 via-amber-600 to-zinc-900',
     badgeColor: 'border-amber-400 text-amber-300',
-    description: 'A glória eterna sul-americana: raça, caldeirão e tradição pesada.',
+    description: 'A glória continental sul-americana: raça, caldeirão e tradição.',
   },
   {
     id: 'ballon_dor',
-    name: 'Bola de Ouro / The Best',
+    name: 'Melhor Jogador do Mundo',
     tier: 'individual',
     gloryPoints: 400,
     icon: '⚽',
@@ -114,6 +117,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
   });
 
   const [activeTab, setActiveTab] = useState<'hall' | 'ranking' | 'formula'>('hall');
+  const fullState = useGameStore((s) => s);
 
   if (!isOpen) return null;
 
@@ -123,6 +127,8 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
     : (managerProfile?.titles || {});
 
   const totalGoals = playerProfile?.stats?.goals || 0;
+  const collection = buildTrophyCollection(fullState as never);
+  const ownerName = (mode === 'player' ? (playerProfile?.nickname || playerProfile?.name) : managerProfile?.name) || 'Craque';
 
   // Cálculo Oficial de Pontos de Glória
   let calculatedGloryPoints = 0;
@@ -231,6 +237,52 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
           
           {/* ABA 1: VITRINE DE TROFÉUS */}
           {activeTab === 'hall' && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-sm font-black text-white">
+                  Coleção completa: {collectionTotal(collection)} conquista(s)
+                  <span className="block text-[11px] font-semibold text-zinc-400">Títulos, prêmios, Time do Ano, freestyle e X1 — a sala da casa mostra a mesma vitrine.</span>
+                </p>
+                <button
+                  onClick={() => shareResultText({ title: 'Minha vitrine de troféus', text: trophyCollectionShareText(collection, ownerName, QUICK_PLAY_URL) })}
+                  className="min-h-11 px-4 rounded-xl bg-emerald-600 text-white text-sm font-black flex items-center gap-2 cursor-pointer"
+                >
+                  <Share2 className="w-4 h-4" /> Compartilhar vitrine
+                </button>
+              </div>
+              {collection.length === 0 && (
+                <p className="text-sm text-zinc-400">Vitrine vazia por enquanto — vence um título, um prêmio ou um X1 que ele aparece aqui e na sala da casa.</p>
+              )}
+              {(Object.keys(CATEGORY_LABEL) as TrophyCategory[]).map((category) => {
+                const inCategory = collection.filter((i) => i.category === category);
+                if (inCategory.length === 0) return null;
+                return (
+                  <div key={category}>
+                    <h3 className="text-xs font-black uppercase tracking-wider text-amber-400 mb-2">{CATEGORY_LABEL[category]}</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                      {inCategory.map((item) => (
+                        <div key={item.id} className="p-3.5 rounded-2xl border border-amber-500/40 bg-zinc-900/80">
+                          <p className="font-black text-white text-sm">{item.icon} {item.name}{item.count > 1 ? ` x${item.count}` : ''}</p>
+                          <p className="text-[11px] text-zinc-400 mt-1">
+                            {[item.year, item.clubName, item.detail].filter(Boolean).join(' · ') || 'Conquista registrada'}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+              <div>
+                <h3 className="text-xs font-black uppercase tracking-wider text-amber-400 mb-2">Premiações e critérios</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {AWARD_CATALOG.map((award) => (
+                    <div key={award.id} className="p-3 rounded-xl bg-zinc-900/60 border border-zinc-800">
+                      <p className="text-sm font-black text-white">{award.icon} {award.name}</p>
+                      <p className="text-[11px] text-zinc-400 mt-0.5">{award.criteria}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {OFFICIAL_TROPHIES.map((trophy) => {
                 const count = (titlesCount as Record<string, number>)[trophy.id] || 0;
@@ -300,6 +352,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
                   </div>
                 );
               })}
+            </div>
             </div>
           )}
 
@@ -383,7 +436,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
                     <li>• Copa do Mundo de Seleções: <strong className="text-amber-400">1.000 pts</strong></li>
                     <li>• Champions League: <strong className="text-blue-400">500 pts</strong></li>
                     <li>• Copa Libertadores: <strong className="text-amber-500">450 pts</strong></li>
-                    <li>• Bola de Ouro / The Best: <strong className="text-yellow-400">400 pts</strong></li>
+                    <li>• Melhor Jogador do Mundo: <strong className="text-yellow-400">400 pts</strong></li>
                     <li>• Brasileirão Série A: <strong className="text-emerald-400">300 pts</strong></li>
                     <li>• Copa do Brasil: <strong className="text-cyan-400">200 pts</strong></li>
                     <li>• Copa São Paulo Sub-20: <strong className="text-green-400">100 pts</strong></li>

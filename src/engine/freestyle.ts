@@ -187,6 +187,8 @@ export interface FreestyleResult {
   shells: number;
   finished: boolean;
   wonBattle?: boolean;
+  /** Vitória no modo (X1/X2/Panna/Rua/batalha) p/ vitrine de troféus. */
+  won?: boolean;
   rewardEligible: boolean;
 }
 
@@ -201,6 +203,7 @@ export function finishFreestyle(params: {
   tricks: number;
   finished: boolean;
   cpuScore?: number;
+  won?: boolean;
 }): FreestyleResult {
   const shells = shellsForScore(params.score, params.finished);
   return {
