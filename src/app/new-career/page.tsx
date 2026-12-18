@@ -951,10 +951,10 @@ export default function NewCareerPage() {
                         className="w-full accent-emerald-500 cursor-pointer"
                       />
 
-                      <div className="flex justify-between text-[10px] text-muted-foreground font-semibold">
-                        <span>16a (Menor Over, Máximo Potencial)</span>
-                        <span>20a (Equilibrado)</span>
-                        <span>24a (Over Alto Imediato)</span>
+                      <div className="grid grid-cols-3 gap-2 text-[10px] text-muted-foreground font-semibold">
+                        <span className="text-left">16a · mais potencial</span>
+                        <span className="text-center">20a · equilibrado</span>
+                        <span className="text-right">24a · OVR alto já</span>
                       </div>
                     </div>
 

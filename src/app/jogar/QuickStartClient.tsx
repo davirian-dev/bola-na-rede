@@ -189,9 +189,12 @@ export function QuickStartClient() {
                   <button type="button" onClick={() => switchSlot(slot)}
                     className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Jogar</button>
                 )}
-                {meta && (
+                {meta ? (
                   <button type="button" onClick={() => setConfirmNew({ slot, mode: 'player' })}
                     className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
+                ) : (
+                  <button type="button" onClick={() => startNew(slot, 'player')}
+                    className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
                 )}
               </div>
             );

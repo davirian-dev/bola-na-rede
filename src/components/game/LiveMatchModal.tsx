@@ -1983,7 +1983,7 @@ export function LiveMatchModal({
               </div>
             ) : (
               <div className="flex-1 flex flex-col justify-between bg-emerald-950/40 rounded-2xl border border-emerald-900/50 p-3 relative overflow-hidden">
-                <div className="flex items-center justify-between text-xs text-emerald-400 font-bold mb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-emerald-400 font-bold mb-2">
                   <div className="flex items-center gap-1 bg-black/40 p-0.5 rounded-xl border border-emerald-800/80">
                     <button
                       type="button"
@@ -2005,7 +2005,7 @@ export function LiveMatchModal({
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-[11px] font-mono text-emerald-300">
                       Posse: {isUserHome ? POSTURE_EFFECTS[tacticPosture].possession : 100 - POSTURE_EFFECTS[tacticPosture].possession}% x {isUserHome ? 100 - POSTURE_EFFECTS[tacticPosture].possession : POSTURE_EFFECTS[tacticPosture].possession}%
                     </span>

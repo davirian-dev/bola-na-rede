@@ -964,13 +964,13 @@ export function MomentPlayMinigame({
       )}
 
       {playMode !== 'swipe' ? (
-        <div className="grid grid-cols-3 gap-2" aria-label="Controles alternativos ao gesto">
-          <div className="flex gap-1" role="group" aria-label="Mira lateral">
+        <div className="grid grid-cols-1 min-[560px]:grid-cols-3 gap-2" aria-label="Controles alternativos ao gesto">
+          <div className="flex gap-1 [&>button]:flex-1" role="group" aria-label="Mira lateral">
             <button type="button" className={chipClass(aimX < -0.3)} onClick={() => setAimX(-0.72)}>◀ Esq.</button>
             <button type="button" className={chipClass(Math.abs(aimX) <= 0.3)} onClick={() => setAimX(0)}>Centro</button>
             <button type="button" className={chipClass(aimX > 0.3)} onClick={() => setAimX(0.72)}>Dir. ▶</button>
           </div>
-          <div className="flex gap-1 justify-center" role="group" aria-label="Altura da mira">
+          <div className="flex gap-1 justify-center [&>button]:flex-1" role="group" aria-label="Altura da mira">
             <button type="button" className={chipClass(aimY < 0.35)} onClick={() => setAimY(0.18)}>Baixo</button>
             <button type="button" className={chipClass(aimY >= 0.35 && aimY < 0.7)} onClick={() => setAimY(0.55)}>Médio</button>
             <button type="button" className={chipClass(aimY >= 0.7)} onClick={() => setAimY(0.85)}>Alto</button>

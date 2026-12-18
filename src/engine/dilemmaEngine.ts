@@ -32,16 +32,30 @@ export function evaluateDilemmaTrigger(
     && state.playerProfile.overall >= 72
     && state.playerProfile.reputation >= 55
     && state.currentWeek >= 8;
+  // Dilemas de contexto específico só entram quando o contexto é real:
+  // seca de gols exige sequência sem marcar; expulsão/clássico, o fato no jogo.
+  const pStats = state.playerProfile?.stats;
+  const goalDroughtPlausible = currentMode === 'player'
+    && (pStats?.matchesPlayed ?? 0) >= 5
+    && (pStats?.goals ?? 0) === 0
+    && (context?.playerGoalsInMatch ?? 0) === 0;
+  const contextEligible = (id: string) => {
+    if (id === 'p_press_transfer_rumors') return europeRumorPlausible;
+    if (id === 'p_press_goal_drought') return goalDroughtPlausible;
+    if (id === 'p_press_red_card') return !!context?.playerRedCard;
+    if (id === 'p_press_classic_win') return !!context?.isDerby && context?.matchResult === 'win';
+    return true;
+  };
   let available = DILEMMAS_DATABASE.filter((d) => {
     if (d.forMode !== 'both' && d.forMode !== currentMode) return false;
     if (blockedIds.has(d.id)) return false;
-    if (d.id === 'p_press_transfer_rumors' && !europeRumorPlausible) return false;
+    if (!contextEligible(d.id)) return false;
     return true;
   });
 
   // Fallback de segurança se todos estiverem em cooldown
   if (available.length === 0) {
-    available = DILEMMAS_DATABASE.filter((d) => (d.forMode === 'both' || d.forMode === currentMode) && (d.id !== 'p_press_transfer_rumors' || europeRumorPlausible));
+    available = DILEMMAS_DATABASE.filter((d) => (d.forMode === 'both' || d.forMode === currentMode) && contextEligible(d.id));
   }
 
   if (available.length === 0) return null;

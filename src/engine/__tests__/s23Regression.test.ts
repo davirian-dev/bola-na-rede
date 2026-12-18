@@ -37,6 +37,20 @@ describe('regressões do teste real no S23+', () => {
     vi.restoreAllMocks();
   });
 
+  it('não dispara seca de gols na estreia com gol', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const profile = youthProfile(1);
+    (profile.stats as { goals: number }).goals = 1;
+    const state = {
+      mode: 'player', currentWeek: 2, recentDilemmaIds: [], playerProfile: profile,
+    } as unknown as GameState;
+    for (let i = 0; i < 30; i++) {
+      expect(evaluateDilemmaTrigger(state, { matchResult: 'win', playerGoalsInMatch: 1 })?.id)
+        .not.toBe('p_press_goal_drought');
+    }
+    vi.restoreAllMocks();
+  });
+
   it('aplica resultado manual só na fixture jogada', () => {
     const club = (id: string) => ({
       id, name: id, shortName: id, division: 'D', overall: 60,
