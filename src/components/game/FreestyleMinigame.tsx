@@ -18,6 +18,7 @@ import {
   ALTINHA_PARTNERS, BATTLE_FORMATS, CONTRACT_STAGES, FLOW_SPECIAL, FREESTYLE_CAREER_STAGES, FREESTYLE_SCENES, TRICK_CATEGORIES, ballTouchPhysics, flowGain, judgeFreestyleRun, pannaResult, replayShareText, trickCategory, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, trickCardsForShells, FAME_POSTS, HOUSE_SPOTS, HOUSE_TIERS, ORIGIN_PHASES, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, ageScaleForPhase, altinhaJudge, altinhaTouchForDirection, altinhaWind, careerRiskOutcome, judgeTournamentRun, originPhaseForShells, temptationAllowedForPhase, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '@/engine/freestyle';
 import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
+import { PLAYER_SPRITE_DATA_URI } from '@/engine/playerSprite';
 
 interface Props {
   seed: string;
@@ -281,7 +282,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
             if (!g.reported) { g.reported = true; onResult(result); }
           }
         }
-        drawScene(ctx, canvas.width, canvas.height, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebrationById(celebrationId, shells), celebrateAt.current, scenarioById(scenarioId), seed);
+        drawScene(ctx, canvas.width, canvas.height, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebrationById(celebrationId, shells), celebrateAt.current, quality.id, scenarioById(scenarioId), seed);
         if (now - hudAt > 120 && !g.finished) {
           hudAt = now;
           setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message || hud.message, finished: false, shells: 0, styleMeter: g.styleMeter, special: now < g.specialUntil, goals: g.goals, cpuGoals: g.cpuGoals });
@@ -769,7 +770,7 @@ function drawScene(
   g: { x: number; z: number; chain: number; trickUntil: number; ballY: number; defenderX?: number; defender2X?: number; gkX?: number },
   track: ReturnType<typeof generateTrack>, mode: FreestyleMode,
   homeColor: string, initials: string, particles: number, now: number,
-  celebration?: ReturnType<typeof celebrationById>, celebrateAt = 0,
+  celebration?: ReturnType<typeof celebrationById>, celebrateAt = 0, qualityId = 'equilibrado',
   scenario = scenarioById(undefined), seed = 'pelada',
 ) {
   // Céu, mar e farol genérico (cenário próprio de praia)
@@ -868,6 +869,17 @@ function drawScene(
   const py = h * 0.86;
   const tricking = now < g.trickUntil;
   const bob = Math.sin(now / 130) * 3 - (pose ? pose.jump : 0);
+  // Sprite original gerado no PC do Davi (RX 6600): Ultra/Alto usa animação
+  // em 8 frames; Básico mantém desenho leve em código.
+  if ((qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
+    const holder = window as unknown as { __bolaSprite?: HTMLImageElement };
+    if (!holder.__bolaSprite) { holder.__bolaSprite = new Image(); holder.__bolaSprite.src = PLAYER_SPRITE_DATA_URI; }
+    const sprite = holder.__bolaSprite;
+    if (sprite.complete && sprite.naturalWidth > 0 && !celebrating) {
+      const frame = Math.floor(now / 110) % 8;
+      ctx.drawImage(sprite, frame * 128, 0, 128, 160, px - 52, py - 92 + bob, 104, 130);
+    }
+  }
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px, py + 34, 34, 8, 0, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = '#111827'; ctx.lineWidth = 9; ctx.lineCap = 'round';
   ctx.beginPath();
