@@ -3,7 +3,8 @@ import {
   CELEBRATIONS, FREESTYLE_TRICKS, celebrationById, celebrationPose, celebrationShareText,
   chainMultiplier, cpuBattleScore, dribbleBook, finishFreestyle,
   generateTrack, judgeTrick, shellsForScore, styleRanking, trickForDirection,
-  unlockedCelebrations, unlockedTricks,
+  SCENARIOS, duelBonusForTrick, duelShotChance, finishDuel, narrationLine,
+  playerLook, scenarioById, unlockedCelebrations, unlockedTricks,
 } from '../freestyle';
 
 describe('freestyle Circuito da Praia', () => {
@@ -60,9 +61,9 @@ describe('freestyle Circuito da Praia', () => {
   });
 
   it('comemorações desbloqueiam por conchas, pose procedural e share sem jogador real', () => {
-    expect(CELEBRATIONS).toHaveLength(10);
+    expect(CELEBRATIONS).toHaveLength(13);
     expect(unlockedCelebrations(0)).toHaveLength(1);
-    expect(unlockedCelebrations(99)).toHaveLength(10);
+    expect(unlockedCelebrations(99)).toHaveLength(13);
     expect(celebrationById('mortal', 0).id).toBe('braco-pro-alto');
     expect(celebrationById('mortal', 99).id).toBe('mortal');
     expect(celebrationPose('mortal', 0.5).jump).toBeGreaterThan(50);
@@ -71,6 +72,28 @@ describe('freestyle Circuito da Praia', () => {
     const text = celebrationShareText('Davi', celebrationById('robo', 99), 3200);
     expect(text).toContain('Robô');
     expect(text).toContain('bolanarede.davirian.live/jogar');
+  });
+
+  it('cara de Brasil: cenários com física de piso, narração e diversidade', () => {
+    expect(SCENARIOS.map((c) => c.id)).toEqual(['praia-itapua', 'campo-terra', 'quadra-favela', 'campo-grama', 'rua']);
+    expect(scenarioById('quadra-favela').speed).toBeGreaterThan(scenarioById('praia-itapua').speed);
+    expect(scenarioById('rua').bounce).toBeGreaterThan(scenarioById('campo-grama').bounce);
+    expect(narrationLine('goal', 'x', 1)).toBe(narrationLine('goal', 'x', 1));
+    expect(playerLook('x', 0).skin).toBeTruthy();
+    expect(CELEBRATIONS.some((c) => c.id === 'passinho')).toBe(true);
+  });
+
+  it('X1/X2: caneta/lambreta bônus, chance de gol e primeiro a 3', () => {
+    expect(duelBonusForTrick('caneta', true)).toBe(400);
+    expect(duelBonusForTrick('lambreta', true)).toBe(300);
+    expect(duelBonusForTrick('caneta', false)).toBe(0);
+    const normal = duelShotChance({ dribbling: 70, chain: 2, lastTrickId: 'pedalada', mode: 'x1' });
+    const special = duelShotChance({ dribbling: 70, chain: 2, lastTrickId: 'caneta', mode: 'x1' });
+    expect(special).toBeGreaterThan(normal);
+    expect(duelShotChance({ dribbling: 70, chain: 2, lastTrickId: 'pedalada', mode: 'x2' })).toBeGreaterThan(normal);
+    expect(finishDuel(3, 1).won).toBe(true);
+    const x1 = finishFreestyle({ sessionId: 'x1s', mode: 'x1', score: 900, bestChain: 2, tricks: 5, finished: true });
+    expect(x1.rewardEligible).toBe(true);
   });
 
   it('ranking de estilo é local contra CPU nomeada', () => {

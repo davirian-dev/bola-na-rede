@@ -9,9 +9,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import {
   CELEBRATIONS, FREESTYLE_TRICKS, FreestyleMode, FreestyleResult, SkillDirection,
-  celebrationById, celebrationPose, celebrationShareText, chainMultiplier,
-  cpuBattleScore, dribbleBook, finishFreestyle, generateTrack,
-  judgeTrick, styleRanking, trickForDirection, unlockedTricks,
+  SCENARIOS, ScenarioId, celebrationById, celebrationPose, celebrationShareText,
+  chainMultiplier, cpuBattleScore, dribbleBook, duelBonusForTrick, duelShotChance,
+  finishDuel, finishFreestyle, generateTrack, judgeTrick, narrationLine,
+  playerLook, scenarioById, styleRanking, trickForDirection, unlockedTricks,
 } from '@/engine/freestyle';
 import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 
@@ -39,6 +40,8 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   const qualitySetting = useGameStore((s) => s.graphicsQuality ?? 'auto');
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
   const [mode, setMode] = useState<FreestyleMode>('circuito');
+  const [scenarioId, setScenarioId] = useState<ScenarioId>('praia-itapua');
+  const [percussion, setPercussion] = useState(false);
   const [showBook, setShowBook] = useState(false);
   const [showCelebrations, setShowCelebrations] = useState(false);
   const celebrateAt = useRef(0);
@@ -50,7 +53,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
     x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
     lastTrickId: null as string | null, time: 75, hits: 0, invulnUntil: 0,
     trickUntil: 0, message: '', finished: false, reported: false,
-    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0,
+    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0,
   });
   const skillStart = useRef<{ x: number; y: number; t: number } | null>(null);
   const joyStart = useRef<{ x: number } | null>(null);
@@ -58,11 +61,11 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   const reset = useCallback((nextMode: FreestyleMode, nextRun: number) => {
     gameRef.current = {
       x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
-      lastTrickId: null, time: nextMode === 'embaixadinha' ? 45 : 75, hits: 0,
+      lastTrickId: null, time: nextMode === 'embaixadinha' ? 45 : (nextMode === 'x1' || nextMode === 'x2') ? 90 : 75, hits: 0,
       invulnUntil: 0, trickUntil: 0, message: '', finished: false, reported: false,
-      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(),
+      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0,
     };
-    setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' ? 45 : 75, progress: 0, message: nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0 });
+    setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' ? 45 : (nextMode === 'x1' || nextMode === 'x2') ? 90 : 75, progress: 0, message: nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0 });
     void nextRun;
   }, []);
 
@@ -79,12 +82,13 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
     }
     const trick = trickForDirection(direction, shells, fast);
     const judged = judgeTrick({ trick, lastTrickId: g.lastTrickId, chain: g.chain, nearDefender, dribbling });
-    g.score += judged.points;
+    const duelBonus = (mode === 'x1' || mode === 'x2') ? duelBonusForTrick(trick.id, nearDefender) : 0;
+    g.score += judged.points + duelBonus;
     g.chain = judged.chain;
     g.bestChain = Math.max(g.bestChain, g.chain);
     g.tricks += 1;
     g.lastTrickId = trick.id;
-    g.message = `${judged.label} +${judged.points}`;
+    g.message = `${judged.label} +${judged.points + duelBonus}${duelBonus ? ' (bônus do drible!)' : ''} ${g.chain >= 3 ? narrationLine('trick', seed, g.tricks) : ''}`;
     g.invulnUntil = now + 900;
     g.trickUntil = now + 550;
     if (direction === 'left') g.x = Math.max(-1, g.x - 0.28);
@@ -116,8 +120,21 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
             if (g.ballY <= 0) { g.ballY = 0.4; g.ballVy = 0; g.chain = 0; g.message = 'A bola caiu — recomeça a sequência!'; }
             g.z = Math.min(1, g.tricks / 30);
           } else {
-            g.x = Math.max(-1, Math.min(1, g.x + g.move * dt * 1.7));
-            g.z += dt * (0.016 + Math.min(0.01, g.chain * 0.0012));
+            const scenario = scenarioById(scenarioId);
+            g.x = Math.max(-1, Math.min(1, g.x + g.move * dt * 1.7 * scenario.grip));
+            g.z += dt * (0.016 + Math.min(0.01, g.chain * 0.0012)) * scenario.speed;
+            if (mode === 'x1' || mode === 'x2') {
+              // Defensor(es) CPU perseguem com atraso; goleiro acompanha a bola.
+              g.defenderX += Math.max(-dt * 0.9, Math.min(dt * 0.9, g.x - g.defenderX));
+              g.defender2X += Math.max(-dt * 0.7, Math.min(dt * 0.7, -g.x * 0.7 - g.defender2X));
+              g.gkX += Math.max(-dt * 1.1, Math.min(dt * 1.1, g.x * 0.8 - g.gkX));
+              const tackled = g.z > 0.35 && g.z < 0.92 && Math.abs(g.defenderX - g.x) < 0.13 && now > g.invulnUntil;
+              if (tackled) {
+                g.cpuGoals += 1; g.chain = 0; g.z = 0.05; g.shots += 1;
+                g.message = `Desarmado! CPU ${g.cpuGoals} x ${g.goals} você. ${narrationLine('miss', seed, g.shots)}`;
+                g.invulnUntil = now + 1500;
+              }
+            }
             for (const o of track) {
               if (g.passed.has(o.id) || o.z > g.z) continue;
               g.passed.add(o.id);
@@ -130,17 +147,34 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
               } else if (dist >= 0.17 && dist < 0.4) { g.score += 40; }
             }
           }
-          const done = g.time <= 0 || g.z >= 1 || g.hits >= 3;
+          const isDuel = mode === 'x1' || mode === 'x2';
+          if (isDuel && g.z >= 1 && !g.finished) {
+            g.shots += 1;
+            const chance = duelShotChance({ dribbling, chain: g.chain, lastTrickId: g.lastTrickId, mode });
+            const roll = ((g.shots * 37 + Math.round(g.score)) % 100) / 100;
+            if (roll < chance) {
+              g.goals += 1; g.score += 500;
+              g.message = `${narrationLine('goal', seed, g.shots)} Você ${g.goals} x ${g.cpuGoals} CPU`;
+              celebrateAt.current = now;
+            } else {
+              g.message = narrationLine('miss', seed, g.shots);
+            }
+            g.z = 0.05; g.chain = 0;
+          }
+          const done = g.time <= 0 || (!isDuel && g.z >= 1) || g.hits >= 3 || (isDuel && (g.goals >= 3 || g.cpuGoals >= 3));
           if (done) {
             g.finished = true;
-            const finishedTrack = g.z >= 1;
-            if (finishedTrack && mode !== 'embaixadinha') g.score += 500;
+            const finishedTrack = isDuel ? g.goals > g.cpuGoals : g.z >= 1;
+            if (finishedTrack && mode !== 'embaixadinha' && !isDuel) g.score += 500;
+            if (isDuel) g.score += finishDuel(g.goals, g.cpuGoals).bonus;
             const result = finishFreestyle({
               sessionId: `freestyle-${seed}-${mode}-${run}`,
               mode, score: g.score, bestChain: g.bestChain, tricks: g.tricks,
-              finished: finishedTrack || mode === 'embaixadinha', cpuScore,
+              finished: finishedTrack || mode === 'embaixadinha' || isDuel, cpuScore,
             });
-            g.message = mode === 'batalha'
+            g.message = isDuel
+              ? g.goals > g.cpuGoals ? `${mode.toUpperCase()} é seu! ${g.goals} x ${g.cpuGoals} na CPU 🏆` : g.goals === g.cpuGoals ? `Empate no ${mode.toUpperCase()}: ${g.goals} x ${g.cpuGoals}` : `CPU levou o ${mode.toUpperCase()}: ${g.cpuGoals} x ${g.goals}. Tenta a caneta!`
+              : mode === 'batalha'
               ? result.wonBattle ? `Você venceu a batalha! ${g.score} x ${cpuScore} da CPU` : `CPU levou: ${cpuScore} x ${g.score}. Tenta variar os truques!`
               : finishedTrack ? 'Chegou no gol! +500 de chegada' : 'Fim da sessão — veja suas conchas';
             setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message, finished: true, shells: result.shells });
@@ -148,7 +182,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
             if (!g.reported) { g.reported = true; onResult(result); }
           }
         }
-        drawScene(ctx, canvas.width, canvas.height, g, track, mode, homeColor, playerInitials, Math.round(quality.crowd * 24), now, celebrationById(celebrationId, shells), celebrateAt.current);
+        drawScene(ctx, canvas.width, canvas.height, g, track, mode, homeColor, playerInitials, Math.round(quality.crowd * 24), now, celebrationById(celebrationId, shells), celebrateAt.current, scenarioById(scenarioId), seed);
         if (now - hudAt > 120 && !g.finished) {
           hudAt = now;
           setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message || hud.message, finished: false, shells: 0 });
@@ -159,7 +193,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, run, seed, qualitySetting, homeColor, playerInitials]);
+  }, [mode, run, seed, qualitySetting, homeColor, playerInitials, scenarioId]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -177,13 +211,34 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp); };
   }, [doSkill]);
 
+  useEffect(() => {
+    if (!percussion) return;
+    const AC = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AC) return;
+    const ctx = new AC();
+    let step = 0;
+    const tick = () => {
+      const t = ctx.currentTime;
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      // Percussão original sintetizada: surdo grave + caixa aguda alternando.
+      osc.frequency.value = step % 4 === 0 ? 72 : step % 2 === 0 ? 180 : 320;
+      gain.gain.setValueAtTime(step % 4 === 0 ? 0.22 : 0.08, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(t); osc.stop(t + 0.18);
+      step += 1;
+    };
+    tick();
+    const id = window.setInterval(tick, 240);
+    return () => { window.clearInterval(id); void ctx.close(); };
+  }, [percussion]);
+
   const ranking = styleRanking(Math.max(bestScore, hud.score), seed);
   const unlocked = unlockedTricks(shells);
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        {([['circuito', '🏖️ Circuito da Praia'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha 1x1 CPU']] as [FreestyleMode, string][]).map(([id, label]) => (
+        {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}
             className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
@@ -193,6 +248,11 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
         <button type="button" onClick={() => setShowCelebrations((v) => !v)} className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30 cursor-pointer">
           🎉 Comemoração: {celebrationById(celebrationId, shells).icon} {celebrationById(celebrationId, shells).name}
         </button>
+        <select aria-label="Cenário" value={scenarioId} onChange={(e) => setScenarioId(e.target.value as ScenarioId)}
+          className="bg-emerald-500/15 text-emerald-200 border border-emerald-500/30 rounded-xl px-2 py-1.5 text-[11px] font-bold">
+          {SCENARIOS.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+        </select>
+        <button type="button" onClick={() => setPercussion((v) => !v)} className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-secondary cursor-pointer">{percussion ? '🥁 Percussão ON' : '🥁 Percussão'}</button>
         <select aria-label="Qualidade gráfica" value={qualitySetting} onChange={(e) => setGraphicsQuality(e.target.value as typeof qualitySetting)}
           className="ml-auto bg-secondary rounded-xl px-2 py-1.5 text-[11px] font-bold">
           {QUALITY_OPTIONS.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
@@ -205,6 +265,8 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
         <span>⏱️ {Math.ceil(hud.time)}s</span>
         <span>🐚 {shells} conchas</span>
         {mode === 'batalha' && <span>CPU: {cpuScore} pts</span>}
+        {(mode === 'x1' || mode === 'x2') && <span>⚽ Você {gameRef.current.goals} x {gameRef.current.cpuGoals} CPU (primeiro a 3)</span>}
+        <span>{scenarioById(scenarioId).icon} {scenarioById(scenarioId).description}</span>
         {bestScore > 0 && <span>Recorde: {bestScore}</span>}
       </div>
       <div className="h-2 rounded-full bg-secondary overflow-hidden" aria-label="Progresso da pista">
@@ -241,7 +303,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       </div>
 
       <div className="grid grid-cols-4 gap-1.5" aria-label="Truques por botão (alternativa ao gesto)">
-        {([['left', '◀ Pedalada'], ['up', '▲ Chapéu'], ['down', '▼ Lambreta'], ['right', '▶ Corte']] as [SkillDirection, string][]).map(([dir, label]) => (
+        {([['left', '◀ Pedalada'], ['up', '▲ Chapéu'], ['down', mode === 'x2' ? '▼ Tabela c/ parceiro' : '▼ Lambreta'], ['right', '▶ Corte']] as [SkillDirection, string][]).map(([dir, label]) => (
           <button key={dir} type="button" onClick={() => doSkill(dir, true)} className="py-2.5 rounded-xl bg-secondary text-[11px] font-bold cursor-pointer active:bg-amber-400 active:text-zinc-950">{label}</button>
         ))}
       </div>
@@ -313,14 +375,15 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
 
 function drawScene(
   ctx: CanvasRenderingContext2D, w: number, h: number,
-  g: { x: number; z: number; chain: number; trickUntil: number; ballY: number },
+  g: { x: number; z: number; chain: number; trickUntil: number; ballY: number; defenderX?: number; defender2X?: number; gkX?: number },
   track: ReturnType<typeof generateTrack>, mode: FreestyleMode,
   homeColor: string, initials: string, particles: number, now: number,
   celebration?: ReturnType<typeof celebrationById>, celebrateAt = 0,
+  scenario = scenarioById(undefined), seed = 'pelada',
 ) {
   // Céu, mar e farol genérico (cenário próprio de praia)
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.45);
-  sky.addColorStop(0, '#7dd3fc'); sky.addColorStop(1, '#fef3c7');
+  sky.addColorStop(0, scenario.sky); sky.addColorStop(1, '#fef3c7');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h * 0.45);
   ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, h * 0.3, w, h * 0.15);
   ctx.fillStyle = 'rgba(255,255,255,.75)';
@@ -330,12 +393,28 @@ function drawScene(
   ctx.fillStyle = '#111827';
   for (let i = 0; i < 3; i++) ctx.fillRect(w * 0.84, h * 0.08 + 14 + i * 28, 20, 12);
   ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(w * 0.84 + 10, h * 0.08 - 4, 7, 0, Math.PI * 2); ctx.fill();
+  // Bandeirinhas verde-amarelas genéricas + torcida da comunidade
+  for (let row = 0; row < 2; row++) {
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = i % 2 ? '#facc15' : '#16a34a';
+      const bx = (i / 18) * w + (row ? 14 : 0); const by = 14 + row * 20 + Math.sin(i) * 3;
+      ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + 16, by); ctx.lineTo(bx + 8, by + 13); ctx.closePath(); ctx.fill();
+    }
+  }
+  const looks = [playerLook(seed, 1), playerLook(seed, 2), playerLook(seed, 3), playerLook(seed, 4)];
+  for (let i = 0; i < Math.min(36, particles + 12); i++) {
+    const look = looks[i % looks.length];
+    ctx.fillStyle = look.skin;
+    ctx.beginPath(); ctx.arc(12 + (i * 37) % (w - 24), h * 0.4 + (i % 3) * 9, 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = i % 2 ? '#16a34a' : '#facc15';
+    ctx.fillRect(8 + (i * 37) % (w - 24), h * 0.4 + 4 + (i % 3) * 9, 8, 7);
+  }
   // Areia + pista
-  ctx.fillStyle = '#fde68a'; ctx.fillRect(0, h * 0.45, w, h * 0.55);
-  ctx.fillStyle = '#d6a94f';
+  ctx.fillStyle = scenario.ground; ctx.fillRect(0, h * 0.45, w, h * 0.55);
+  ctx.fillStyle = 'rgba(0,0,0,.14)';
   ctx.beginPath();
   ctx.moveTo(w * 0.38, h * 0.45); ctx.lineTo(w * 0.62, h * 0.45); ctx.lineTo(w * 0.96, h); ctx.lineTo(w * 0.04, h); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 3;
+  ctx.strokeStyle = scenario.line; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(w * 0.38, h * 0.45); ctx.lineTo(w * 0.04, h); ctx.moveTo(w * 0.62, h * 0.45); ctx.lineTo(w * 0.96, h); ctx.stroke();
 
   const project = (x: number, z: number) => {
@@ -369,6 +448,28 @@ function drawScene(
       ctx.fillText('X', px, py - 36 * s);
     }
   }
+  // X1/X2: defensor(es), goleiro e parceiro (diversidade de tons/cabelos)
+  if (mode === 'x1' || mode === 'x2') {
+    const drawActor = (ax: number, az: number, color: string, label: string, idx: number) => {
+      const pr = project(ax, az); const sc = Math.max(0.35, pr.scale);
+      const look = playerLook(seed, idx);
+      ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(pr.px, pr.py + 4, 22 * sc, 5 * sc, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#111827'; ctx.lineWidth = 6 * sc; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(pr.px - 6 * sc, pr.py - 24 * sc); ctx.lineTo(pr.px - 12 * sc, pr.py);
+      ctx.moveTo(pr.px + 6 * sc, pr.py - 24 * sc); ctx.lineTo(pr.px + 12 * sc, pr.py); ctx.stroke();
+      ctx.fillStyle = color; ctx.fillRect(pr.px - 17 * sc, pr.py - 58 * sc, 34 * sc, 36 * sc);
+      ctx.fillStyle = look.skin; ctx.beginPath(); ctx.arc(pr.px, pr.py - 68 * sc, 11 * sc, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = look.hair; ctx.beginPath(); ctx.arc(pr.px, pr.py - 74 * sc, 11 * sc, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.max(8, 15 * sc)}px sans-serif`; ctx.textAlign = 'center';
+      ctx.fillText(label, pr.px, pr.py - 34 * sc);
+    };
+    drawActor(g.gkX ?? 0, 0.97, '#facc15', 'GK', 5);
+    drawActor(g.defenderX ?? 0.3, Math.min(0.92, g.z + 0.22), '#dc2626', 'X', 6);
+    if (mode === 'x2') {
+      drawActor(g.defender2X ?? -0.4, Math.min(0.92, g.z + 0.34), '#991b1b', 'X', 7);
+      drawActor(Math.max(-1, Math.min(1, -g.x * 0.8)), Math.max(0, g.z - 0.04), '#16a34a', '9', 8);
+    }
+  }
   // Jogador (costas) + bola
   const celebrating = celebrateAt > 0 && now - celebrateAt < 2600;
   const pose = celebrating && celebration ? celebrationPose(celebration.anim, (now - celebrateAt) / 2600) : null;
@@ -399,9 +500,10 @@ function drawScene(
   ctx.restore();
   ctx.fillStyle = '#fff'; ctx.font = '900 22px sans-serif'; ctx.textAlign = 'center';
   ctx.fillText(initials, px, py - 8 + bob);
-  ctx.fillStyle = '#b45309'; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
-  const ballLift = mode === 'embaixadinha' ? g.ballY * 90 : tricking ? 26 : 0;
+  const myLook = playerLook(seed, 0);
+  ctx.fillStyle = myLook.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = myLook.hair; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
+  const ballLift = (mode === 'embaixadinha' ? g.ballY * 90 : tricking ? 26 : 0) * scenario.bounce;
   const bx = px + 30; const by = py + 30 - ballLift;
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 13, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#111827';

@@ -8,7 +8,7 @@
 
 import { seededRng } from './momentPhysics';
 
-export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha';
+export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha' | 'x1' | 'x2';
 export type SkillDirection = 'left' | 'right' | 'up' | 'down';
 
 export interface FreestyleTrick {
@@ -173,7 +173,7 @@ export function finishFreestyle(params: {
     ...params,
     shells,
     wonBattle: params.mode === 'batalha' ? params.score > (params.cpuScore ?? Infinity) : undefined,
-    rewardEligible: params.score >= FREESTYLE_REWARD_SCORE || params.bestChain >= FREESTYLE_REWARD_CHAIN,
+    rewardEligible: params.score >= FREESTYLE_REWARD_SCORE || params.bestChain >= FREESTYLE_REWARD_CHAIN || ((params.mode === 'x1' || params.mode === 'x2') && params.finished),
   };
 }
 
@@ -205,6 +205,9 @@ export const CELEBRATIONS: Celebration[] = [
   { id: 'robo', name: 'Robô', icon: '🤖', anim: 'robo', stars: 3, unlockShells: 10, description: 'Movimentos travados de robô dançando.' },
   { id: 'deslize-joelhos', name: 'Deslize de joelhos', icon: '🧎', anim: 'deslize-joelhos', stars: 4, unlockShells: 13, description: 'Desliza de joelhos na grama de braços abertos.' },
   { id: 'meditar', name: 'Sentar e meditar', icon: '🧘', anim: 'meditar', stars: 4, unlockShells: 17, description: 'Senta de pernas cruzadas em paz no meio da festa.' },
+  { id: 'passinho', name: 'Passinho da quebrada', icon: '🩴', anim: 'danca-ombros', stars: 3, unlockShells: 7, description: 'Passinho rápido de chinelo imaginário, ombro solto.' },
+  { id: 'samba-no-pe', name: 'Samba no pé', icon: '🥁', anim: 'danca-ombros', stars: 4, unlockShells: 14, description: 'Sambinha curto girando pra torcida.' },
+  { id: 'frevo', name: 'Frevo com guarda-chuva', icon: '☂️', anim: 'salto-giro', stars: 4, unlockShells: 19, description: 'Pula girando com guarda-chuva colorido imaginário.' },
   { id: 'mortal', name: 'Mortal pra trás', icon: '🤸', anim: 'mortal', stars: 5, unlockShells: 22, description: 'Cambalhota aérea completa e cai de pé.' },
 ];
 export const DEFAULT_CELEBRATION_ID = CELEBRATIONS[0].id;
@@ -244,4 +247,73 @@ export function celebrationPose(anim: CelebrationAnim, t: number): CelebrationPo
 export function celebrationShareText(playerName: string, celebration: Celebration, score?: number): string {
   const pts = score ? ` Fiz ${score} pts no Circuito da Praia!` : '';
   return `⚽ GOOOL! ${playerName} comemorou com "${celebration.name}" ${celebration.icon} no Bola na Rede.${pts} Joga grátis: bolanarede.davirian.live/jogar`;
+}
+
+// ==============================================================================
+// CARA DE BRASIL — cenários próprios (praia, terra, quadra, grama, rua),
+// verde-amarelo genérico sem escudo oficial, narração original de pelada.
+// ==============================================================================
+export type ScenarioId = 'praia-itapua' | 'campo-terra' | 'quadra-favela' | 'campo-grama' | 'rua';
+export interface Scenario {
+  id: ScenarioId; name: string; icon: string;
+  /** Física do piso: velocidade da condução e quique da bola. */
+  speed: number; bounce: number; grip: number;
+  sky: string; ground: string; line: string; description: string;
+}
+export const SCENARIOS: Scenario[] = [
+  { id: 'praia-itapua', name: 'Praia de Itapuã', icon: '🏖️', speed: 0.85, bounce: 0.45, grip: 0.8, sky: '#7dd3fc', ground: '#fde68a', line: '#ffffff', description: 'Areia fofa, farol ao fundo, bola pesada no pé.' },
+  { id: 'campo-terra', name: 'Campo de terra', icon: '🟤', speed: 0.95, bounce: 0.65, grip: 0.9, sky: '#bae6fd', ground: '#b45309', line: '#fef3c7', description: 'Terrão raiz: poeira, quique irregular e raça.' },
+  { id: 'quadra-favela', name: 'Quadra da comunidade', icon: '🏀', speed: 1.15, bounce: 1.05, grip: 1.1, sky: '#fda4af', ground: '#64748b', line: '#fde047', description: 'Cimento rápido, grade, caixa de som e resenha.' },
+  { id: 'campo-grama', name: 'Campo de grama', icon: '🌱', speed: 1.0, bounce: 0.85, grip: 1.0, sky: '#93c5fd', ground: '#16a34a', line: '#ffffff', description: 'Gramado verdinho, bola rolando lisa.' },
+  { id: 'rua', name: 'Rua da pelada', icon: '🛣️', speed: 1.1, bounce: 1.15, grip: 0.95, sky: '#fdba74', ground: '#475569', line: '#f8fafc', description: 'Asfalto, chinelo de trave e gol entre duas pedras.' },
+];
+export function scenarioById(id: string | undefined): Scenario {
+  return SCENARIOS.find((c) => c.id === id) ?? SCENARIOS[0];
+}
+/** Narração original de pelada (gírias genéricas, sem bordão protegido). */
+export const NARRATION_LINES: Record<'trick' | 'goal' | 'miss' | 'start', string[]> = {
+  trick: ['Olha o que ele fez, meu povo!', 'Quebrou a cintura do marcador!', 'Isso é futebol arte, rapaz!', 'A torcida foi à loucura!', 'Saiu jogando igual gente grande!'],
+  goal: ['É GOOOL! A rede balançou, Brasil!', 'Guardou! Pode comemorar com a galera!', 'Na gaveta! Que categoria!', 'É dele! A pelada inteira levantou!'],
+  miss: ['Passou raspando, quase!', 'O goleiro voou e tirou!', 'A bola tirou tinta da trave!', 'Não foi dessa vez, mas a jogada foi linda!'],
+  start: ['Apita o árbitro da resenha, bola rolando!', 'Começou a pelada, segura que lá vem arte!', 'Valendo concha e moral na comunidade!'],
+};
+export function narrationLine(kind: keyof typeof NARRATION_LINES, seed: string, n = 0): string {
+  const lines = NARRATION_LINES[kind];
+  const rng = seededRng(`narracao-${kind}-${seed}-${n}`);
+  return lines[Math.floor(rng() * lines.length)];
+}
+/** Diversidade brasileira genérica: tons de pele e cabelos p/ jogadores desenhados. */
+export const PLAYER_LOOKS = [
+  { skin: '#8d5524', hair: '#111827', hairStyle: 'curto' },
+  { skin: '#c68642', hair: '#111827', hairStyle: 'moicano' },
+  { skin: '#e0ac69', hair: '#3b2314', hairStyle: 'cacheado' },
+  { skin: '#f1c27d', hair: '#78350f', hairStyle: 'coque' },
+  { skin: '#5c3836', hair: '#000000', hairStyle: 'tranca' },
+  { skin: '#ffdbac', hair: '#92400e', hairStyle: 'longo' },
+] as const;
+export function playerLook(seed: string, index = 0) {
+  const rng = seededRng(`look-${seed}-${index}`);
+  return PLAYER_LOOKS[Math.floor(rng() * PLAYER_LOOKS.length)];
+}
+
+// ==============================================================================
+// X1 / X2 — duelo jogável contra CPU: drible do livro, caneta/lambreta com
+// bônus, primeiro a 3 gols ou fim do tempo. Ranking local honesto (CPU).
+// ==============================================================================
+export const DUEL_GOALS_TO_WIN = 3;
+export interface DuelState { goals: number; cpuGoals: number; bonus: number; finished: boolean; won: boolean; }
+export function duelShotChance(params: { dribbling: number; chain: number; lastTrickId: string | null; mode: 'x1' | 'x2' }): number {
+  const special = params.lastTrickId === 'caneta' || params.lastTrickId === 'lambreta' || params.lastTrickId === 'arco-iris';
+  const base = 0.38 + Math.max(0, Math.min(40, params.dribbling - 50)) / 160 + Math.min(0.22, params.chain * 0.035);
+  return Math.max(0.12, Math.min(0.92, base + (special ? 0.16 : 0) + (params.mode === 'x2' ? 0.05 : 0)));
+}
+export function duelBonusForTrick(trickId: string, nearDefender: boolean): number {
+  if (!nearDefender) return 0;
+  if (trickId === 'caneta') return 400;
+  if (trickId === 'lambreta' || trickId === 'arco-iris') return 300;
+  if (trickId === 'chapeu') return 200;
+  return 0;
+}
+export function finishDuel(goals: number, cpuGoals: number): DuelState {
+  return { goals, cpuGoals, bonus: goals * 500, finished: true, won: goals > cpuGoals };
 }
