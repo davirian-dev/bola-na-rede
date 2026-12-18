@@ -1,15 +1,18 @@
-// Etapa C — cena 3D leve da Altinha (lazy: three + assets só nesta rota).
-// Jogador CC0 (Quaternius) + mocap real Mixamo (embaixadinha) em manequim,
-// bola/gol/palmeira/cone CC0. Identidade Brasil/favela, sem escudo oficial.
+// Etapa C/D — cena 3D leve da Altinha (lazy: three + assets só nesta rota).
+// Jogador e parceiro CC0 (Quaternius) vestidos Brasil/favela, sem escudo oficial.
+// Mocap real retargetado: Mixamo (embaixadinha) + Anderson Rohr leve
+// (juggling/drible/goleiro decimados). Bola/gol/palmeira/cone CC0.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ETAPA_C_B64 } from './etapaCAssets';
+import { ETAPA_D_B64 } from './etapaDAssets';
 
-export type AltinhaAction = 'idle' | 'embaixadinha' | 'chute' | 'comemorar' | 'correr';
+export type AltinhaAction = 'idle' | 'embaixadinha' | 'chute' | 'comemorar' | 'correr' | 'drible' | 'goleiro';
 export type AltinhaQuality = 'basico' | 'alto' | 'ultra';
 
 function buffer(key: string): ArrayBuffer {
-  const bin = atob(ETAPA_C_B64[key]);
+  const bin = atob(ETAPA_C_B64[key] ?? ETAPA_D_B64[key]);
   const bytes = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes.buffer;
@@ -148,55 +151,57 @@ export async function createAltinhaScene(
   };
   playJogador('Idle');
 
-  // Parceiro de altinha: mocap Mixamo real (stall soccerball) em manequim
-  const mocapGltf = await gltf.parseAsync(buffer('embaixadinha'), '');
-  const fbx = mocapGltf.scene;
-  const mocapWrap = new THREE.Group();
-  mocapWrap.position.set(1.15, 0, 0);
-  mocapWrap.rotation.y = Math.PI;
-  mocapWrap.add(fbx);
-  scene.add(mocapWrap);
-  const mocapMixer = new THREE.AnimationMixer(fbx);
-  const mocapClip = mocapGltf.animations[0];
-  const mocapAction = mocapClip ? mocapMixer.clipAction(mocapClip) : null;
-  mocapAction?.play();
-
-  const bones = new Map<string, THREE.Object3D>();
-  fbx.traverse((o) => {
-    const short = o.name.replace(/^mixamorig:?/, '');
-    if (!bones.has(short)) bones.set(short, o);
-  });
-  const skin = new THREE.MeshStandardMaterial({ color: 0x8d5524 });
-  const shirt = new THREE.MeshStandardMaterial({ color: 0x009739 });
-  const shorts = new THREE.MeshStandardMaterial({ color: 0xffdf00 });
-  const segments: { mesh: THREE.Mesh; a: THREE.Object3D; b: THREE.Object3D }[] = [];
-  const pair = (a: string, b: string, radius: number, mat: THREE.Material) => {
-    const oa = bones.get(a); const ob = bones.get(b);
-    if (!oa || !ob) return;
-    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, 1, 3, 8), mat);
-    mesh.castShadow = true;
-    scene.add(mesh);
-    segments.push({ mesh, a: oa, b: ob });
+  // Parceiro vestido (etapa D): clone do jogador CC0 recolorido inverso
+  // (camisa verde, calça amarela, detalhe azul), sem download extra.
+  const parceiro = cloneSkinned(jogador);
+  const recolorParceiro: Record<string, number> = {
+    White: 0xffdf00, LightBlue: 0xffdf00, Red_Dark: 0x002776, LightBrown: 0x009739,
   };
-  pair('Hips', 'Spine', 0.16, shorts);
-  pair('Spine', 'Spine1', 0.17, shirt);
-  pair('Spine1', 'Spine2', 0.18, shirt);
-  pair('Spine2', 'Neck', 0.15, shirt);
-  for (const side of ['Left', 'Right']) {
-    pair(`${side}Arm`, `${side}ForeArm`, 0.07, shirt);
-    pair(`${side}ForeArm`, `${side}Hand`, 0.055, skin);
-    pair('Hips', `${side}UpLeg`, 0.1, shorts);
-    pair(`${side}UpLeg`, `${side}Leg`, 0.09, skin);
-    pair(`${side}Leg`, `${side}Foot`, 0.07, skin);
-  }
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), skin);
-  head.castShadow = true;
-  scene.add(head);
-  const hair = new THREE.Mesh(
-    new THREE.SphereGeometry(0.145, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-    new THREE.MeshStandardMaterial({ color: 0x1a1a1a }),
-  );
-  scene.add(hair);
+  parceiro.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.castShadow = true;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const cloned = mats.map((m) => {
+      const mat = (m as THREE.MeshStandardMaterial).clone();
+      if (recolorParceiro[mat.name] !== undefined) {
+        mat.color.setHex(recolorParceiro[mat.name]);
+        mat.vertexColors = false;
+      }
+      if (mat.name === 'Skin' || mat.name === 'Skin_Darker') mat.color.setHex(0x8d5524);
+      return mat;
+    });
+    mesh.material = Array.isArray(mesh.material) ? cloned : cloned[0];
+  });
+  parceiro.position.set(1.15, 0, 0);
+  parceiro.rotation.y = Math.PI;
+  scene.add(parceiro);
+
+  // Clips mocap retargetados (Mixamo + Anderson Rohr leve) + clips do jogador
+  const clipsGltf = await gltf.parseAsync(buffer('parceiroClips'), '');
+  const parceiroMixer = new THREE.AnimationMixer(parceiro);
+  const parceiroActions = new Map<string, THREE.AnimationAction>();
+  clipsGltf.animations.forEach((clip) => {
+    parceiroActions.set(clip.name, parceiroMixer.clipAction(clip));
+  });
+  jogadorGltf.animations.forEach((clip) => {
+    const name = clip.name.split('|').pop() ?? clip.name;
+    if (!parceiroActions.has(name)) parceiroActions.set(name, parceiroMixer.clipAction(clip));
+  });
+  let parceiroCurrent: THREE.AnimationAction | null = null;
+  const playParceiro = (name: string, loop = true) => {
+    const next = parceiroActions.get(name);
+    if (!next || next === parceiroCurrent) return;
+    next.reset();
+    next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+    next.clampWhenFinished = !loop;
+    next.fadeIn(0.18).play();
+    parceiroCurrent?.fadeOut(0.18);
+    parceiroCurrent = next;
+  };
+  playParceiro('embaixadinha');
+  // Posição/rotação alvo do parceiro por ação (lerp no frame)
+  let parceiroAlvo = { x: 1.15, z: 0, rotY: Math.PI };
 
   const bola = bolaGltf.scene;
   bola.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.castShadow = true; });
@@ -209,9 +214,6 @@ export async function createAltinhaScene(
   let actionTime = 0;
   let lastPass = -1;
   const clock = new THREE.Clock();
-  const va = new THREE.Vector3();
-  const vb = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0);
   let raf = 0;
   let disposed = false;
 
@@ -233,31 +235,16 @@ export async function createAltinhaScene(
     const dt = Math.min(clock.getDelta(), 0.05);
     actionTime += dt;
     mixer.update(dt);
-    if (action === 'embaixadinha' || action === 'idle') mocapMixer.update(dt);
-    fbx.visible = action === 'embaixadinha' || action === 'idle';
-    segments.forEach((s) => { s.mesh.visible = fbx.visible; });
-    head.visible = fbx.visible;
-    hair.visible = fbx.visible;
-    jogador.position.x += ((fbx.visible ? -1.15 : 0) - jogador.position.x) * Math.min(1, dt * 3);
-
-    // Manequim segue os ossos do mocap
-    if (fbx.visible) {
-      mocapWrap.updateMatrixWorld(true);
-      for (const s of segments) {
-        s.a.getWorldPosition(va);
-        s.b.getWorldPosition(vb);
-        const len = Math.max(va.distanceTo(vb), 0.01);
-        s.mesh.position.copy(va).add(vb).multiplyScalar(0.5);
-        s.mesh.scale.set(1, len / 1, 1);
-        s.mesh.quaternion.setFromUnitVectors(up, vb.sub(va).normalize());
-      }
-      const headBone = bones.get('Head');
-      if (headBone) {
-        headBone.getWorldPosition(va);
-        head.position.copy(va).y += 0.12;
-        hair.position.copy(head.position).y += 0.015;
-      }
-    }
+    parceiroMixer.update(dt);
+    const duo = action === 'embaixadinha' || action === 'idle' || action === 'drible';
+    jogador.position.x += ((duo ? -1.15 : (action === 'chute' || action === 'goleiro') ? -0.75 : 0) - jogador.position.x) * Math.min(1, dt * 3);
+    const k = Math.min(1, dt * 2.5);
+    parceiro.position.x += (parceiroAlvo.x - parceiro.position.x) * k;
+    parceiro.position.z += (parceiroAlvo.z - parceiro.position.z) * k;
+    let dRot = parceiroAlvo.rotY - parceiro.rotation.y;
+    while (dRot > Math.PI) dRot -= Math.PI * 2;
+    while (dRot < -Math.PI) dRot += Math.PI * 2;
+    parceiro.rotation.y += dRot * k;
 
     // Bola sincronizada com a ação
     const t = actionTime;
@@ -291,6 +278,21 @@ export async function createAltinhaScene(
     } else if (action === 'correr') {
       bola.position.set(0.35, 0.12 + Math.abs(Math.sin(t * 7)) * 0.08, 0.75 + Math.sin(t * 3.5) * 0.25);
       bola.rotation.x += dt * 9;
+    } else if (action === 'drible') {
+      bola.position.set(
+        parceiro.position.x + Math.sin(t * 2.4) * 0.35,
+        0.12 + Math.abs(Math.sin(t * 4.8)) * 0.22,
+        parceiro.position.z + 0.55,
+      );
+      bola.rotation.x += dt * 8;
+    } else if (action === 'goleiro') {
+      const phase = (t % 2.4) / 2.4;
+      if (phase < 0.2) bola.position.set(0.25, 0.12, 0.45);
+      else {
+        const p = (phase - 0.2) / 0.8;
+        bola.position.set(0.25 - p * 0.9, 0.12 + Math.sin(p * Math.PI) * 0.9, 0.45 - p * 4.6);
+        bola.rotation.x -= dt * 14;
+      }
     } else {
       bola.position.set(-0.55, 0.12, 0.45);
     }
@@ -306,11 +308,13 @@ export async function createAltinhaScene(
       action = next;
       actionTime = 0;
       lastPass = -1;
-      if (next === 'idle') playJogador('Idle');
-      if (next === 'chute') playJogador('Kick_Right', false);
-      if (next === 'comemorar') playJogador('Wave');
-      if (next === 'correr') playJogador('Run');
-      if (next === 'embaixadinha') playJogador('Kick_Right', false);
+      if (next === 'idle') { playJogador('Idle'); playParceiro('juggling'); parceiroAlvo = { x: 1.15, z: 0, rotY: Math.PI }; }
+      if (next === 'embaixadinha') { playJogador('Kick_Right', false); playParceiro('embaixadinha'); parceiroAlvo = { x: 1.15, z: 0, rotY: Math.PI }; }
+      if (next === 'chute') { playJogador('Kick_Right', false); playParceiro('goleiro'); parceiroAlvo = { x: 0.3, z: -3.8, rotY: 0 }; }
+      if (next === 'comemorar') { playJogador('Wave'); playParceiro('Wave'); parceiroAlvo = { x: 1.15, z: 0, rotY: 0.4 }; }
+      if (next === 'correr') { playJogador('Run'); playParceiro('Run'); parceiroAlvo = { x: 1.5, z: -0.4, rotY: 0 }; }
+      if (next === 'drible') { playJogador('Idle'); playParceiro('drible'); parceiroAlvo = { x: 1.15, z: 0, rotY: 0 }; }
+      if (next === 'goleiro') { playJogador('Kick_Right', false); playParceiro('goleiro'); parceiroAlvo = { x: 0.3, z: -3.8, rotY: 0 }; }
     },
     setQuality(next: AltinhaQuality) {
       quality = next;

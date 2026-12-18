@@ -8,6 +8,8 @@ import type { AltinhaAction, AltinhaQuality } from '@/lib/altinha3dScene';
 
 const ACTIONS: { id: AltinhaAction; label: string }[] = [
   { id: 'embaixadinha', label: '⚽ Altinha' },
+  { id: 'drible', label: '🪄 Drible' },
+  { id: 'goleiro', label: '🧤 Goleiro' },
   { id: 'chute', label: '🥅 Chute no gol' },
   { id: 'comemorar', label: '🎉 Comemorar' },
   { id: 'correr', label: '🏃 Correr' },
@@ -105,24 +107,12 @@ export default function Altinha3DPage() {
 
       <div className="px-4 pb-5 pt-3 space-y-3">
         <div className="grid grid-cols-3 gap-2">
-          {ACTIONS.slice(0, 3).map((a) => (
+          {ACTIONS.map((a) => (
             <button
               key={a.id}
               type="button"
               onClick={() => chooseAction(a.id)}
-              className={`min-h-[52px] rounded-2xl font-black text-sm cursor-pointer ${action === a.id ? 'bg-amber-400 text-zinc-950' : 'bg-white/10 text-white'}`}
-            >
-              {a.label}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-2 gap-2">
-          {ACTIONS.slice(3).map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              onClick={() => chooseAction(a.id)}
-              className={`min-h-[52px] rounded-2xl font-black text-sm cursor-pointer ${action === a.id ? 'bg-amber-400 text-zinc-950' : 'bg-white/10 text-white'}`}
+              className={`min-h-[48px] rounded-2xl font-black text-[13px] cursor-pointer ${action === a.id ? 'bg-amber-400 text-zinc-950' : 'bg-white/10 text-white'}`}
             >
               {a.label}
             </button>

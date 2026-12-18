@@ -36,3 +36,14 @@ Não aplicado nesta etapa (segue na biblioteca, sem renderizador 3D no jogo hoje
 Não aplicado ainda (segue na biblioteca): pack Anderson Rohr (21 FBX), restante do
 Soccer Game Pack Mixamo (54), estádio/cidade/casa 3D completos, HDRI. Entram nas
 próximas cenas 3D (retarget dedicado no Blender quando houver personagem final).
+
+## Etapa D (18/12/2026) — parceiro vestido + Anderson Rohr leve
+
+| Asset aplicado | Origem | Licença |
+|---|---|---|
+| Parceiro 3D vestido (clone recolorido do jogador, camisa verde/calça amarela) | Quaternius Ultimate Modular Men (CasualCharacter) via Poly Pizza | CC0 |
+| Clips mocap retargetados embutidos lazy (`src/lib/etapaDAssets.ts`, 122 KB): embaixadinha | Mixamo stall soccerball (conta do Davi), retarget nosso | Termos Adobe/Mixamo: uso em projeto comercial permitido, sem redistribuir o asset bruto |
+| Clips juggling/drible/goleiro (trechos decimados 24fps dos FBX de 6,9/3,9/4,1 MB) | Anderson Rohr Free Mocap Pack 05: Soccer (Gumroad US$ 0) | Grátis pessoal+comercial, sem crédito obrigatório, proibido redistribuir/revender o pack |
+
+Não aplicado ainda: restante do pack Anderson (18 animações), restante do Soccer
+Game Pack Mixamo, estádio/cidade/casa 3D completos, HDRI.
