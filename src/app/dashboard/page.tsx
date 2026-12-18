@@ -335,8 +335,9 @@ export default function DashboardPage() {
   };
 
   // Como jogar a partida: inteira / só momentos / simular (preferência salva)
+  const hasMatchThisWeek = Boolean(nextFixture && nextFixture.week === currentWeek && !nextFixture.isPlayed);
   const handlePlayMatch = () => {
-    if (matchPlayPreference === 'simulate') {
+    if (!hasMatchThisWeek || matchPlayPreference === 'simulate') {
       handleAdvanceWeek();
       return;
     }
@@ -420,7 +421,7 @@ export default function DashboardPage() {
                 className="w-full min-h-14 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 text-zinc-950 font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 transition-transform active:scale-95 cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" aria-hidden />
-                {matchPlayPreference === 'simulate' ? 'SIMULAR PARTIDA' : matchPlayPreference === 'moments' ? 'JOGAR MOMENTOS' : 'JOGAR PARTIDA INTEIRA'}
+                {!hasMatchThisWeek ? `FOLGA — AVANÇAR SEMANA${nextFixture ? ` (jogo na semana ${nextFixture.week})` : ''}` : matchPlayPreference === 'simulate' ? 'SIMULAR PARTIDA' : matchPlayPreference === 'moments' ? 'JOGAR MOMENTOS' : 'JOGAR PARTIDA INTEIRA'}
                 <ChevronRight className="w-5 h-5 stroke-[3]" />
               </button>
               <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Como jogar a partida">
@@ -1812,14 +1813,11 @@ export default function DashboardPage() {
                       ) : (<>
                       <button
                         type="button"
-                        onClick={() => {
-                          playWhistle();
-                          setIsLiveMatchOpen(true);
-                        }}
+                        onClick={handlePlayMatch}
                         className="py-2.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-transform active:scale-95 shadow-lg shadow-emerald-500/25 cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
-                        Jogar Partida (Ao Vivo)
+                        {hasMatchThisWeek ? 'Jogar Partida (Ao Vivo)' : 'Folga — avançar semana'}
                       </button>
 
                       <button
