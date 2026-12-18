@@ -23,6 +23,7 @@ import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 import { longShadow, parallaxOffset, particleBudget, texturePoints } from '@/engine/visualV2';
 import { V3_FRAME_H, V3_FRAME_W, V3_FOOT_Y, atlasFrameV3, ballLiftV3, beardAssetKey, footAnchor, hairAssetKey, hexToRgb, recolorMap, spriteScale } from '@/engine/visualV3';
 import PaperDoll from '@/components/game/PaperDoll';
+import { CHIBI_ACTIONS, CHIBI_FOOT_Y, ChibiPack, chibiFrame, chibiPackForQuality, chibiPreviewFrame } from '@/engine/chibiV4';
 import { EquilibrioState, equilibrioVerdict, equilibrioZone, gearForShells, newEquilibrio, startPose, stepEquilibrio } from '@/engine/equilibrio';
 
 interface Props {
@@ -61,7 +62,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const [mode, setMode] = useState<FreestyleMode>('circuito');
   const [scenarioId, setScenarioId] = useState<ScenarioId>('praia-itapua');
   const [percussion, setPercussion] = useState(false);
-  const [visualStyle, setVisualStyle] = useState<'cartoon' | 'v3' | '3d'>(() => { const v = typeof window !== 'undefined' ? window.localStorage.getItem('bnr_visual_style') : null; return v === '3d' || v === 'v3' ? v : 'cartoon'; });
+  const [visualStyle, setVisualStyle] = useState<'cartoon' | 'v3' | '3d' | 'chibi'>(() => { const v = typeof window !== 'undefined' ? window.localStorage.getItem('bnr_visual_style') : null; return v === '3d' || v === 'v3' || v === 'cartoon' ? v : 'chibi'; });
   const [haptics, setHaptics] = useState(true);
   const [showTutorial, setShowTutorial] = useState(() => typeof window === 'undefined' || !window.localStorage.getItem('bnr_freestyle_tutorial_seen'));
   const [showBook, setShowBook] = useState(false);
@@ -98,6 +99,16 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const joyStart = useRef<{ x: number; id: number } | null>(null);
   const [joyKnob, setJoyKnob] = useState(0);
   useEffect(() => { if (qualitySetting !== 'basico' && qualitySetting !== 'equilibrado') ensureV3Assets(); }, [qualitySetting]);
+  // Chibi v4: pacote WebP só na qualidade que usa (Básico não baixa nada).
+  useEffect(() => {
+    if (visualStyle !== 'chibi' || typeof window === 'undefined') return;
+    const q = resolveQuality(qualitySetting, {
+      hardwareConcurrency: navigator.hardwareConcurrency, deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+      devicePixelRatio: window.devicePixelRatio, screenWidth: window.innerWidth,
+    });
+    const pack = chibiPackForQuality(q.id);
+    if (pack) ensureChibiAssets(pack);
+  }, [qualitySetting, visualStyle]);
   const paused = showTutorial || panel !== 'none' || showBook || showCelebrations;
   const pausedRef = useRef(paused);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
@@ -462,7 +473,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           {SCENARIOS.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
         </select>
         <button type="button" onClick={() => setPercussion((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-secondary cursor-pointer">{percussion ? '🥁 Percussão ON' : '🥁 Percussão'}</button>
-        <button type="button" aria-label="Estilo do personagem: cartoon, v3 limpo ou boneco 3D Ultra" onClick={() => { const next = visualStyle === 'cartoon' ? 'v3' : visualStyle === 'v3' ? '3d' : 'cartoon'; setVisualStyle(next); try { window.localStorage.setItem('bnr_visual_style', next); } catch { /* segue */ } }} className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${visualStyle !== 'v3' ? 'bg-amber-400 text-zinc-950' : 'bg-secondary'}`}>{visualStyle === 'cartoon' ? '🎨 Cartoon ON' : visualStyle === '3d' ? '🧊 Boneco 3D ON' : '🎨 Estilo: v3 limpo'}</button>
+        <button type="button" aria-label="Estilo do personagem: chibi 3D, cartoon, v3 limpo ou boneco 3D Ultra" onClick={() => { const next = visualStyle === 'chibi' ? 'cartoon' : visualStyle === 'cartoon' ? 'v3' : visualStyle === 'v3' ? '3d' : 'chibi'; setVisualStyle(next); try { window.localStorage.setItem('bnr_visual_style', next); } catch { /* segue */ } }} className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${visualStyle !== 'v3' ? 'bg-amber-400 text-zinc-950' : 'bg-secondary'}`}>{visualStyle === 'chibi' ? '🧒 Chibi 3D ON' : visualStyle === 'cartoon' ? '🎨 Cartoon ON' : visualStyle === '3d' ? '🧊 Boneco 3D ON' : '🎨 Estilo: v3 limpo'}</button>
         <select aria-label="Qualidade gráfica" value={qualitySetting} onChange={(e) => setGraphicsQuality(e.target.value as typeof qualitySetting)}
           className="ml-auto bg-secondary rounded-xl px-2 py-2.5 min-h-[44px] text-[11px] font-bold">
           {QUALITY_OPTIONS.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
@@ -668,7 +679,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           <p className="text-xs font-black">🎨 Personalizar jogador/time — desbloqueio jogando 🐚, sem venda de item real</p>
           <div className="flex items-center gap-3">
             <div className="relative w-24 h-48 rounded-2xl shrink-0 overflow-hidden" style={{ background: `linear-gradient(180deg,#7dd3fc 55%, ${scenarioById(custom.scenarioId).ground} 55%)` }}>
-              <PaperDoll custom={custom} className="absolute inset-0 w-full h-full" />
+              {visualStyle === 'chibi' && qualitySetting !== 'basico' ? <ChibiPreview pack={qualitySetting === 'equilibrado' ? '256' : '384'} /> : <PaperDoll custom={custom} className="absolute inset-0 w-full h-full" />}
               <div className="absolute bottom-1 left-2 text-lg">⚽</div>
               <div className="absolute bottom-1 right-1 text-sm" style={{ color: custom.flagColor }}>🚩</div>
             </div>
@@ -859,7 +870,7 @@ function drawScene(
   celebration?: ReturnType<typeof celebrationById>, celebrateAt = 0, qualityId = 'equilibrado',
   scenario = scenarioById(undefined), seed = 'pelada',
   custom: PlayerCustomization = sanitizeCustomization(undefined),
-  eq?: EquilibrioState, eqZone = 0.2, visualStyle: 'cartoon' | 'v3' | '3d' = 'cartoon',
+  eq?: EquilibrioState, eqZone = 0.2, visualStyle: 'cartoon' | 'v3' | '3d' | 'chibi' = 'chibi',
 ) {
   // Céu, mar e farol genérico (cenário próprio de praia)
   const sky = ctx.createLinearGradient(0, 0, 0, h * 0.45);
@@ -997,7 +1008,30 @@ function drawScene(
   let ballAnchor = { x: px + 30, y: py + 30 };
   const speedFactor = scenario.speed * (1 + Math.min(0.5, g.chain * 0.04)) * (mode === 'rua' && g.chain >= 3 ? 1.25 : 1);
   const balancing = mode === 'equilibrio';
-  if ((qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
+  // Chibi Blender v4 (WebP pré-renderizado): Equilibrado pacote 256,
+  // Alto/Ultra 384; Básico não baixa e cai no desenho em código abaixo.
+  if (visualStyle === 'chibi' && qualityId !== 'basico' && typeof window !== 'undefined') {
+    const pack = chibiPackForQuality(qualityId);
+    const shooting = (mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') && g.z > 0.9 && !celebrating;
+    const cf = chibiFrame(now, { celebrating, tricking: tricking && !balancing, balancing, shooting }, speedFactor);
+    const img = pack ? chibiImg(pack, cf.action, cf.index) : null;
+    if (img) {
+      const scale = spriteScale(custom);
+      const dh = 232 * scale.y; const dw = dh / 2 * scale.x;
+      const dx = px - dw / 2;
+      const dy = py + 36 - dh * CHIBI_FOOT_Y + (celebrating ? bob : 0);
+      const shadow = longShadow(dh, qualityId);
+      ctx.fillStyle = `rgba(60,30,5,${shadow.alpha})`;
+      ctx.beginPath(); ctx.ellipse(px + shadow.dx * 0.45, py + 37, dw * 0.42, 8, -0.12, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      if (balancing && eq) { ctx.translate(px, py + 36); ctx.rotate(eq.angle * 0.34); ctx.translate(-px, -(py + 36)); }
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.restore();
+      spriteDrawn = true;
+      ballAnchor = { x: px + 26, y: py + 30 };
+    }
+  }
+  if (!spriteDrawn && (qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
     const frame = atlasFrameV3(now, { celebrating, tricking: tricking && !balancing, balancing }, speedFactor);
     const scale = spriteScale(custom);
     const dw = (visualStyle === '3d' && qualityId === 'ultra' ? 132 : 118) * scale.x;
@@ -1060,9 +1094,9 @@ function drawScene(
   }
   ctx.restore();
   }
-  ctx.fillStyle = '#fff'; ctx.font = '900 22px sans-serif'; ctx.textAlign = 'center';
+  if (!(spriteDrawn && visualStyle === 'chibi')) { ctx.fillStyle = '#fff'; ctx.font = '900 22px sans-serif'; ctx.textAlign = 'center';
   ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.strokeText(initials, px + 4, py - 52 + bob);
-  ctx.fillText(initials, px + 4, py - 52 + bob);
+  ctx.fillText(initials, px + 4, py - 52 + bob); }
   if (!spriteDrawn) {
     ctx.fillStyle = custom.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = custom.hairStyle === 'platinado' ? '#e8c97a' : custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
@@ -1237,4 +1271,50 @@ function silhouetteV3(composite: HTMLCanvasElement): HTMLCanvasElement | null {
   x.fillStyle = '#10231b'; x.fillRect(0, 0, c.width, c.height);
   silhouetteCache.set(composite, c);
   return c;
+}
+
+// --- Chibi Blender v4: frames WebP por pacote de qualidade ---
+// Chunk lazy por pacote (data URI): só baixa o da qualidade em uso;
+// Básico nunca chama isto e segue no desenho em código.
+const chibiImages = new Map<string, HTMLImageElement>();
+const chibiData = new Map<string, string>();
+const chibiPacksLoading = new Set<ChibiPack>();
+function ensureChibiAssets(pack: ChibiPack) {
+  if (typeof window === 'undefined' || chibiPacksLoading.has(pack)) return;
+  chibiPacksLoading.add(pack);
+  const load = pack === '256' ? import('@/engine/chibiAssets256') : import('@/engine/chibiAssets384');
+  void load.then((mod) => {
+    for (const [name, uri] of Object.entries(mod.CHIBI_FRAMES)) {
+      const key = `${pack}/${name}`;
+      chibiData.set(key, uri);
+      const img = new Image();
+      img.decoding = 'async';
+      img.src = uri;
+      chibiImages.set(key, img);
+    }
+  }).catch(() => { chibiPacksLoading.delete(pack); });
+}
+function chibiImg(pack: ChibiPack, action: (typeof CHIBI_ACTIONS)[number], index: number): HTMLImageElement | null {
+  ensureChibiAssets(pack);
+  const img = chibiImages.get(`${pack}/${action}_${index}`);
+  return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/** Prévia animada do chibi no Personalizar: respiração + piscada. */
+function ChibiPreview({ pack }: { pack: ChibiPack }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    ensureChibiAssets(pack);
+    const tick = () => {
+      const f = chibiPreviewFrame(performance.now());
+      const uri = chibiData.get(`${pack}/${f.action}_${f.index}`);
+      if (uri) setSrc(uri);
+    };
+    tick();
+    const id = window.setInterval(tick, 160);
+    return () => window.clearInterval(id);
+  }, [pack]);
+  if (!src) return <div className="absolute inset-0 grid place-items-center text-2xl" aria-label="Carregando personagem chibi">🧒</div>;
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="Personagem chibi 3D" className="absolute inset-0 w-full h-full object-contain" draggable={false} />;
 }
