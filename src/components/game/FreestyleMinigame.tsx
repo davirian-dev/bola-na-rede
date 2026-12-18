@@ -13,6 +13,9 @@ import {
   chainMultiplier, cpuBattleScore, dribbleBook, duelBonusForTrick, duelShotChance,
   finishDuel, finishFreestyle, generateTrack, judgeTrick, narrationLine,
   playerLook, scenarioById, styleRanking, trickForDirection, unlockedTricks,
+  STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
+  CUSTOM_OPTIONS, LIFESTYLE_ITEMS, PlayerCustomization, TOURNAMENT_ROUNDS,
+  ALTINHA_PARTNERS, ORIGIN_PHASES, ageScaleForPhase, altinhaJudge, altinhaTouchForDirection, altinhaWind, careerRiskOutcome, judgeTournamentRun, originPhaseForShells, temptationAllowedForPhase, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '@/engine/freestyle';
 import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 
@@ -26,16 +29,22 @@ interface Props {
   celebrationId?: string;
   playerName?: string;
   onSelectCelebration?: (id: string) => void;
+  customization?: PlayerCustomization;
+  lifestyle?: string[];
+  tournamentTitles?: number;
+  lifeReputation?: number;
+  careerRisk?: number;
+  onUpdateProfile?: (patch: Record<string, unknown>) => void;
   onResult: (result: FreestyleResult) => void;
   onClose: () => void;
 }
 
 interface Hud {
   score: number; chain: number; time: number; progress: number;
-  message: string; finished: boolean; shells: number;
+  message: string; finished: boolean; shells: number; styleMeter: number; special: boolean; goals: number; cpuGoals: number;
 }
 
-export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', playerInitials = '10', shells = 0, bestScore = 0, celebrationId, playerName = 'Você', onSelectCelebration, onResult, onClose }: Props) {
+export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', playerInitials = '10', shells = 0, bestScore = 0, celebrationId, playerName = 'Você', onSelectCelebration, customization, lifestyle = [], tournamentTitles = 0, lifeReputation = 0, careerRisk = 0, onUpdateProfile, onResult, onClose }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const qualitySetting = useGameStore((s) => s.graphicsQuality ?? 'auto');
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
@@ -44,16 +53,24 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   const [percussion, setPercussion] = useState(false);
   const [showBook, setShowBook] = useState(false);
   const [showCelebrations, setShowCelebrations] = useState(false);
+  const [panel, setPanel] = useState<'none' | 'torneio' | 'personalizar' | 'vida' | 'jornada'>('none');
+  const [tournamentRound, setTournamentRound] = useState(0);
+  const [tournamentMsg, setTournamentMsg] = useState('');
+  const [lifeMsg, setLifeMsg] = useState('');
+  const custom = sanitizeCustomization(customization);
+  const opponent = tournamentOpponent(seed, tournamentRound);
   const celebrateAt = useRef(0);
   const [run, setRun] = useState(0);
-  const [hud, setHud] = useState<Hud>({ score: 0, chain: 0, time: 75, progress: 0, message: 'Conduza driblando os cones e bonecos até o gol!', finished: false, shells: 0 });
+  const lifeEvent = lifeEventForWeek(seed, run);
+  const temptation = temptationForWeek(seed, run + 3);
+  const [hud, setHud] = useState<Hud>({ score: 0, chain: 0, time: 75, progress: 0, message: 'Conduza driblando os cones e bonecos até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
   const dribbling = attributes?.dribbling ?? attributes?.overall ?? 65;
   const cpuScore = cpuBattleScore(seed, 1);
   const gameRef = useRef({
     x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
     lastTrickId: null as string | null, time: 75, hits: 0, invulnUntil: 0,
     trickUntil: 0, message: '', finished: false, reported: false,
-    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0,
+    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(),
   });
   const skillStart = useRef<{ x: number; y: number; t: number } | null>(null);
   const joyStart = useRef<{ x: number } | null>(null);
@@ -61,11 +78,11 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   const reset = useCallback((nextMode: FreestyleMode, nextRun: number) => {
     gameRef.current = {
       x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
-      lastTrickId: null, time: nextMode === 'embaixadinha' ? 45 : (nextMode === 'x1' || nextMode === 'x2') ? 90 : 75, hits: 0,
+      lastTrickId: null, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua') ? 90 : 75, hits: 0,
       invulnUntil: 0, trickUntil: 0, message: '', finished: false, reported: false,
-      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0,
+      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(),
     };
-    setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' ? 45 : (nextMode === 'x1' || nextMode === 'x2') ? 90 : 75, progress: 0, message: nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0 });
+    setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua') ? 90 : 75, progress: 0, message: nextMode === 'altinha' ? 'Altinha na roda: pé ↑, cabeça ↓, peito ◀, coxa ▶, calcanhar ↓ rápido. Vento empurra — não deixa cair!' : nextMode === 'rua' ? 'Rua 4x4: dribla, toca bonito, enche a Barra de Estilo e ativa o ESPECIAL!' : nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
     void nextRun;
   }, []);
 
@@ -80,21 +97,69 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       if (timing > 0.35) { g.message = 'Fora do ritmo — a bola caiu!'; g.chain = 0; g.ballY = 0.4; g.ballVy = 0; return; }
       g.ballVy = 1.6 + Math.min(0.7, g.chain * 0.03);
     }
+    if (mode === 'altinha') {
+      const touch = altinhaTouchForDirection(direction, fast);
+      const judgedAlt = altinhaJudge({ touchId: touch.id, lastTouchId: g.lastTrickId, chain: g.chain, timingError: Math.abs(g.ballY - 0.12) });
+      if (judgedAlt.dropped) { g.chain = 0; g.ballY = 0.4; g.ballVy = 0; g.message = judgedAlt.label; g.lastTrickId = null; return; }
+      g.ballVy = 1.55 + Math.min(0.7, judgedAlt.chain * 0.03);
+      g.x = Math.max(-1, Math.min(1, g.x + altinhaWind(seed, g.tricks) * 0.14));
+      g.score += judgedAlt.points; g.chain = judgedAlt.chain; g.bestChain = Math.max(g.bestChain, g.chain);
+      g.tricks += 1; g.distinct.add(touch.id); g.lastTrickId = touch.id;
+      const partner = ALTINHA_PARTNERS[g.tricks % ALTINHA_PARTNERS.length];
+      g.message = `${judgedAlt.label} • ${partner} devolveu • vento ${altinhaWind(seed, g.tricks) > 0 ? '→' : '←'}`;
+      g.invulnUntil = now + 500; g.trickUntil = now + 450;
+      return;
+    }
     const trick = trickForDirection(direction, shells, fast);
     const judged = judgeTrick({ trick, lastTrickId: g.lastTrickId, chain: g.chain, nearDefender, dribbling });
     const duelBonus = (mode === 'x1' || mode === 'x2') ? duelBonusForTrick(trick.id, nearDefender) : 0;
-    g.score += judged.points + duelBonus;
+    const specialActive = mode === 'rua' && now < g.specialUntil;
+    const stylePoints = specialActive ? judged.points * 2 : judged.points;
+    if (mode === 'rua' && !specialActive) {
+      const filled = addStyleMeter(g.styleMeter, styleMeterGain({ points: judged.points, repeated: judged.repeated, nearDefender, kind: 'trick' }));
+      g.styleMeter = filled.meter;
+      if (filled.ready) g.message = '🔥 BARRA DE ESTILO CHEIA! Aperta ESPECIAL (E) pro momento turbinado!';
+    }
+    g.score += stylePoints + duelBonus;
     g.chain = judged.chain;
     g.bestChain = Math.max(g.bestChain, g.chain);
     g.tricks += 1;
+    g.distinct.add(trick.id);
     g.lastTrickId = trick.id;
-    g.message = `${judged.label} +${judged.points + duelBonus}${duelBonus ? ' (bônus do drible!)' : ''} ${g.chain >= 3 ? narrationLine('trick', seed, g.tricks) : ''}`;
+    if (!g.message.includes('BARRA')) g.message = `${judged.label} +${stylePoints + duelBonus}${specialActive ? ' (ESPECIAL x2!)' : ''}${duelBonus ? ' (bônus do drible!)' : ''} ${g.chain >= 3 ? narrationLine('trick', seed, g.tricks) : ''}`;
     g.invulnUntil = now + 900;
     g.trickUntil = now + 550;
     if (direction === 'left') g.x = Math.max(-1, g.x - 0.28);
     if (direction === 'right') g.x = Math.min(1, g.x + 0.28);
   }, [dribbling, mode, seed, shells]);
 
+
+  const doStylePass = useCallback(() => {
+    const g = gameRef.current;
+    if (g.finished || mode !== 'rua') return;
+    const pass = stylePassForChain(g.chain);
+    const specialActive = performance.now() < g.specialUntil;
+    const points = specialActive ? pass.points * 2 : pass.points;
+    g.score += points; g.passes += 1; g.chain += 1; g.bestChain = Math.max(g.bestChain, g.chain);
+    g.x = Math.max(-1, Math.min(1, -g.x * 0.6));
+    g.z = Math.min(0.97, g.z + 0.07);
+    if (!specialActive) {
+      const filled = addStyleMeter(g.styleMeter, styleMeterGain({ points: pass.points, repeated: false, nearDefender: false, kind: 'pass' }));
+      g.styleMeter = filled.meter;
+      g.message = filled.ready ? '🔥 BARRA DE ESTILO CHEIA! Aperta ESPECIAL (E)!' : `${pass.name}! +${points} — parceiro devolveu redonda`;
+    } else g.message = `${pass.name} no ESPECIAL! +${points}`;
+    g.invulnUntil = performance.now() + 700;
+  }, [mode]);
+
+  const activateSpecial = useCallback(() => {
+    const g = gameRef.current;
+    if (mode !== 'rua' || g.finished) return;
+    const special = activateStyleSpecial(g.styleMeter);
+    if (!special) { g.message = `Barra de estilo em ${Math.round(g.styleMeter)}% — dribla e toca bonito pra encher!`; return; }
+    g.specialUntil = performance.now() + special.secondsLeft * 1000;
+    g.specialsUsed += 1;
+    g.message = '⚡ MOMENTO ESPECIAL! 8s de chute/drible turbinado, pontos x2!';
+  }, [mode]);
 
   useEffect(() => {
     let raf = 0;
@@ -114,7 +179,8 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
         });
         if (!g.finished) {
           g.time -= dt;
-          if (mode === 'embaixadinha') {
+          if (mode === 'rua') g.styleMeter = decayStyleMeter(g.styleMeter, dt, now < g.specialUntil);
+          if (mode === 'embaixadinha' || mode === 'altinha') {
             g.ballVy -= 2.6 * dt;
             g.ballY += g.ballVy * dt;
             if (g.ballY <= 0) { g.ballY = 0.4; g.ballVy = 0; g.chain = 0; g.message = 'A bola caiu — recomeça a sequência!'; }
@@ -122,15 +188,15 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
           } else {
             const scenario = scenarioById(scenarioId);
             g.x = Math.max(-1, Math.min(1, g.x + g.move * dt * 1.7 * scenario.grip));
-            g.z += dt * (0.016 + Math.min(0.01, g.chain * 0.0012)) * scenario.speed;
-            if (mode === 'x1' || mode === 'x2') {
+            g.z += dt * (0.016 + Math.min(0.01, g.chain * 0.0012)) * scenario.speed * (mode === 'rua' && now < g.specialUntil ? 1.45 : 1);
+            if (mode === 'x1' || mode === 'x2' || mode === 'rua') {
               // Defensor(es) CPU perseguem com atraso; goleiro acompanha a bola.
               g.defenderX += Math.max(-dt * 0.9, Math.min(dt * 0.9, g.x - g.defenderX));
               g.defender2X += Math.max(-dt * 0.7, Math.min(dt * 0.7, -g.x * 0.7 - g.defender2X));
               g.gkX += Math.max(-dt * 1.1, Math.min(dt * 1.1, g.x * 0.8 - g.gkX));
               const tackled = g.z > 0.35 && g.z < 0.92 && Math.abs(g.defenderX - g.x) < 0.13 && now > g.invulnUntil;
               if (tackled) {
-                g.cpuGoals += 1; g.chain = 0; g.z = 0.05; g.shots += 1;
+                g.cpuGoals += 1; g.chain = 0; g.z = 0.05; g.shots += 1; if (mode === 'rua') g.styleMeter = Math.max(0, g.styleMeter - 25);
                 g.message = `Desarmado! CPU ${g.cpuGoals} x ${g.goals} você. ${narrationLine('miss', seed, g.shots)}`;
                 g.invulnUntil = now + 1500;
               }
@@ -147,10 +213,10 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
               } else if (dist >= 0.17 && dist < 0.4) { g.score += 40; }
             }
           }
-          const isDuel = mode === 'x1' || mode === 'x2';
+          const isDuel = mode === 'x1' || mode === 'x2' || mode === 'rua';
           if (isDuel && g.z >= 1 && !g.finished) {
             g.shots += 1;
-            const chance = duelShotChance({ dribbling, chain: g.chain, lastTrickId: g.lastTrickId, mode });
+            const chance = mode === 'rua' ? ruaShotChance({ dribbling, chain: g.chain, specialActive: now < g.specialUntil, styleScore: g.score }) : duelShotChance({ dribbling, chain: g.chain, lastTrickId: g.lastTrickId, mode });
             const roll = ((g.shots * 37 + Math.round(g.score)) % 100) / 100;
             if (roll < chance) {
               g.goals += 1; g.score += 500;
@@ -164,28 +230,45 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
           const done = g.time <= 0 || (!isDuel && g.z >= 1) || g.hits >= 3 || (isDuel && (g.goals >= 3 || g.cpuGoals >= 3));
           if (done) {
             g.finished = true;
-            const finishedTrack = isDuel ? g.goals > g.cpuGoals : g.z >= 1;
-            if (finishedTrack && mode !== 'embaixadinha' && !isDuel) g.score += 500;
-            if (isDuel) g.score += finishDuel(g.goals, g.cpuGoals).bonus;
+            const finishedTrack = mode === 'torneio' ? g.score > opponent.targetScore : isDuel ? g.goals > g.cpuGoals : g.z >= 1;
+            if (finishedTrack && mode !== 'embaixadinha' && mode !== 'altinha' && !isDuel) g.score += 500;
+            if (mode === 'rua') g.score = ruaStyleScore({ trickPoints: g.score, goals: g.goals, bestChain: g.bestChain, specialsUsed: g.specialsUsed, won: g.goals > g.cpuGoals });
+            else if (isDuel) g.score += finishDuel(g.goals, g.cpuGoals).bonus;
             const result = finishFreestyle({
               sessionId: `freestyle-${seed}-${mode}-${run}`,
               mode, score: g.score, bestChain: g.bestChain, tricks: g.tricks,
-              finished: finishedTrack || mode === 'embaixadinha' || isDuel, cpuScore,
+              finished: finishedTrack || mode === 'embaixadinha' || mode === 'altinha' || isDuel, cpuScore,
             });
-            g.message = isDuel
+            if (mode === 'torneio') {
+              const judge = judgeTournamentRun({ score: g.score, tricks: g.tricks, bestChain: g.bestChain, distinctTricks: g.distinct.size, finished: g.z >= 1 });
+              const adv = tournamentAdvance(tournamentRound, g.score, opponent);
+              g.message = adv.champion
+                ? `${adv.trophy} CAMPEÃO do Campeonato de Freestyle! Juiz: estilo ${judge.estilo} • variedade ${judge.variedade} • execução ${judge.execucao} = ${judge.total}. ${judge.verdict}`
+                : adv.won
+                  ? `Venceu ${opponent.name} (${g.score} x ${opponent.targetScore})! Juiz ${judge.total}/100 — próximo: ${TOURNAMENT_ROUNDS[adv.nextRound ?? 0]}`
+                  : `Caiu nas ${opponent.roundLabel} pra ${opponent.name} (${g.score} x ${opponent.targetScore}). Juiz ${judge.total}/100 — ${judge.verdict}`;
+              setTournamentMsg(g.message);
+              onUpdateProfile?.({
+                bestTournamentRound: Math.max(tournamentRound, adv.won ? tournamentRound + 1 : tournamentRound),
+                ...(adv.champion ? { tournamentTitles: tournamentTitles + 1 } : {}),
+              });
+            }
+            g.message = mode === 'torneio' ? g.message : mode === 'rua'
+              ? `Rua 4x4: você ${g.goals} x ${g.cpuGoals} CPU • ${g.score} pts de estilo • ${g.specialsUsed} momento(s) especial(is) ⚡`
+              : isDuel
               ? g.goals > g.cpuGoals ? `${mode.toUpperCase()} é seu! ${g.goals} x ${g.cpuGoals} na CPU 🏆` : g.goals === g.cpuGoals ? `Empate no ${mode.toUpperCase()}: ${g.goals} x ${g.cpuGoals}` : `CPU levou o ${mode.toUpperCase()}: ${g.cpuGoals} x ${g.goals}. Tenta a caneta!`
               : mode === 'batalha'
               ? result.wonBattle ? `Você venceu a batalha! ${g.score} x ${cpuScore} da CPU` : `CPU levou: ${cpuScore} x ${g.score}. Tenta variar os truques!`
               : finishedTrack ? 'Chegou no gol! +500 de chegada' : 'Fim da sessão — veja suas conchas';
-            setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message, finished: true, shells: result.shells });
+            setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message, finished: true, shells: result.shells, styleMeter: g.styleMeter, special: now < g.specialUntil, goals: g.goals, cpuGoals: g.cpuGoals });
             if (finishedTrack || result.wonBattle) celebrateAt.current = now;
             if (!g.reported) { g.reported = true; onResult(result); }
           }
         }
-        drawScene(ctx, canvas.width, canvas.height, g, track, mode, homeColor, playerInitials, Math.round(quality.crowd * 24), now, celebrationById(celebrationId, shells), celebrateAt.current, scenarioById(scenarioId), seed);
+        drawScene(ctx, canvas.width, canvas.height, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebrationById(celebrationId, shells), celebrateAt.current, scenarioById(scenarioId), seed);
         if (now - hudAt > 120 && !g.finished) {
           hudAt = now;
-          setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message || hud.message, finished: false, shells: 0 });
+          setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message || hud.message, finished: false, shells: 0, styleMeter: g.styleMeter, special: now < g.specialUntil, goals: g.goals, cpuGoals: g.cpuGoals });
         }
       }
       raf = requestAnimationFrame(loop);
@@ -204,12 +287,14 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       if (e.key === 'd' || e.key === 'D') doSkill('right');
       if (e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); doSkill('up'); }
       if (e.key === 's' || e.key === 'S') doSkill('down');
+      if (e.key === 'e' || e.key === 'E') activateSpecial();
+      if (e.key === 'q' || e.key === 'Q') doStylePass();
     };
     const onUp = (e: KeyboardEvent) => { if (e.key.startsWith('Arrow')) gameRef.current.move = 0; };
     window.addEventListener('keydown', onKey);
     window.addEventListener('keyup', onUp);
     return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keyup', onUp); };
-  }, [doSkill]);
+  }, [doSkill, activateSpecial, doStylePass]);
 
   useEffect(() => {
     if (!percussion) return;
@@ -238,9 +323,13 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-1.5">
-        {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2']] as [FreestyleMode, string][]).map(([id, label]) => (
+        {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}
             className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
+        ))}
+        {([['torneio', `🏆 Torneio${tournamentTitles ? ` (${tournamentTitles} título${tournamentTitles > 1 ? 's' : ''})` : ''}`], ['personalizar', '🎨 Personalizar'], ['vida', '🏠 Vida do jogador'], ['jornada', '🌱 Jornada: da rua ao contrato']] as const).map(([id, label]) => (
+          <button key={id} type="button" onClick={() => setPanel((v) => v === id ? 'none' : id)}
+            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${panel === id ? 'bg-fuchsia-500 text-white' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
         <button type="button" onClick={() => setShowBook((v) => !v)} className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 cursor-pointer">
           📖 Livro de Dribles ({unlocked.length}/{FREESTYLE_TRICKS.length})
@@ -265,13 +354,33 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
         <span>⏱️ {Math.ceil(hud.time)}s</span>
         <span>🐚 {shells} conchas</span>
         {mode === 'batalha' && <span>CPU: {cpuScore} pts</span>}
-        {(mode === 'x1' || mode === 'x2') && <span>⚽ Você {gameRef.current.goals} x {gameRef.current.cpuGoals} CPU (primeiro a 3)</span>}
+        {(mode === 'x1' || mode === 'x2') && <span>⚽ Você {hud.goals} x {hud.cpuGoals} CPU (primeiro a 3)</span>}
+        {mode === 'rua' && <span>🏙️ Rua 4x4: você {hud.goals} x {hud.cpuGoals} CPU • 90s</span>}
         <span>{scenarioById(scenarioId).icon} {scenarioById(scenarioId).description}</span>
         {bestScore > 0 && <span>Recorde: {bestScore}</span>}
       </div>
       <div className="h-2 rounded-full bg-secondary overflow-hidden" aria-label="Progresso da pista">
         <div className="h-full bg-amber-400 transition-all" style={{ width: `${Math.round(hud.progress * 100)}%` }} />
       </div>
+      {mode === 'rua' && (
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-[11px] font-black">
+            <span>{hud.special ? '⚡ MOMENTO ESPECIAL!' : '🔥 Barra de Estilo'}</span>
+            <span>{Math.round(hud.styleMeter)}%</span>
+            <button type="button" onClick={activateSpecial} disabled={hud.styleMeter < STYLE_METER_MAX || hud.special}
+              className="ml-auto px-3 py-2 rounded-xl bg-fuchsia-500 text-white disabled:opacity-40 cursor-pointer" aria-label="Ativar momento especial de estilo">
+              ⚡ ESPECIAL (E)
+            </button>
+            <button type="button" onClick={doStylePass} className="px-3 py-2 rounded-xl bg-cyan-500 text-white cursor-pointer" aria-label="Passe bonito pro parceiro">
+              🤝 Passe bonito (Q)
+            </button>
+          </div>
+          <div className="h-3 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={Math.round(hud.styleMeter)} aria-valuemin={0} aria-valuemax={100} aria-label="Barra de estilo">
+            <div className={`h-full transition-all ${hud.special ? 'bg-fuchsia-400' : 'bg-gradient-to-r from-amber-400 to-fuchsia-500'}`} style={{ width: `${hud.styleMeter}%` }} />
+          </div>
+          <p className="text-[10px] text-muted-foreground">Drible variado e passe bonito enchem a barra. Cheia, ativa 8s turbinados: pontos x2, mais velocidade e chute forte. Repetir truque e ser desarmado esfria.</p>
+        </div>
+      )}
       <p className="text-xs font-semibold text-amber-300 min-h-4" aria-live="polite">{hud.message}</p>
 
       <div className="relative select-none">
@@ -303,7 +412,9 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       </div>
 
       <div className="grid grid-cols-4 gap-1.5" aria-label="Truques por botão (alternativa ao gesto)">
-        {([['left', '◀ Pedalada'], ['up', '▲ Chapéu'], ['down', mode === 'x2' ? '▼ Tabela c/ parceiro' : '▼ Lambreta'], ['right', '▶ Corte']] as [SkillDirection, string][]).map(([dir, label]) => (
+        {((mode === 'altinha'
+          ? [['left', '◀ Peito'], ['up', '▲ Pé'], ['down', '▼ Cabeça/Calcanhar'], ['right', '▶ Coxa']]
+          : [['left', '◀ Pedalada'], ['up', '▲ Chapéu'], ['down', mode === 'x2' ? '▼ Tabela c/ parceiro' : '▼ Lambreta'], ['right', '▶ Corte']]) as [SkillDirection, string][]).map(([dir, label]) => (
           <button key={dir} type="button" onClick={() => doSkill(dir, true)} className="py-2.5 rounded-xl bg-secondary text-[11px] font-bold cursor-pointer active:bg-amber-400 active:text-zinc-950">{label}</button>
         ))}
       </div>
@@ -312,6 +423,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       {hud.finished && (
         <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 space-y-2">
           <p className="text-sm font-black">Fim: {hud.score} pts • +{hud.shells} concha(s) 🐚</p>
+          {mode === 'torneio' && <p className="text-xs font-bold">{tournamentMsg}</p>}
           <div className="text-[11px] space-y-0.5">
             <p className="font-bold">Ranking de estilo (CPU, não é online):</p>
             {ranking.map((r, i) => <p key={r.name} className={r.you ? 'text-amber-300 font-black' : ''}>{i + 1}. {r.name} — {r.score}</p>)}
@@ -319,8 +431,168 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
           <p className="text-xs font-bold">🎉 Comemoração do gol: {celebrationById(celebrationId, shells).icon} {celebrationById(celebrationId, shells).name}</p>
           <div className="flex flex-wrap gap-1.5">
             <button type="button" onClick={() => { const next = run + 1; setRun(next); reset(mode, next); }} className="px-3 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-black cursor-pointer">Jogar de novo</button>
+            {mode === 'torneio' && hud.score > opponent.targetScore && tournamentRound < 3 && (
+              <button type="button" onClick={() => { setTournamentRound(tournamentRound + 1); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-fuchsia-500 text-white text-xs font-black cursor-pointer">Próxima fase: {TOURNAMENT_ROUNDS[tournamentRound + 1]} →</button>
+            )}
+            {mode === 'torneio' && (hud.score <= opponent.targetScore || tournamentRound >= 3) && (
+              <button type="button" onClick={() => { setTournamentRound(0); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-fuchsia-500 text-white text-xs font-black cursor-pointer">Novo campeonato (oitavas)</button>
+            )}
             <a href={`https://wa.me/?text=${encodeURIComponent(celebrationShareText(playerName, celebrationById(celebrationId, shells), hud.score))}`} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-black">Compartilhar no WhatsApp</a>
           </div>
+        </div>
+      )}
+
+      {panel === 'jornada' && (
+        <div className="rounded-2xl border border-emerald-500/40 p-3 space-y-2 text-[11px]">
+          <p className="text-xs font-black">🌱 Jornada — começa criança com sonho de jogador</p>
+          <p>Fase atual pelas conchas: <b>{originPhaseForShells(shells).icon} {originPhaseForShells(shells).title}</b> ({originPhaseForShells(shells).ageLabel}) • tamanho do personagem x{ageScaleForPhase(originPhaseForShells(shells).id).toFixed(2).replace('.', ',')} e cresce com a idade na personalização.</p>
+          {ORIGIN_PHASES.map((phase) => {
+            const open = shells >= phase.unlockShells;
+            return (
+              <div key={phase.id} className={`rounded-xl p-2.5 flex items-center gap-2 ${open ? 'bg-secondary' : 'bg-secondary/40 opacity-60'}`}>
+                <span className="text-xl">{open ? phase.icon : '🔒'}</span>
+                <span className="flex-1"><b>{phase.title}</b> • {phase.ageLabel}<br /><span className="text-muted-foreground">{phase.goal} • {scenarioById(phase.scenarioId).icon} {scenarioById(phase.scenarioId).name}</span></span>
+                {open
+                  ? <button type="button" onClick={() => { setMode(phase.mode); setScenarioId(phase.scenarioId); reset(phase.mode, run); }} className="px-2.5 py-2 rounded-xl bg-emerald-500 text-white font-black cursor-pointer">Jogar fase</button>
+                  : <b className="text-amber-300">🐚 {phase.unlockShells}</b>}
+              </div>
+            );
+          })}
+          <p className="text-muted-foreground">Infância é só pelada e sonho — tentação/crime só aparece da adolescência em diante, sem arma com criança. Peneira usa o juiz de variedade/execução; base liga Copinha/Sub-20 da carreira; contrato abre o topo.</p>
+        </div>
+      )}
+
+      {panel === 'torneio' && (
+        <div className="rounded-2xl border border-fuchsia-500/40 p-3 space-y-2 text-[11px]">
+          <p className="text-xs font-black">🏆 Campeonato de Freestyle — chaveamento contra CPU (não é online)</p>
+          <div className="flex flex-wrap gap-1">{TOURNAMENT_ROUNDS.map((r, i) => (
+            <span key={r} className={`px-2 py-1 rounded-lg font-bold ${i === tournamentRound ? 'bg-fuchsia-500 text-white' : i < tournamentRound ? 'bg-emerald-500/30' : 'bg-secondary'}`}>{i < tournamentRound ? '✓ ' : ''}{r}</span>))}
+          </div>
+          <p>Adversário: <b>{opponent.name}</b> • estilo: {opponent.style} • meta <b>{opponent.targetScore} pts</b> • cenário sorteado no seletor acima.</p>
+          <p className="text-muted-foreground">Juiz avalia estilo, variedade de truques e execução. Venceu, avança; perdeu, recomeça das oitavas. Título entra no teu perfil e a recompensa segue o limite semanal anti-farm.</p>
+          <button type="button" onClick={() => { setMode('torneio'); reset('torneio', run); }} className="px-3 py-2 rounded-xl bg-fuchsia-500 text-white font-black cursor-pointer">Jogar {opponent.roundLabel} contra {opponent.name}</button>
+          {tournamentMsg && <p className="font-bold text-fuchsia-300">{tournamentMsg}</p>}
+        </div>
+      )}
+
+      {panel === 'personalizar' && (
+        <div className="rounded-2xl border border-cyan-500/40 p-3 space-y-3 text-[11px]">
+          <p className="text-xs font-black">🎨 Personalizar jogador/time — desbloqueio jogando 🐚, sem venda de item real</p>
+          <div className="flex items-center gap-3">
+            <div aria-label="Prévia do jogador" className="relative w-24 h-32 rounded-2xl shrink-0 overflow-hidden" style={{ background: `linear-gradient(180deg,#7dd3fc 45%, ${scenarioById(custom.scenarioId).ground} 45%)` }}>
+              <div className="absolute left-1/2 top-3 -translate-x-1/2 w-9 h-9 rounded-full" style={{ background: custom.skin }} />
+              <div className="absolute left-1/2 top-2 -translate-x-1/2 w-10 h-5 rounded-t-full" style={{ background: custom.hairColor }} />
+              {custom.beard && <div className="absolute left-1/2 top-8 -translate-x-1/2 w-7 h-4 rounded-b-full" style={{ background: custom.hairColor }} />}
+              <div className="absolute left-1/2 top-12 -translate-x-1/2 w-14 h-12 rounded-md flex items-center justify-center font-black text-white" style={{ background: custom.shirtPattern === 'listras' ? `repeating-linear-gradient(90deg, ${custom.shirtColor} 0 8px, #fff 8px 16px)` : custom.shirtPattern === 'faixa' ? `linear-gradient(135deg, ${custom.shirtColor} 55%, #facc15 55% 72%, ${custom.shirtColor} 72%)` : custom.shirtPattern === 'metade' ? `linear-gradient(90deg, ${custom.shirtColor} 50%, #f8fafc 50%)` : custom.shirtColor }}>{custom.number}</div>
+              <div className="absolute left-1/2 top-24 -translate-x-1/2 w-12 h-5 rounded-sm" style={{ background: custom.shortsColor }} />
+              <div className="absolute bottom-1 left-2 text-lg">⚽</div>
+              <div className="absolute bottom-1 right-1 text-sm" style={{ color: custom.flagColor }}>🚩</div>
+            </div>
+            <div className="space-y-1">
+              <p><b>{custom.nickname}</b> • camisa {custom.number} • {custom.heightCm}cm • corpo {custom.body}</p>
+              <p>Cabelo {custom.hairStyle}{custom.beard ? ' + barba' : ''} • tatuagem: {custom.tattoo}</p>
+              <p>Cenário favorito: {scenarioById(custom.scenarioId).icon} {scenarioById(custom.scenarioId).name}</p>
+              <p className="text-muted-foreground">Aparece no freestyle, X1/X2, Rua e na comemoração. Salva no teu save.</p>
+            </div>
+          </div>
+          {([
+            ['Tom de pele', 'skin', CUSTOM_OPTIONS.skins], ['Cor do cabelo', 'hairColor', CUSTOM_OPTIONS.hairColors],
+            ['Camisa', 'shirtColor', CUSTOM_OPTIONS.colors], ['Calção', 'shortsColor', CUSTOM_OPTIONS.colors],
+            ['Meião', 'socksColor', CUSTOM_OPTIONS.colors], ['Chuteira', 'bootsColor', CUSTOM_OPTIONS.colors],
+            ['Bola', 'ballColor', CUSTOM_OPTIONS.colors], ['Bandeira da torcida', 'flagColor', CUSTOM_OPTIONS.colors],
+          ] as [string, keyof PlayerCustomization, string[]][]).map(([label, key, colors]) => (
+            <div key={key} className="flex items-center gap-1.5 flex-wrap"><span className="w-28 font-bold">{label}</span>
+              {colors.map((color) => (
+                <button key={color} type="button" aria-label={`${label} ${color}`} onClick={() => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, [key]: color }) })}
+                  className={`w-7 h-7 rounded-full border-2 cursor-pointer ${custom[key] === color ? 'border-amber-300 scale-110' : 'border-white/30'}`} style={{ background: color }} />
+              ))}
+            </div>
+          ))}
+          <div className="grid grid-cols-2 gap-2">
+            <label className="font-bold">Cabelo
+              <select value={custom.hairStyle} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, hairStyle: e.target.value }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {CUSTOM_OPTIONS.hairStyles.map((h) => <option key={h} value={h}>{h}</option>)}
+              </select></label>
+            <label className="font-bold">Tatuagem genérica
+              <select value={custom.tattoo} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, tattoo: e.target.value }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {CUSTOM_OPTIONS.tattoos.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select></label>
+            <label className="font-bold">Padrão da camisa
+              <select value={custom.shirtPattern} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, shirtPattern: e.target.value as PlayerCustomization['shirtPattern'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {CUSTOM_OPTIONS.patterns.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select></label>
+            <label className="font-bold">Corpo
+              <select value={custom.body} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, body: e.target.value as PlayerCustomization['body'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {CUSTOM_OPTIONS.bodies.map((t) => <option key={t} value={t}>{t}</option>)}
+              </select></label>
+            <label className="font-bold">Cenário favorito
+              <select value={custom.scenarioId} onChange={(e) => { const id = e.target.value as ScenarioId; setScenarioId(id); onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, scenarioId: id }) }); }} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
+                {SCENARIOS.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
+              </select></label>
+            <label className="font-bold">Barba
+              <button type="button" onClick={() => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, beard: !custom.beard }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2 cursor-pointer">{custom.beard ? 'Com barba ✓' : 'Sem barba'}</button></label>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <label className="font-bold">Apelido
+              <input value={custom.nickname} maxLength={16} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, nickname: e.target.value }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2" /></label>
+            <label className="font-bold">Número
+              <input type="number" min={1} max={99} value={custom.number} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, number: Number(e.target.value) }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2" /></label>
+            <label className="font-bold">Altura (cm)
+              <input type="number" min={150} max={210} value={custom.heightCm} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, heightCm: Number(e.target.value) }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2" /></label>
+          </div>
+        </div>
+      )}
+
+      {panel === 'vida' && (
+        <div className="rounded-2xl border border-emerald-500/40 p-3 space-y-3 text-[11px]">
+          <p className="text-xs font-black">🏠 Vida do jogador — bairro, família e escolhas fora de campo</p>
+          <p>Moral no bairro/torcida: <b>{lifeReputation}</b> • Conchas: <b>{shells} 🐚</b> (desbloqueia jogando, sem gastar e sem dinheiro real)</p>
+          <div className="rounded-xl bg-secondary p-2.5 space-y-1.5">
+            <p className="font-black">📍 {lifeEvent.title}</p>
+            <p className="text-muted-foreground">{lifeEvent.text}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {lifeEvent.choices.map((choice) => (
+                <button key={choice.label} type="button" className="px-2.5 py-2 rounded-xl bg-emerald-500 text-white font-bold cursor-pointer"
+                  onClick={() => { setLifeMsg(`${choice.consequence} (+${choice.reputation} moral)`); onUpdateProfile?.({ lifeReputation: lifeReputation + choice.reputation }); }}>
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+            {lifeMsg && <p className="font-bold text-emerald-300" aria-live="polite">{lifeMsg}</p>}
+          </div>
+          {temptationAllowedForPhase(originPhaseForShells(shells).id) && (<div className="rounded-xl border border-red-500/40 bg-red-500/10 p-2.5 space-y-1.5">
+            <p className="font-black">⚠️ Tentação da rua: {temptation.title}</p>
+            <p className="text-[10px] text-muted-foreground">Classificação: {temptation.contentNote}. Ficção com consequência — sem instrução de crime real, sem glorificar.</p>
+            <p className="text-muted-foreground">{temptation.text}</p>
+            <p>Risco de carreira: <b>{careerRisk}</b> — {careerRiskOutcome(careerRisk).label}. {careerRiskOutcome(careerRisk).seasonImpact}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {temptation.choices.map((choice) => (
+                <button key={choice.label} type="button" className={`px-2.5 py-2 rounded-xl font-bold cursor-pointer ${choice.careerRisk > 20 ? 'bg-red-600 text-white' : 'bg-emerald-500 text-white'}`}
+                  onClick={() => { setLifeMsg(`${choice.consequence}${choice.suspensionWeeks ? ` Suspensão narrativa: ${choice.suspensionWeeks} semanas.` : ''}`); onUpdateProfile?.({ lifeReputation: lifeReputation + choice.reputation, careerRisk: Math.max(0, Math.min(100, careerRisk + choice.careerRisk - (choice.careerRisk === 0 ? 10 : 0))) }); }}>
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+          </div>)}
+          {(['casa', 'carro', 'roupa', 'bico', 'celular', 'colecionavel'] as const).map((kind) => (
+            <div key={kind} className="space-y-1">
+              <p className="font-black capitalize">{kind === 'colecionavel' ? 'Colecionáveis do bairro' : kind}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {LIFESTYLE_ITEMS.filter((i) => i.kind === kind).map((item) => {
+                  const open = shells >= item.unlockShells;
+                  const chosen = lifestyle.includes(item.id);
+                  return (
+                    <button key={item.id} type="button" disabled={!open} title={item.description}
+                      onClick={() => onUpdateProfile?.({ lifestyle: [...lifestyle.filter((id) => !LIFESTYLE_ITEMS.some((x) => x.id === id && x.kind === kind)), item.id] })}
+                      className={`px-2.5 py-2 rounded-xl font-bold text-left ${chosen ? 'bg-emerald-500 text-white' : open ? 'bg-secondary cursor-pointer' : 'bg-secondary/40 opacity-55'}`}>
+                      {open ? item.icon : '🔒'} {item.name}{open ? '' : ` • 🐚${item.unlockShells}`}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+          <p className="text-muted-foreground">Identidade, amizade/rivalidade, celular fictício e colecionável — vida de craque sem crime, sem arma e sem copiar jogo nenhum. {unlockedLifestyle(shells).length}/{LIFESTYLE_ITEMS.length} liberados.</p>
         </div>
       )}
 
@@ -449,7 +721,7 @@ function drawScene(
     }
   }
   // X1/X2: defensor(es), goleiro e parceiro (diversidade de tons/cabelos)
-  if (mode === 'x1' || mode === 'x2') {
+  if (mode === 'x1' || mode === 'x2' || mode === 'rua') {
     const drawActor = (ax: number, az: number, color: string, label: string, idx: number) => {
       const pr = project(ax, az); const sc = Math.max(0.35, pr.scale);
       const look = playerLook(seed, idx);
@@ -465,7 +737,7 @@ function drawScene(
     };
     drawActor(g.gkX ?? 0, 0.97, '#facc15', 'GK', 5);
     drawActor(g.defenderX ?? 0.3, Math.min(0.92, g.z + 0.22), '#dc2626', 'X', 6);
-    if (mode === 'x2') {
+    if (mode === 'x2' || mode === 'rua') {
       drawActor(g.defender2X ?? -0.4, Math.min(0.92, g.z + 0.34), '#991b1b', 'X', 7);
       drawActor(Math.max(-1, Math.min(1, -g.x * 0.8)), Math.max(0, g.z - 0.04), '#16a34a', '9', 8);
     }
@@ -503,7 +775,7 @@ function drawScene(
   const myLook = playerLook(seed, 0);
   ctx.fillStyle = myLook.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = myLook.hair; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
-  const ballLift = (mode === 'embaixadinha' ? g.ballY * 90 : tricking ? 26 : 0) * scenario.bounce;
+  const ballLift = (mode === 'embaixadinha' || mode === 'altinha' ? g.ballY * 90 : tricking ? 26 : 0) * scenario.bounce;
   const bx = px + 30; const by = py + 30 - ballLift;
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 13, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#111827';

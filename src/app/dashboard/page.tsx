@@ -132,6 +132,7 @@ export default function DashboardPage() {
   const applyMinigameResult = useGameStore((s) => s.applyMinigameResult);
   const applyFreestyleResult = useGameStore((s) => s.applyFreestyleResult);
   const setCelebration = useGameStore((s) => s.setCelebration);
+  const updateFreestyleProfile = useGameStore((s) => s.updateFreestyleProfile);
   const togglePlayerTacticalRole = useGameStore((s) => s.togglePlayerTacticalRole);
   const pendingDilemma = useGameStore((s) => s.pendingDilemma);
   const dismissDilemma = useGameStore((s) => s.dismissDilemma);
@@ -3174,6 +3175,12 @@ export default function DashboardPage() {
                 celebrationId={playerProfile?.freestyle?.celebrationId}
                 playerName={playerProfile?.name}
                 onSelectCelebration={(id) => setTrainingFeedback(setCelebration(id).message)}
+                customization={playerProfile?.freestyle?.customization}
+                lifestyle={playerProfile?.freestyle?.lifestyle ?? []}
+                tournamentTitles={playerProfile?.freestyle?.tournamentTitles ?? 0}
+                lifeReputation={playerProfile?.freestyle?.lifeReputation ?? 0}
+                careerRisk={playerProfile?.freestyle?.careerRisk ?? 0}
+                onUpdateProfile={(patch) => updateFreestyleProfile(patch as never)}
                 bestScore={playerProfile?.freestyle?.bestScore ?? 0}
                 onResult={(res) => {
                   const applied = applyFreestyleResult(res);

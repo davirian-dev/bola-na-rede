@@ -29,3 +29,6 @@
 
 ## Freestyle — Circuito da Praia
 Futebol arte em pista praia/rua (cenário próprio inspirado em Itapuã/Salvador, sem copiar arte/nomes de jogos de freestyle): joystick MOVE à esquerda + gesto SKILL à direita, cones/bonecos/portões até o gol, Sequência da Resenha (variar truque sobe o multiplicador, repetir esfria), Caderno da Pelada com truques desbloqueáveis por conchas, modos Circuito/Embaixadinha/Batalha 1x1 contra CPU e ranking de estilo local. Engine puro em `src/engine/freestyle.ts`, UI em `FreestyleMinigame.tsx`, progresso em `playerProfile.freestyle`, recompensa semanal pelo pool de treino (anti-farm).
+
+## Modo Rua / Style 4x4
+Futebol de rua curto (90s, 4x4 contra CPU em quadra/rua/praia/terra/grama): pontos de estilo por truque variado e passe bonito (tabela/de letra/enfiado/chapéu pro parceiro), Barra de Estilo que enche com arte e esfria repetindo ou sendo desarmado; cheia, ativa Momento Especial de 8s (pontos x2, condução mais rápida, chute turbinado). Vencer o marcador na cara paga mais; placar final mistura gols + estilo + especiais; ranking de estilo local contra CPU nomeada. Mecânica inspirada em clássicos de street soccer, adaptada sem copiar arte, música, nomes ou personagens.

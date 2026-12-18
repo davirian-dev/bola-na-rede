@@ -457,6 +457,12 @@ export interface FreestyleProgress {
   lastRewardWeek?: number;
   lastRewardSeasonYear?: number;
   celebrationId?: string; // comemoração de gol escolhida (desbloqueio por conchas)
+  tournamentTitles?: number; // campeonatos de freestyle vencidos (CPU)
+  bestTournamentRound?: number;
+  customization?: import('@/engine/freestyle').PlayerCustomization;
+  lifestyle?: string[]; // itens de vida escolhidos (casa/carro/roupa/bico/celular/colecionável)
+  lifeReputation?: number; // moral no bairro/torcida pelas escolhas de vida
+  careerRisk?: number; // risco narrativo das tentações da rua (ficção com consequência)
 }
 
 export interface PlayerCareerProfile {

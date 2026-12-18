@@ -202,6 +202,7 @@ interface GameStoreActions {
   applyMinigameResult: (params: { goalsScored: number; assistsProvided?: number; ratingBonus: number; isMatchClutch?: boolean; trainingSkill?: string }) => { success: boolean; message: string; remainingThisWeek: number };
   applyFreestyleResult: (params: { sessionId: string; score: number; bestChain: number; tricks: number; shells: number; wonBattle?: boolean }) => { success: boolean; message: string };
   setCelebration: (celebrationId: string) => { success: boolean; message: string };
+  updateFreestyleProfile: (patch: Partial<import('@/types/game').FreestyleProgress>) => { success: boolean; message: string };
 
   // Polêmicas e Coletivas de Imprensa
   answerControversy: (optionId: string) => void;
@@ -1210,6 +1211,12 @@ export const useGameStore = create<GameStore>()(
           lastRewardWeek: eligible && !rewardedThisWeek ? state.currentWeek : prev.lastRewardWeek,
           lastRewardSeasonYear: eligible && !rewardedThisWeek ? state.seasonYear : prev.lastRewardSeasonYear,
           celebrationId: prev.celebrationId,
+          tournamentTitles: prev.tournamentTitles,
+          bestTournamentRound: prev.bestTournamentRound,
+          customization: prev.customization,
+          lifestyle: prev.lifestyle,
+          lifeReputation: prev.lifeReputation,
+          careerRisk: prev.careerRisk,
         };
         set({
           playerProfile: {
@@ -1244,6 +1251,21 @@ export const useGameStore = create<GameStore>()(
         });
         if (!state.isGuest) get().syncWithSupabase();
         return { success: true, message: `Comemoração escolhida: ${celebration.name} ${celebration.icon}` };
+      },
+
+      updateFreestyleProfile: (patch) => {
+        const state = get();
+        const player = state.playerProfile;
+        if (!player) return { success: false, message: 'Perfil é do Modo Jogador.' };
+        set({
+          playerProfile: {
+            ...player,
+            freestyle: { bestScore: 0, bestChain: 0, sessions: 0, ...player.freestyle, ...patch },
+          },
+          lastSavedAt: new Date().toISOString(),
+        });
+        if (!state.isGuest) get().syncWithSupabase();
+        return { success: true, message: 'Perfil salvo.' };
       },
 
       dismissControversy: () => set({ pendingControversy: undefined }),

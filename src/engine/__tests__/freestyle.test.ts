@@ -5,6 +5,8 @@ import {
   generateTrack, judgeTrick, shellsForScore, styleRanking, trickForDirection,
   SCENARIOS, duelBonusForTrick, duelShotChance, finishDuel, narrationLine,
   playerLook, scenarioById, unlockedCelebrations, unlockedTricks,
+  STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
+  ALTINHA_TOUCHES, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '../freestyle';
 
 describe('freestyle Circuito da Praia', () => {
@@ -17,10 +19,11 @@ describe('freestyle Circuito da Praia', () => {
   });
 
   it('truques desbloqueiam por conchas, sem moeda paga', () => {
-    expect(unlockedTricks(0).map((t) => t.id)).toEqual(['pedalada', 'corte-seco', 'embaixadinha']);
+    expect(unlockedTricks(0).map((t) => t.id)).toEqual(['pedalada', 'corte-seco', 'embaixadinha', 'soleira']);
+    expect(FREESTYLE_TRICKS.length).toBeGreaterThanOrEqual(40);
     expect(unlockedTricks(99)).toHaveLength(FREESTYLE_TRICKS.length);
     expect(trickForDirection('up', 0, true).id).toBe('embaixadinha');
-    expect(trickForDirection('up', 24, true).id).toBe('volta-ao-mundo');
+    expect(trickForDirection('up', 24, true).id).toBe('volta-mundo-dupla');
   });
 
   it('sequência sobe variando e esfria repetindo', () => {
@@ -57,7 +60,7 @@ describe('freestyle Circuito da Praia', () => {
     for (const id of ['pedalada', 'pedalada-dupla', 'pedalada-fake', 'corte-v', 'arrasto-corte', 'chute-fake-arrasto', 'arco-iris', 'elastico', 'roleta', 'chapeu', 'lambreta', 'caneta']) {
       expect(FREESTYLE_TRICKS.some((t) => t.id === id), id).toBe(true);
     }
-    expect(trickForDirection('left', 99, true).id).toBe('elastico');
+    expect(trickForDirection('left', 99, true).points).toBeGreaterThanOrEqual(300);
   });
 
   it('comemorações desbloqueiam por conchas, pose procedural e share sem jogador real', () => {
@@ -94,6 +97,60 @@ describe('freestyle Circuito da Praia', () => {
     expect(finishDuel(3, 1).won).toBe(true);
     const x1 = finishFreestyle({ sessionId: 'x1s', mode: 'x1', score: 900, bestChain: 2, tricks: 5, finished: true });
     expect(x1.rewardEligible).toBe(true);
+  });
+
+  it('Rua/Style: barra enche com variedade, especial turbinado e placar de estilo', () => {
+    const varied = styleMeterGain({ points: 280, repeated: false, nearDefender: true, kind: 'trick' });
+    const repeated = styleMeterGain({ points: 280, repeated: true, nearDefender: false, kind: 'trick' });
+    expect(varied).toBeGreaterThan(repeated * 2);
+    expect(styleMeterGain({ points: 0, repeated: false, nearDefender: false, kind: 'pass' })).toBeGreaterThan(0);
+    expect(addStyleMeter(95, 20)).toEqual({ meter: STYLE_METER_MAX, ready: true });
+    expect(activateStyleSpecial(99)).toBeNull();
+    const special = activateStyleSpecial(100);
+    expect(special?.pointsMultiplier).toBe(2);
+    expect(decayStyleMeter(100, 8, true)).toBe(0);
+    expect(decayStyleMeter(50, 10, false)).toBeLessThan(50);
+    expect(stylePassForChain(0).id).toBe('tabela');
+    expect(stylePassForChain(9).id).toBe('chapeu-passe');
+    expect(ruaShotChance({ dribbling: 75, chain: 4, specialActive: true, styleScore: 3000 }))
+      .toBeGreaterThan(ruaShotChance({ dribbling: 75, chain: 4, specialActive: false, styleScore: 3000 }));
+    expect(ruaStyleScore({ trickPoints: 2000, goals: 2, bestChain: 6, specialsUsed: 1, won: true })).toBeGreaterThan(4000);
+    const rua = finishFreestyle({ sessionId: 'rua1', mode: 'rua', score: 1500, bestChain: 4, tricks: 10, finished: true });
+    expect(rua.rewardEligible).toBe(true);
+  });
+
+  it('campeonato, personalização, vida e tentações com consequência', () => {
+    const opp = tournamentOpponent('seed', 3);
+    expect(opp.roundLabel).toBe('FINAL');
+    expect(opp.name).toContain('CPU');
+    expect(tournamentAdvance(3, opp.targetScore + 1, opp).champion).toBe(true);
+    expect(tournamentAdvance(0, 0, tournamentOpponent('seed', 0)).won).toBe(false);
+    const judge = judgeTournamentRun({ score: 4000, tricks: 14, bestChain: 8, distinctTricks: 7, finished: true });
+    expect(judge.total).toBeGreaterThan(65);
+    const custom = sanitizeCustomization({ number: 999, heightCm: 999, nickname: 'x'.repeat(30) });
+    expect(custom.number).toBe(99); expect(custom.heightCm).toBe(210); expect(custom.nickname).toHaveLength(16);
+    expect(unlockedLifestyle(0).length).toBeGreaterThan(0);
+    expect(lifeEventForWeek('s', 1).choices.length).toBe(2);
+    for (const ev of TEMPTATION_EVENTS) {
+      const bad = ev.choices.find((c) => c.careerRisk > 20);
+      const good = [...ev.choices].sort((a, b) => a.careerRisk - b.careerRisk)[0];
+      if (bad) { expect(bad.reputation).toBeLessThan(0); expect(bad.suspensionWeeks).toBeGreaterThan(0); }
+      expect(good).toBeTruthy();
+    }
+    expect(temptationForWeek('s', 2)).toBe(temptationForWeek('s', 2));
+    expect(careerRiskOutcome(90).seasonImpact).toContain('temporada');
+    expect(careerRiskOutcome(0).label).toBe('Ficha limpa');
+    expect(ORIGIN_PHASES.map((f) => f.id)).toEqual(['infancia', 'adolescencia', 'peneira', 'base', 'profissional']);
+    expect(originPhaseForShells(0).id).toBe('infancia');
+    expect(originPhaseForShells(99).id).toBe('profissional');
+    expect(ageScaleForPhase('infancia')).toBeLessThan(ageScaleForPhase('profissional'));
+    expect(temptationAllowedForPhase('infancia')).toBe(false);
+    expect(temptationAllowedForPhase('adolescencia')).toBe(true);
+    expect(ALTINHA_TOUCHES.map((t) => t.id)).toEqual(['pe', 'cabeca', 'peito', 'coxa', 'calcanhar']);
+    expect(altinhaJudge({ touchId: 'cabeca', lastTouchId: 'pe', chain: 3, timingError: 0.05 }).points)
+      .toBeGreaterThan(altinhaJudge({ touchId: 'pe', lastTouchId: 'pe', chain: 3, timingError: 0.05 }).points);
+    expect(altinhaJudge({ touchId: 'pe', lastTouchId: null, chain: 0, timingError: 0.9 }).dropped).toBe(true);
+    expect(Math.abs(altinhaWind('praia', 5))).toBeLessThanOrEqual(1);
   });
 
   it('ranking de estilo é local contra CPU nomeada', () => {

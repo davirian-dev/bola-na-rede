@@ -8,7 +8,7 @@
 
 import { seededRng } from './momentPhysics';
 
-export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha' | 'x1' | 'x2';
+export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha' | 'x1' | 'x2' | 'rua' | 'torneio' | 'altinha';
 export type SkillDirection = 'left' | 'right' | 'up' | 'down';
 
 export interface FreestyleTrick {
@@ -52,6 +52,31 @@ export const FREESTYLE_TRICKS: FreestyleTrick[] = [
   { id: 'arrasto-corte', name: 'Arrasto e corte', gesture: 'Baixo, direita rápido', direction: 'down', points: 210, tier: 2, stars: 3, gestureIcons: '↓→', unlockShells: 5, description: 'Arrasta a bola pra trás e corta pro lado livre.' },
   { id: 'chute-fake-arrasto', name: 'Chute fake com arrasto', gesture: 'Cima, baixo rápido', direction: 'up', points: 260, tier: 3, stars: 4, gestureIcons: '↑↓→', unlockShells: 9, description: 'Arma o chute, o marcador voa, você arrasta e sai jogando.' },
   { id: 'arco-iris', name: 'Arco-íris', gesture: 'Baixo, cima rápido', direction: 'down', points: 380, tier: 4, stars: 5, gestureIcons: '↓↑🌈', unlockShells: 16, description: 'Prende entre os pés e joga por cima da cabeça em arco.' },
+  { id: 'soleira', name: 'Soleira', gesture: 'Esquerda devagar', direction: 'left', points: 90, tier: 1, stars: 1, gestureIcons: '◐·', unlockShells: 0, description: 'Rola a sola sobre a bola e sai andando.' },
+  { id: 'toque-calcanhar', name: 'Toque de calcanhar', gesture: 'Baixo devagar', direction: 'down', points: 110, tier: 1, stars: 1, gestureIcons: '↓·', unlockShells: 1, description: 'Toca de calcanhar pro parceiro sem olhar.' },
+  { id: 'cabeca-altinha', name: 'Cabeçada de altinha', gesture: 'Cima devagar', direction: 'up', points: 120, tier: 1, stars: 2, gestureIcons: '↑·', unlockShells: 1, description: 'Cabeceia macio mantendo a roda viva.' },
+  { id: 'peito-domina', name: 'Peito que domina', gesture: 'Direita devagar', direction: 'right', points: 130, tier: 1, stars: 2, gestureIcons: '→↓', unlockShells: 2, description: 'Mata no peito e já sai jogando.' },
+  { id: 'giro-corpo', name: 'Giro de corpo', gesture: 'Esquerda, direita', direction: 'left', points: 190, tier: 2, stars: 2, gestureIcons: '↺', unlockShells: 3, description: 'Gira sem tocar e deixa o marcador no vazio.' },
+  { id: 'caneta-simples', name: 'Caneta simples', gesture: 'Baixo rápido curto', direction: 'down', points: 240, tier: 2, stars: 3, gestureIcons: '↓→', unlockShells: 5, description: 'Empurra entre as pernas e busca do outro lado.' },
+  { id: 'elastico-invertido', name: 'Elástico invertido', gesture: 'Direita rápido', direction: 'right', points: 260, tier: 2, stars: 3, gestureIcons: '→←', unlockShells: 6, description: 'Puxa pra dentro e joga pra fora num toque.' },
+  { id: 'roleta-dupla', name: 'Roleta dupla', gesture: 'Direita, direita rápido', direction: 'right', points: 300, tier: 3, stars: 4, gestureIcons: '↻↻', unlockShells: 9, description: 'Duas roletas seguidas sem perder o ritmo.' },
+  { id: 'chapeu-costas', name: 'Chapéu de costas', gesture: 'Cima, baixo rápido', direction: 'up', points: 320, tier: 3, stars: 4, gestureIcons: '↑↙', unlockShells: 10, description: 'Levanta de costas por cima do marcador.' },
+  { id: 'lambreta-dupla', name: 'Lambreta dupla', gesture: 'Baixo, baixo rápido', direction: 'down', points: 360, tier: 3, stars: 4, gestureIcons: '↓↑↓↑', unlockShells: 13, description: 'Duas lambretas seguidas na cara do gol.' },
+  { id: 'volta-mundo-dupla', name: 'Volta ao mundo dupla', gesture: 'Cima rápido duas vezes', direction: 'up', points: 480, tier: 4, stars: 5, gestureIcons: '↑↻↻', unlockShells: 20, description: 'Perna gira duas vezes ao redor da bola no ar.' },
+  { id: 'sentada-bola', name: 'Sentada na bola', gesture: 'Baixo devagar longo', direction: 'down', points: 200, tier: 2, stars: 3, gestureIcons: '↓●', unlockShells: 7, description: 'Senta na bola provocando a resenha.' },
+  { id: 'embaixada-ombro', name: 'Embaixada de ombro', gesture: 'Esquerda devagar', direction: 'left', points: 170, tier: 2, stars: 2, gestureIcons: '◐↑', unlockShells: 4, description: 'Equilibra no ombro e devolve pro pé.' },
+  { id: 'toque-nuca', name: 'Toque de nuca', gesture: 'Cima devagar', direction: 'up', points: 230, tier: 2, stars: 3, gestureIcons: '↑●', unlockShells: 6, description: 'Amortece na nuca e gira saindo.' },
+  { id: 'corte-trivela', name: 'Corte de trivela', gesture: 'Direita rápido', direction: 'right', points: 270, tier: 3, stars: 4, gestureIcons: '→↗', unlockShells: 9, description: 'Corta com o lado de fora do pé com efeito.' },
+  { id: 'pedalada-tripla', name: 'Pedalada tripla', gesture: 'Esquerda três vezes', direction: 'left', points: 290, tier: 3, stars: 4, gestureIcons: '◐◐◐', unlockShells: 11, description: 'Três pedaladas embaralhando geral.' },
+  { id: 'arco-iris-duplo', name: 'Arco-íris duplo', gesture: 'Baixo, cima duas vezes', direction: 'down', points: 520, tier: 4, stars: 5, gestureIcons: '↓↑🌈🌈', unlockShells: 26, description: 'Dois arcos seguidos por cima da cabeça.' },
+  { id: 'caneta-lambreta', name: 'Caneta + lambreta', gesture: 'Baixo rápido, cima', direction: 'down', points: 560, tier: 4, stars: 5, gestureIcons: '↓→↑', unlockShells: 28, description: 'Caneta e já emenda a lambreta. A rua para.' },
+  { id: 'giro-360-bola', name: 'Giro 360 com bola', gesture: 'Esquerda rápido longo', direction: 'left', points: 340, tier: 3, stars: 4, gestureIcons: '↺360', unlockShells: 12, description: 'Gira o corpo inteiro com a bola colada.' },
+  { id: 'toque-sola-ar', name: 'Sola no ar', gesture: 'Cima rápido', direction: 'up', points: 310, tier: 3, stars: 4, gestureIcons: '↑◐', unlockShells: 10, description: 'Sola por cima da bola ainda no ar.' },
+  { id: 'drible-corpo-seco', name: 'Drible de corpo seco', gesture: 'Direita devagar', direction: 'right', points: 150, tier: 1, stars: 2, gestureIcons: '→·', unlockShells: 2, description: 'Só o corpo: marcador vai, bola fica.' },
+  { id: 'puxada-calcanhar', name: 'Puxada de calcanhar', gesture: 'Baixo devagar', direction: 'down', points: 180, tier: 2, stars: 2, gestureIcons: '↓↙', unlockShells: 4, description: 'Puxa de calcanhar e muda o rumo.' },
+  { id: 'embaixada-peito-pe', name: 'Peito-pé de altinha', gesture: 'Esquerda, cima', direction: 'left', points: 210, tier: 2, stars: 3, gestureIcons: '◐↑●', unlockShells: 6, description: 'Peito, coxa e pé sem deixar cair.' },
+  { id: 'finalizacao-bicicleta', name: 'Bicicleta de rua', gesture: 'Cima rápido longo', direction: 'up', points: 600, tier: 4, stars: 5, gestureIcons: '↑🤸', unlockShells: 30, description: 'Bicicleta completa pra fechar a apresentação.' },
+
 ];
 
 export function unlockedTricks(shells: number): FreestyleTrick[] {
@@ -173,7 +198,7 @@ export function finishFreestyle(params: {
     ...params,
     shells,
     wonBattle: params.mode === 'batalha' ? params.score > (params.cpuScore ?? Infinity) : undefined,
-    rewardEligible: params.score >= FREESTYLE_REWARD_SCORE || params.bestChain >= FREESTYLE_REWARD_CHAIN || ((params.mode === 'x1' || params.mode === 'x2') && params.finished),
+    rewardEligible: params.score >= FREESTYLE_REWARD_SCORE || params.bestChain >= FREESTYLE_REWARD_CHAIN || ((params.mode === 'x1' || params.mode === 'x2' || params.mode === 'rua' || params.mode === 'torneio' || params.mode === 'altinha') && params.finished),
   };
 }
 
@@ -317,3 +342,295 @@ export function duelBonusForTrick(trickId: string, nearDefender: boolean): numbe
 export function finishDuel(goals: number, cpuGoals: number): DuelState {
   return { goals, cpuGoals, bonus: goals * 500, finished: true, won: goals > cpuGoals };
 }
+
+
+// ==============================================================================
+// MODO RUA / STYLE — futebol de rua 4x4 inspirado em clássicos de street
+// soccer (pontos de estilo, barra especial, truque encadeado, vencer o
+// marcador, quadra/rua, times pequenos). Mecânica adaptada, sem copiar arte,
+// música, nomes, personagens ou textos de nenhum jogo.
+// ==============================================================================
+export const STYLE_METER_MAX = 100;
+export const STYLE_SPECIAL_SECONDS = 8;
+export const RUA_MATCH_SECONDS = 90;
+export const RUA_TEAM_SIZE = 4;
+
+/** Barra de estilo: enche com drible/passe bonito, variedade paga mais. */
+export function styleMeterGain(params: { points: number; repeated: boolean; nearDefender: boolean; kind: 'trick' | 'pass' }): number {
+  const base = params.kind === 'pass' ? 9 : params.points / 28;
+  return Math.max(1, Math.round(base * (params.repeated ? 0.35 : 1) * (params.nearDefender ? 1.5 : 1)));
+}
+export function addStyleMeter(current: number, gain: number): { meter: number; ready: boolean } {
+  const meter = Math.max(0, Math.min(STYLE_METER_MAX, current + gain));
+  return { meter, ready: meter >= STYLE_METER_MAX };
+}
+/** Sem arte por um tempo, a barra esfria devagar (não zera de uma vez). */
+export function decayStyleMeter(current: number, dtSeconds: number, specialActive: boolean): number {
+  if (specialActive) return Math.max(0, current - (STYLE_METER_MAX / STYLE_SPECIAL_SECONDS) * dtSeconds);
+  return Math.max(0, current - dtSeconds * 1.6);
+}
+export interface StyleSpecial { active: boolean; secondsLeft: number; pointsMultiplier: number; shotBonus: number; speedBonus: number; }
+export function activateStyleSpecial(meter: number): StyleSpecial | null {
+  if (meter < STYLE_METER_MAX) return null;
+  return { active: true, secondsLeft: STYLE_SPECIAL_SECONDS, pointsMultiplier: 2, shotBonus: 0.24, speedBonus: 1.45 };
+}
+/** Passe bonito (tabela/de letra/enfiado): estilo sem precisar driblar. */
+export const STYLE_PASSES = [
+  { id: 'tabela', name: 'Tabela rápida', points: 140 },
+  { id: 'de-letra', name: 'Passe de letra', points: 220 },
+  { id: 'enfiado', name: 'Enfiada no espaço', points: 200 },
+  { id: 'chapeu-passe', name: 'Chapéu pro parceiro', points: 280 },
+] as const;
+export function stylePassForChain(chain: number) {
+  return STYLE_PASSES[Math.min(STYLE_PASSES.length - 1, Math.floor(Math.max(0, chain) / 2))];
+}
+/** Chance de gol no 4x4: estilo e momento especial pesam, sem garantia. */
+export function ruaShotChance(params: { dribbling: number; chain: number; specialActive: boolean; styleScore: number }): number {
+  const base = 0.34 + Math.max(0, Math.min(40, params.dribbling - 50)) / 170
+    + Math.min(0.18, params.chain * 0.03) + Math.min(0.08, params.styleScore / 60000);
+  return Math.max(0.1, Math.min(0.94, base + (params.specialActive ? 0.24 : 0)));
+}
+/** Placar de estilo final: gol vale, mas arte decide o ranking da rua. */
+export function ruaStyleScore(params: { trickPoints: number; goals: number; bestChain: number; specialsUsed: number; won: boolean }): number {
+  return Math.round(params.trickPoints + params.goals * 600 + params.bestChain * 120 + params.specialsUsed * 250 + (params.won ? 500 : 0));
+}
+export function ruaRanking(playerScore: number, seed: string) {
+  return styleRanking(playerScore, `rua-${seed}`);
+}
+
+
+// ==============================================================================
+// CAMPEONATO DE FREESTYLE — chaveamento honesto contra CPU nomeada:
+// oitavas → quartas → semifinal → final, juiz por estilo/variedade/execução.
+// ==============================================================================
+export const TOURNAMENT_ROUNDS = ['Oitavas de final', 'Quartas de final', 'Semifinal', 'FINAL'] as const;
+export const TOURNAMENT_RIVALS = [
+  'Rei da Areia', 'Rainha da Lambreta', 'Moleque do Calçadão', 'Capitã da Quadra',
+  'Príncipe do Terrão', 'Dona da Caneta', 'Filho da Pelada', 'Mestre do Elástico',
+  'Garota do Chapéu', 'Veterano da Rua', 'Pivete da Roleta', 'Lenda do Bairro',
+  'Craque da Favela', 'Rei do Passinho', 'Rainha do Circuito',
+] as const;
+export interface TournamentOpponent { name: string; round: number; roundLabel: string; targetScore: number; scenarioId: ScenarioId; style: string; }
+export function tournamentOpponent(seed: string, round: number): TournamentOpponent {
+  const r = Math.max(0, Math.min(3, round));
+  const rng = seededRng(`torneio-${seed}-${r}`);
+  const name = TOURNAMENT_RIVALS[Math.floor(rng() * TOURNAMENT_RIVALS.length)];
+  return {
+    name: `${name} (CPU)`, round: r, roundLabel: TOURNAMENT_ROUNDS[r],
+    targetScore: Math.round(1600 + r * 850 + rng() * 700),
+    scenarioId: SCENARIOS[Math.floor(rng() * SCENARIOS.length)].id,
+    style: ['variedade total', 'truque pesado', 'ritmo e embaixadinha', 'caneta e lambreta'][r],
+  };
+}
+export interface JudgeScore { estilo: number; variedade: number; execucao: number; total: number; verdict: string; }
+export function judgeTournamentRun(params: { score: number; tricks: number; bestChain: number; distinctTricks: number; finished: boolean }): JudgeScore {
+  const estilo = Math.min(40, Math.round(params.score / 110));
+  const variedade = Math.min(30, params.distinctTricks * 4 + Math.min(10, params.bestChain));
+  const execucao = Math.min(30, Math.round(params.tricks * 1.6) + (params.finished ? 8 : 0));
+  const total = estilo + variedade + execucao;
+  return { estilo, variedade, execucao, total, verdict: total >= 85 ? 'Nota de campeão! 🏆' : total >= 65 ? 'Apresentação de finalista' : total >= 45 ? 'Boa, mas o juiz quer mais variedade' : 'Faltou arte — varia os truques!' };
+}
+export function tournamentAdvance(round: number, playerScore: number, opponent: TournamentOpponent): { won: boolean; nextRound: number | null; champion: boolean; trophy: string | null } {
+  const won = playerScore > opponent.targetScore;
+  if (!won) return { won, nextRound: null, champion: false, trophy: null };
+  if (round >= 3) return { won, nextRound: null, champion: true, trophy: '🏆 Troféu Rei/Rainha da Pelada' };
+  return { won, nextRound: round + 1, champion: false, trophy: null };
+}
+
+// ==============================================================================
+// PERSONALIZAÇÃO — jogador/time do seu jeito, desbloqueio jogando (conchas),
+// sem venda de item real, sem rosto/escudo de pessoa/clube real.
+// ==============================================================================
+export interface PlayerCustomization {
+  skin: string; hairColor: string; hairStyle: string; beard: boolean; tattoo: string;
+  heightCm: number; body: 'leve' | 'atletico' | 'forte';
+  shirtColor: string; shirtPattern: 'lisa' | 'listras' | 'faixa' | 'metade';
+  shortsColor: string; socksColor: string; bootsColor: string;
+  number: number; nickname: string; ballColor: string;
+  scenarioId: ScenarioId; flagColor: string;
+}
+export const DEFAULT_CUSTOMIZATION: PlayerCustomization = {
+  skin: '#c68642', hairColor: '#111827', hairStyle: 'cacheado', beard: false, tattoo: 'nenhuma',
+  heightCm: 178, body: 'atletico', shirtColor: '#16a34a', shirtPattern: 'faixa',
+  shortsColor: '#111827', socksColor: '#facc15', bootsColor: '#f97316',
+  number: 10, nickname: 'Craque', ballColor: '#ffffff', scenarioId: 'quadra-favela', flagColor: '#16a34a',
+};
+export const CUSTOM_OPTIONS = {
+  skins: ['#5c3836', '#8d5524', '#c68642', '#e0ac69', '#f1c27d', '#ffdbac'],
+  hairColors: ['#000000', '#3b2314', '#78350f', '#b45309', '#e5e7eb', '#2563eb', '#dc2626'],
+  hairStyles: ['curto', 'cacheado', 'moicano', 'coque', 'tranca', 'longo', 'careca'],
+  tattoos: ['nenhuma', 'braço tribal genérico', 'estrela no pescoço', 'bola no tornozelo', 'faixa no braço'],
+  bodies: ['leve', 'atletico', 'forte'] as const,
+  patterns: ['lisa', 'listras', 'faixa', 'metade'] as const,
+  colors: ['#16a34a', '#facc15', '#dc2626', '#2563eb', '#111827', '#f8fafc', '#f97316', '#db2777', '#0891b2', '#7c3aed'],
+};
+/** Itens premium de visual liberam por conchas acumuladas (sem gastar). */
+export function customizationUnlocked(shells: number, premium: boolean): boolean {
+  return !premium || shells >= 6;
+}
+export function sanitizeCustomization(input: Partial<PlayerCustomization> | undefined): PlayerCustomization {
+  const c = { ...DEFAULT_CUSTOMIZATION, ...(input ?? {}) };
+  c.heightCm = Math.max(150, Math.min(210, Math.round(c.heightCm || 178)));
+  c.number = Math.max(1, Math.min(99, Math.round(c.number || 10)));
+  c.nickname = String(c.nickname || 'Craque').slice(0, 16);
+  if (!SCENARIOS.some((x) => x.id === c.scenarioId)) c.scenarioId = DEFAULT_CUSTOMIZATION.scenarioId;
+  return c;
+}
+
+// ==============================================================================
+// VIDA DO JOGADOR — identidade, bairro e escolhas fora de campo, adaptado de
+// jogos de vida/RP urbano sem copiar nada e sem crime/armas: casa, carro,
+// roupa, bico da base, reputação, celular fictício, amizades e colecionáveis.
+// Desbloqueio por conchas/reputação jogando; salário da carreira é narrativa.
+// ==============================================================================
+export interface LifestyleItem { id: string; kind: 'casa' | 'carro' | 'roupa' | 'bico' | 'celular' | 'colecionavel'; name: string; icon: string; unlockShells: number; description: string; }
+export const LIFESTYLE_ITEMS: LifestyleItem[] = [
+  { id: 'quarto-mae', kind: 'casa', name: 'Quarto na casa da mãe', icon: '🏠', unlockShells: 0, description: 'Começo de todo craque: marmita e moral.' },
+  { id: 'kitnet-bairro', kind: 'casa', name: 'Kitnet no bairro', icon: '🏢', unlockShells: 8, description: 'Primeiro aluguel pago com o futebol.' },
+  { id: 'casa-familia', kind: 'casa', name: 'Casa pra família', icon: '🏡', unlockShells: 20, description: 'O sonho: tirar a família do aperto.' },
+  { id: 'bike', kind: 'carro', name: 'Bike da pelada', icon: '🚲', unlockShells: 0, description: 'Chega em qualquer quadra.' },
+  { id: 'moto-trabalho', kind: 'carro', name: 'Motinha de trabalho', icon: '🛵', unlockShells: 10, description: 'Pra treino, bico e resenha.' },
+  { id: 'carro-popular', kind: 'carro', name: 'Carro popular', icon: '🚗', unlockShells: 22, description: 'Primeiro carro, placa do bairro.' },
+  { id: 'chinelo', kind: 'roupa', name: 'Chinelo e bermuda', icon: '🩴', unlockShells: 0, description: 'Uniforme oficial da pelada.' },
+  { id: 'kit-treino', kind: 'roupa', name: 'Kit de treino novo', icon: '👟', unlockShells: 5, description: 'Chuteira nova muda a confiança.' },
+  { id: 'look-resenha', kind: 'roupa', name: 'Look da resenha', icon: '🧢', unlockShells: 14, description: 'Pra foto com a torcida depois do jogo.' },
+  { id: 'bico-escolinha', kind: 'bico', name: 'Ajudar na escolinha do bairro', icon: '🧒', unlockShells: 3, description: 'Ensina a molecada e ganha moral.' },
+  { id: 'bico-arbitro', kind: 'bico', name: 'Apitar pelada de domingo', icon: '📣', unlockShells: 9, description: 'Respeito e um trocado honesto.' },
+  { id: 'celular-quebrado', kind: 'celular', name: 'Celular trincado', icon: '📱', unlockShells: 0, description: 'Rede social fictícia da pelada: @craque.dobairro' },
+  { id: 'celular-novo', kind: 'celular', name: 'Celular novo', icon: '🤳', unlockShells: 12, description: 'Posta o drible e a torcida compartilha.' },
+  { id: 'bola-assinada', kind: 'colecionavel', name: 'Bola do primeiro gol', icon: '⚽', unlockShells: 6, description: 'Guardada na estante do quarto.' },
+  { id: 'camisa-trofeu', kind: 'colecionavel', name: 'Camisa do título da rua', icon: '👕', unlockShells: 18, description: 'Emoldurada na parede da sala.' },
+];
+export interface LifeEvent { id: string; title: string; text: string; choices: { label: string; consequence: string; reputation: number; stylePoints: number }[]; }
+export const LIFE_EVENTS: LifeEvent[] = [
+  { id: 'molecada', title: 'A molecada da quadra', text: 'A criançada pede pra você ensinar o elástico depois do treino.', choices: [
+    { label: 'Ficar e ensinar', consequence: 'Moral no bairro lá em cima, torcida mirim garantida.', reputation: 2, stylePoints: 150 },
+    { label: 'Descansar pro jogo', consequence: 'Corpo descansado, mas a molecada ficou na vontade.', reputation: 0, stylePoints: 0 } ] },
+  { id: 'rival', title: 'Rival da rua vizinha', text: 'O craque da rua de cima te desafia pro X1 valendo a moral do bairro.', choices: [
+    { label: 'Aceitar o X1', consequence: 'Resenha pegando fogo: quem ganhar vira lenda local.', reputation: 1, stylePoints: 200 },
+    { label: 'Chamar pra pelada junto', consequence: 'Rivalidade vira amizade e time mais forte.', reputation: 2, stylePoints: 100 } ] },
+  { id: 'post', title: 'Vídeo do drible viralizou', text: 'Seu chapéu rodou nas redes fictícias da pelada e o povo quer mais.', choices: [
+    { label: 'Postar bastidores do treino', consequence: 'Seguidores fictícios sobem, patrocinador local aparece.', reputation: 2, stylePoints: 120 },
+    { label: 'Focar só no campo', consequence: 'Sem distração: o próximo jogo agradece.', reputation: 0, stylePoints: 60 } ] },
+  { id: 'familia', title: 'Almoço de domingo', text: 'Família reunida, churrasco e cobrança carinhosa por gol.', choices: [
+    { label: 'Ir e ajudar na brasa', consequence: 'Energia renovada e promessa de gol feita.', reputation: 1, stylePoints: 80 },
+    { label: 'Treinar dobrado', consequence: 'Foco total, mas perdeu a farofa da mãe.', reputation: 0, stylePoints: 140 } ] },
+];
+export function lifeEventForWeek(seed: string, week: number): LifeEvent {
+  const rng = seededRng(`vida-${seed}-${week}`);
+  return LIFE_EVENTS[Math.floor(rng() * LIFE_EVENTS.length)];
+}
+export function unlockedLifestyle(shells: number): LifestyleItem[] {
+  return LIFESTYLE_ITEMS.filter((i) => shells >= i.unlockShells);
+}
+
+
+// ==============================================================================
+// TENTAÇÕES DA RUA — ficção com consequência (conteúdo: crime fictício leve,
+// sem instrução de crime real, sem arma jogável, sem glorificar). Aceitar
+// caminho errado cobra reputação, suspensão e pode travar a temporada na
+// narrativa; recusar e ajudar a comunidade recompensa moral e carreira.
+// ==============================================================================
+export interface TemptationEvent {
+  id: string; title: string; text: string; contentNote: string;
+  choices: { label: string; consequence: string; reputation: number; careerRisk: number; suspensionWeeks: number; stylePoints: number }[];
+}
+export const TEMPTATION_EVENTS: TemptationEvent[] = [
+  { id: 'manipulacao', title: 'Proposta suja', contentNote: 'Crime fictício: manipulação de jogo',
+    text: 'Um estranho oferece dinheiro pra você facilitar um jogo. Isso é crime e acaba com carreira de verdade.',
+    choices: [
+      { label: 'Recusar e denunciar ao clube', consequence: 'Clube te protege, torcida respeita, consciência limpa.', reputation: 3, careerRisk: 0, suspensionWeeks: 0, stylePoints: 200 },
+      { label: 'Aceitar escondido', consequence: 'Investigação descobre: suspensão longa, reputação destruída e temporada em risco.', reputation: -8, careerRisk: 90, suspensionWeeks: 12, stylePoints: 0 } ] },
+  { id: 'divida', title: 'Dívida na rua', contentNote: 'Ficção: dívida e pressão',
+    text: 'Você gastou além do salário e a cobrança apertou. Sair pelo atalho errado só piora.',
+    choices: [
+      { label: 'Pedir ajuda ao clube/família e parcelar', consequence: 'Aperto temporário, mas carreira intacta e moral recuperada.', reputation: 1, careerRisk: 5, suspensionWeeks: 0, stylePoints: 80 },
+      { label: 'Pegar atalho ilegal', consequence: 'Blitz e confusão: manchete negativa, afastamento e processo na narrativa.', reputation: -6, careerRisk: 70, suspensionWeeks: 6, stylePoints: 0 } ] },
+  { id: 'blitz', title: 'Blitz depois da resenha', contentNote: 'Ficção: abordagem policial, sem violência detalhada',
+    text: 'Voltando da resenha, uma blitz para o carro. Documento e cabeça fria resolvem.',
+    choices: [
+      { label: 'Colaborar e seguir pra casa', consequence: 'Só o susto. Amanhã tem treino e você dorme em paz.', reputation: 1, careerRisk: 0, suspensionWeeks: 0, stylePoints: 60 },
+      { label: 'Tentar fugir da abordagem', consequence: 'Perseguição vira caso de polícia na história: detenção, suspensão e vergonha pra família.', reputation: -7, careerRisk: 80, suspensionWeeks: 8, stylePoints: 0 } ] },
+  { id: 'sair-do-crime', title: 'Puxar o parceiro pra fora', contentNote: 'Ficção: redenção e comunidade',
+    text: 'Um amigo de infância tá no caminho errado e pede ajuda pra sair.',
+    choices: [
+      { label: 'Ajudar com escolinha e trabalho honesto', consequence: 'Ele sai dessa, bairro te chama de referência. Moral lá em cima.', reputation: 4, careerRisk: 0, suspensionWeeks: 0, stylePoints: 250 },
+      { label: 'Ignorar', consequence: 'Nada muda pra você, mas a consciência pesa.', reputation: -1, careerRisk: 0, suspensionWeeks: 0, stylePoints: 0 } ] },
+];
+TEMPTATION_EVENTS.push({
+  id: 'arma-ficticia', title: 'Item perigoso na mochila', contentNote: 'Ficção estilizada: arma fictícia, sem gore e sem instrução real',
+  text: 'Um conhecido pede pra você guardar um item ilegal fictício. Andar com isso aumenta risco de blitz, prisão narrativa e fim de carreira. Não há minigame de tiro nem uso detalhado.',
+  choices: [
+    { label: 'Recusar e entregar à polícia', consequence: 'Você sai limpo, ajuda a comunidade e o clube te apoia.', reputation: 3, careerRisk: 0, suspensionWeeks: 0, stylePoints: 200 },
+    { label: 'Devolver e cortar contato', consequence: 'Tensão passa, amizade errada fica pra trás.', reputation: 1, careerRisk: 5, suspensionWeeks: 0, stylePoints: 80 },
+    { label: 'Guardar escondido', consequence: 'Blitz encontra: detenção narrativa, suspensão longa e carreira em risco máximo.', reputation: -9, careerRisk: 95, suspensionWeeks: 16, stylePoints: 0 } ],
+});
+export function temptationForWeek(seed: string, week: number): TemptationEvent {
+  const rng = seededRng(`tentacao-${seed}-${week}`);
+  return TEMPTATION_EVENTS[Math.floor(rng() * TEMPTATION_EVENTS.length)];
+}
+/** Risco acumulado vira consequência de temporada (narrativa, sem instrução). */
+export function careerRiskOutcome(risk: number): { label: string; seasonImpact: string } {
+  if (risk >= 80) return { label: 'Carreira em risco máximo', seasonImpact: 'Suspensão longa/prisão narrativa pode encerrar a temporada.' };
+  if (risk >= 50) return { label: 'Risco alto', seasonImpact: 'Afastamento, manchete negativa e perda de titularidade.' };
+  if (risk >= 20) return { label: 'Risco moderado', seasonImpact: 'Clube de olho, reputação abalada.' };
+  return { label: 'Ficha limpa', seasonImpact: 'Carreira protegida, moral no bairro em alta.' };
+}
+
+
+// ==============================================================================
+// ORIGEM — começa criança com sonho de jogador: pelada na rua/quadra/terra,
+// adolescência X1/freestyle, peneira, base Copinha/Sub-20 e contrato.
+// Tentação/crime só em fase adolescente/adulta, nunca com criança e sem arma.
+// ==============================================================================
+export interface OriginPhase { id: string; ageLabel: string; title: string; icon: string; mode: FreestyleMode; scenarioId: ScenarioId; goal: string; unlockShells: number; }
+export const ORIGIN_PHASES: OriginPhase[] = [
+  { id: 'infancia', ageLabel: '8–11 anos', title: 'Infância: pelada descalço', icon: '🧒', mode: 'circuito', scenarioId: 'rua', goal: 'Conduzir entre cones na rua e sonhar alto', unlockShells: 0 },
+  { id: 'adolescencia', ageLabel: '12–15 anos', title: 'Adolescência: X1 e freestyle', icon: '⚔️', mode: 'x1', scenarioId: 'quadra-favela', goal: 'Vencer o X1 da quadra e encher o livro de dribles', unlockShells: 3 },
+  { id: 'peneira', ageLabel: '15–16 anos', title: 'Peneira: o teste da vida', icon: '📋', mode: 'torneio', scenarioId: 'campo-terra', goal: 'Impressionar o olheiro: variedade e execução no juiz', unlockShells: 6 },
+  { id: 'base', ageLabel: '16–19 anos', title: 'Base: Copinha e Sub-20', icon: '🌱', mode: 'rua', scenarioId: 'campo-grama', goal: 'Style 4x4 da base rumo ao profissional', unlockShells: 10 },
+  { id: 'profissional', ageLabel: '18+ anos', title: 'Contrato profissional', icon: '✍️', mode: 'torneio', scenarioId: 'campo-grama', goal: 'Campeonato de freestyle e carreira no topo', unlockShells: 16 },
+];
+export function originPhaseForShells(shells: number): OriginPhase {
+  return [...ORIGIN_PHASES].reverse().find((f) => shells >= f.unlockShells) ?? ORIGIN_PHASES[0];
+}
+/** Personalização cresce com a idade da fase (altura/corpo narrativos). */
+export function ageScaleForPhase(phaseId: string): number {
+  return { infancia: 0.72, adolescencia: 0.86, peneira: 0.93, base: 0.98, profissional: 1 }[phaseId] ?? 1;
+}
+export function temptationAllowedForPhase(phaseId: string): boolean {
+  return phaseId !== 'infancia';
+}
+
+
+// ==============================================================================
+// ALTINHA — roda na praia/quadra: pé, cabeça, peito, coxa e calcanhar no
+// ritmo, parceiros CPU na roda, vento da areia empurrando a bola, combo por
+// variedade e ranking de estilo local. Não deixar cair!
+// ==============================================================================
+export const ALTINHA_TOUCHES = [
+  { id: 'pe', name: 'Pé', icon: '🦶', direction: 'up' as SkillDirection, points: 90 },
+  { id: 'cabeca', name: 'Cabeça', icon: '🗣️', direction: 'down' as SkillDirection, points: 150 },
+  { id: 'peito', name: 'Peito', icon: '🫁', direction: 'left' as SkillDirection, points: 130 },
+  { id: 'coxa', name: 'Coxa', icon: '🦵', direction: 'right' as SkillDirection, points: 120 },
+  { id: 'calcanhar', name: 'Calcanhar', icon: '✨', direction: 'down' as SkillDirection, points: 210 },
+] as const;
+export function altinhaTouchForDirection(direction: SkillDirection, fast: boolean) {
+  if (direction === 'down' && fast) return ALTINHA_TOUCHES[4];
+  return ALTINHA_TOUCHES.find((t) => t.direction === direction) ?? ALTINHA_TOUCHES[0];
+}
+/** Vento determinístico -1..1 por seed/toque: areia empurra a bola de lado. */
+export function altinhaWind(seed: string, touchNumber: number): number {
+  const rng = seededRng(`altinha-vento-${seed}-${touchNumber}`);
+  return Math.round((rng() * 2 - 1) * 100) / 100;
+}
+export function altinhaJudge(params: { touchId: string; lastTouchId: string | null; chain: number; timingError: number }): { points: number; chain: number; dropped: boolean; label: string } {
+  const touch = ALTINHA_TOUCHES.find((t) => t.id === params.touchId) ?? ALTINHA_TOUCHES[0];
+  if (params.timingError > 0.42) return { points: 0, chain: 0, dropped: true, label: 'Caiu! A roda zoou, mas chama de novo' };
+  const repeated = params.lastTouchId === touch.id;
+  const chain = repeated ? Math.max(0, params.chain - 1) : params.chain + 1;
+  const perfect = params.timingError < 0.1;
+  const points = Math.round(touch.points * chainMultiplier(chain) * (repeated ? 0.45 : 1) * (perfect ? 1.5 : 1));
+  return { points, chain, dropped: false, label: `${touch.icon} ${touch.name}${perfect ? ' perfeito!' : ''}${repeated ? ' repetido — varia!' : ''} +${points}` };
+}
+export const ALTINHA_PARTNERS = ['Parceiro da areia (CPU)', 'Mina da altinha (CPU)', 'Veterano da roda (CPU)'] as const;
