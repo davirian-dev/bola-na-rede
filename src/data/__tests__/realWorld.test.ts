@@ -31,8 +31,8 @@ describe('dados reais integrados', () => {
   const clubs = buildWorld();
   const byDivision = (div: string) => Object.values(clubs).filter((c) => c.division === div);
 
-  it('contagens da base: 425 times/seleções, 1672 jogadores, 164 lendas, 101 técnicos', () => {
-    expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 164, coaches: 101, youthBases: 20 });
+  it('contagens da base: 425 times/seleções, 1672 jogadores, 176 lendas, 101 técnicos', () => {
+    expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 176, coaches: 101, youthBases: 20 });
   });
 
   it('lendas auditadas: 160 sem duplicado, posições cobertas, essenciais presentes', () => {
@@ -44,7 +44,7 @@ describe('dados reais integrados', () => {
       expect(byPos(pos), pos).toBeGreaterThanOrEqual(5);
     }
     expect(byPos('ATA')).toBeLessThan(REAL_LEGENDS.length / 2);
-    for (const essential of ['Marta', 'Zizinho', 'Gilmar', 'Daniel Alves', 'Alisson', 'Bobby Moore', 'Manuel Neuer', 'Luka Modrić', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah', 'Zlatan Ibrahimović', 'Rogério Ceni', 'Juninho Pernambucano', 'Robinho', 'Kaká', 'Alexandre Pato', 'Ronaldinho']) {
+    for (const essential of ['Marta', 'Zizinho', 'Gilmar', 'Daniel Alves', 'Alisson', 'Bobby Moore', 'Manuel Neuer', 'Luka Modrić', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah', 'Zlatan Ibrahimović', 'Rogério Ceni', 'Juninho Pernambucano', 'Robinho', 'Kaká', 'Alexandre Pato', 'Ronaldinho', 'Sergio Ramos', 'Paolo Maldini', 'Carles Puyol', 'Lev Yashin', 'Josef Bican', 'Miroslav Klose', 'Edwin van der Sar', 'Petr Čech', 'Christine Sinclair', 'Clarence Seedorf', 'Paul Scholes', 'David Villa', 'Giacinto Facchetti', 'Sepp Maier', 'Ali Daei', 'René Higuita']) {
       expect(REAL_LEGENDS.some(([n]) => n === essential), essential).toBe(true);
     }
     const ceni = REAL_LEGENDS.find(([n]) => n === 'Rogério Ceni');
