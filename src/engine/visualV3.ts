@@ -81,7 +81,7 @@ export function hitboxMatchesSprite(spriteWidthPx = 118, canvasW = 560): number 
 }
 
 // Placeholders do gerador (RGB) -> cor da personalização.
-export const V3_PLACEHOLDERS: Record<string, keyof PlayerCustomization | 'stripe'> = {
+export const V3_PLACEHOLDERS: Record<string, keyof PlayerCustomization | 'stripe' | 'root'> = {
   '198,134,66': 'skin',       // pele
   '166,106,50': 'skin',       // pele sombra (escurecida na recolor)
   '32,36,46': 'hairColor',    // cabelo
@@ -93,6 +93,7 @@ export const V3_PLACEHOLDERS: Record<string, keyof PlayerCustomization | 'stripe
   '250,204,21': 'socksColor',
   '249,115,22': 'bootsColor',
   '253,224,71': 'stripe',
+  '58,44,32': 'root',         // raiz escura do platinado (fixa, não tinge)
 };
 const SHADE_KEYS = new Set(['166,106,50', '15,122,56']);
 const LIGHT_KEYS = new Set(['96,108,132']);
@@ -110,7 +111,7 @@ export function shadeRgb([r, g, b]: [number, number, number], factor: number): [
 export function recolorMap(custom: PlayerCustomization): Map<string, [number, number, number]> {
   const map = new Map<string, [number, number, number]>();
   for (const [key, field] of Object.entries(V3_PLACEHOLDERS)) {
-    const hex = field === 'stripe' ? '#fde047' : String(custom[field] ?? '#16a34a');
+    const hex = field === 'stripe' ? '#fde047' : field === 'root' ? '#3a2c20' : String(custom[field] ?? '#16a34a');
     let rgb = hexToRgb(hex);
     if (SHADE_KEYS.has(key)) rgb = shadeRgb(rgb, 0.78);
     if (LIGHT_KEYS.has(key)) rgb = shadeRgb(rgb, 1.9);

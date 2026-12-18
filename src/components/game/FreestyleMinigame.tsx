@@ -1068,7 +1068,7 @@ function drawScene(
   ctx.fillText(initials, px + 4, py - 52 + bob);
   if (!spriteDrawn) {
     ctx.fillStyle = custom.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = custom.hairStyle === 'platinado' ? '#e5e7eb' : custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = custom.hairStyle === 'platinado' ? '#e8c97a' : custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
     if (custom.beardStyle !== 'sem') { ctx.fillStyle = custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 50 + bob, 11, 0.15 * Math.PI, 0.85 * Math.PI); ctx.fill(); }
     // Braços balançando na corrida
     const swing = Math.sin(now / 130) * 10;
@@ -1188,7 +1188,7 @@ function playerCompositeV3(custom: PlayerCustomization, shade3d: boolean): HTMLC
     }
   }
   // Recolor placeholders -> personalização (vizinho mais próximo p/ bordas AA).
-  const effective = custom.hairStyle === 'platinado' ? { ...custom, hairColor: '#e5e7eb' } : custom;
+  const effective = custom.hairStyle === 'platinado' ? { ...custom, hairColor: '#e8c97a' } : custom;
   const map = recolorMap(effective);
   if (custom.shirtPattern !== 'faixa') map.set('253,224,71', hexToRgb(custom.shirtColor));
   map.set('45,55,70', hexToRgb(custom.tattooColor));

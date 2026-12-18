@@ -241,112 +241,210 @@ def draw_body(frame, layer='body'):
     return im.resize((FW, FH), Image.LANCZOS)
 
 def draw_hair(d, style, cx, neck_y):
+    """Cabelos v3 corrigidos (lista Davi 18/12): silhueta própria por estilo,
+    linha do cabelo sempre acima da sobrancelha (olhos livres: sobrancelha
+    em top+12, olho começa top+19 — frente do cabelo termina até top+17)."""
     top = neck_y - HEADH
+    ROOT = (58, 44, 32)  # raiz escura do platinado (placeholder fixo na recolor)
+
+    def cap(hairline=16, side=30, widen=2, lift=4, fill=HAIR, wave=0):
+        """Touca seguindo o contorno da cabeça, com hairline curvo (não elipse
+        inteira sobre o rosto). hairline = y no centro, side = y nas laterais."""
+        rx, ry, cy = HEADW / 2 + widen, 40 + lift, top + 36
+        pts = [(cx + rx * math.cos(math.radians(a)), cy + ry * math.sin(math.radians(a)))
+               for a in range(180, 361, 6)]
+        for i in range(12, -1, -1):  # hairline da direita p/ esquerda
+            fx = -1 + i / 6
+            y = top + hairline + (side - hairline) * fx * fx + (wave * math.sin(fx * 9) if wave else 0)
+            pts.append((cx + fx * rx, y))
+        poly(d, pts, fill=fill)
+
+    def strands(n=5, y0=2, y1=14, fill=HAIR_HL, w=3):
+        for i in range(n):
+            fx = -0.7 + i * (1.4 / max(1, n - 1))
+            line(d, [(cx + fx * 26, top + y0 + abs(fx) * 6), (cx + fx * 30, top + y1 + abs(fx) * 8)], w, fill=fill)
+
+    def fade_sides(fill=HAIR, y_start=18, y_end=44):
+        """Degradê lateral: faixas com alpha caindo (pele aparece embaixo)."""
+        bands = [(140, 0), (90, 6), (50, 12), (25, 18)]
+        for alpha, dy in bands:
+            if y_start + dy >= y_end: break
+            for sgn in (-1, 1):
+                capsule(d, (cx + sgn * 29, top + y_start + dy), (cx + sgn * 28, top + min(y_end, y_start + dy + 7)),
+                        10, 9, fill + (alpha,))
+
     if style == 'careca':
         d.arc([(cx - HEADW * .34) * S, (top + 2) * S, (cx + HEADW * .2) * S, (top + HEADH * .3) * S],
               210, 320, fill=HAIR_HL, width=3 * S)
         return
     if style == 'curto':
-        ell(d, [cx - HEADW / 2 - 2, top - 6, cx + HEADW / 2 + 2, top + HEADH * .42], fill=HAIR)
-        ell(d, [cx - HEADW / 2 + 4, top + HEADH * .18, cx + HEADW / 2 - 4, top + HEADH * .5], fill=(0, 0, 0, 0))
-        # recorta testa redesenhando arco inferior com pele? overlay: usa máscara via polígono de cabelo só no topo
-        return
-    if style == 'moicano':
-        poly(d, [(cx - 16, top + 12), (cx - 11, top - 24), (cx + 1, top - 34), (cx + 13, top - 22), (cx + 16, top + 12)], fill=HAIR)
-        line(d, [(cx - 4, top - 28), (cx + 3, top + 8)], 4, fill=HAIR_HL)
-        return
-    if style == 'coque':
-        ell(d, [cx - HEADW / 2 - 2, top - 4, cx + HEADW / 2 + 2, top + HEADH * .33], fill=HAIR)
-        ell(d, [cx - 14, top - 30, cx + 14, top - 2], fill=HAIR)
-        d.arc([(cx - 10) * S, (top - 27) * S, (cx + 8) * S, (top - 8) * S], 200, 330, fill=HAIR_HL, width=3 * S)
-        return
-    if style == 'tranca':
-        ell(d, [cx - HEADW / 2 - 2, top - 5, cx + HEADW / 2 + 2, top + HEADH * .33], fill=HAIR)
-        for i in range(5):  # trança lateral segmentada
-            y = top + 22 + i * 17; x = cx + HEADW / 2 + 4 - (i % 2) * 5
-            ell(d, [x - 8, y - 9, x + 8, y + 9], fill=HAIR)
-        line(d, [(cx - 20, top + 2), (cx + 18, top - 2)], 3, fill=HAIR_HL)
-        return
-    if style == 'longo':
-        # Topo + painéis laterais caindo nos ombros; rosto e barba livres
-        # (elipse única virava capuz sobre o rosto — bug corrigido).
-        for sgn in (-1, 1):
-            capsule(d, (cx + sgn * (HEADW / 2 + 3), top + 14), (cx + sgn * (HEADW / 2 + 8), neck_y + 44), 19, 13, HAIR)
-            line(d, [(cx + sgn * (HEADW / 2 + 6), top + 22), (cx + sgn * (HEADW / 2 + 10), neck_y + 34)], 3, fill=HAIR_HL)
-        ell(d, [cx - HEADW / 2 - 4, top - 7, cx + HEADW / 2 + 4, top + HEADH * .34], fill=HAIR)
-        line(d, [(cx, top - 5), (cx, top + 12)], 3, fill=HAIR_HL)  # repartido no meio
+        # Cobertura cheia até perto da orelha, textura curta, hairline limpo.
+        cap(hairline=16, side=32)
+        strands(6, 0, 10)
+        line(d, [(cx - 27, top + 27), (cx - 14, top + 18), (cx + 14, top + 18), (cx + 27, top + 27)], 3, fill=HAIR_HL)
         return
     if style == 'fade':
-        ell(d, [cx - HEADW / 2 - 2, top - 8, cx + HEADW / 2 + 2, top + HEADH * .4], fill=HAIR)
-        ell(d, [cx - HEADW / 2 + 5, top + HEADH * .2, cx + HEADW / 2 - 5, top + HEADH * .52], fill=(0, 0, 0, 0))
-        d.arc([(cx - HEADW * .36) * S, (top - 5) * S, (cx + HEADW * .3) * S, (top + HEADH * .32) * S],
-              205, 325, fill=HAIR_HL, width=3 * S)
-        return
-    if style == 'platinado':
-        draw_hair(d, 'cacheado', cx, neck_y)
-        return
-    if style == 'tranca-nago':
-        ell(d, [cx - HEADW / 2 - 2, top - 6, cx + HEADW / 2 + 2, top + HEADH * .44], fill=HAIR)
-        ell(d, [cx - HEADW / 2 + 4, top + HEADH * .24, cx + HEADW / 2 - 4, top + HEADH * .56], fill=(0, 0, 0, 0))
-        for i in range(-3, 4):  # fileiras da nagô
-            line(d, [(cx + i * 8, top - 2), (cx + i * 10, top + 22)], 3, fill=HAIR_HL)
-        for sgn in (-1, 1):
-            for i in range(3):
-                ell(d, [cx + sgn * (HEADW / 2 + 2) - 6, top + 26 + i * 15 - 7, cx + sgn * (HEADW / 2 + 2) + 6, top + 26 + i * 15 + 7], fill=HAIR)
-        return
-    if style == 'dread':
-        ell(d, [cx - HEADW / 2 - 4, top - 8, cx + HEADW / 2 + 4, top + HEADH * .42], fill=HAIR)
-        ell(d, [cx - HEADW / 2 + 4, top + HEADH * .22, cx + HEADW / 2 - 4, top + HEADH * .54], fill=(0, 0, 0, 0))
-        for sgn in (-1, 1):
-            for j in range(3):
-                x = cx + sgn * (HEADW / 2 - 2 + j * 7)
-                capsule(d, (x, top + 18), (x + sgn * 3, neck_y + 26 - j * 8), 9, 7, HAIR)
-        return
-    if style == 'mullet':
-        ell(d, [cx - HEADW / 2 - 3, top - 7, cx + HEADW / 2 + 3, top + HEADH * .42], fill=HAIR)
-        ell(d, [cx - HEADW / 2 + 4, top + HEADH * .2, cx + HEADW / 2 - 4, top + HEADH * .52], fill=(0, 0, 0, 0))
-        for sgn in (-1, 1):
-            capsule(d, (cx + sgn * (HEADW / 2 - 2), top + 20), (cx + sgn * (HEADW / 2 + 4), neck_y + 30), 13, 10, HAIR)
+        # Topo com volume + laterais em degradê (alpha) até a pele.
+        fade_sides()
+        cap(hairline=14, side=20, lift=7)
+        strands(5, -2, 8)
         return
     if style == 'risco':
-        draw_hair(d, 'fade', cx, neck_y)
-        # risco na sobrancelha: falha limpa (pele) sobre a sobrancelha direita
+        # Fade + risco lateral raspado no cabelo + falha na sobrancelha.
+        fade_sides()
+        cap(hairline=14, side=20, lift=7)
+        strands(4, -2, 8)
+        line(d, [(cx + 15, top + 1), (cx + 26, top + 19)], 5, fill=SKIN)  # risco lateral
         ey = neck_y - HEADH * .58
-        line(d, [(cx + 12, ey - 14), (cx + 17, ey - 6)], 4, fill=SKIN)
-        return
-    if style == 'black power':
-        # Anel de cachos ao redor da cabeça; centro do rosto livre.
-        for i in range(13):
-            a = math.pi + i * math.pi / 12
-            x = cx + math.cos(a) * HEADW * .66; y = top + HEADH * .34 + math.sin(a) * HEADH * .58
-            r = 15 if i % 2 else 18
-            ell(d, [x - r, y - r * .85, x + r, y + r * .85], fill=HAIR)
-        d.arc([(cx - HEADW * .5) * S, (top - 16) * S, (cx + HEADW * .42) * S, (top + HEADH * .3) * S],
-              205, 325, fill=HAIR_HL, width=3 * S)
-        return
-    if style == 'topete':
-        ell(d, [cx - HEADW / 2 - 2, top - 4, cx + HEADW / 2 + 2, top + HEADH * .38], fill=HAIR)
-        poly(d, [(cx - 28, top + 14), (cx - 27, top - 2), (cx - 10, top - 15), (cx + 16, top - 14), (cx + 29, top - 2), (cx + 26, top + 12), (cx + 8, top + 6), (cx - 12, top + 8)], fill=HAIR)
-        line(d, [(cx - 18, top - 6), (cx + 16, top - 9)], 4, fill=HAIR_HL)
+        line(d, [(cx + 11, ey - 15), (cx + 17, ey - 5)], 6, fill=SKIN)  # falha sobrancelha
         return
     if style == 'raspado':
-        ell(d, [cx - HEADW / 2 - 1, top - 3, cx + HEADW / 2 + 1, top + HEADH * .3], fill=HAIR + (175,))
+        # Quase careca: véu translúcido, pele aparece através do cabelo.
+        cap(hairline=14, side=30, widen=1, lift=2, fill=HAIR + (55,))
+        d.arc([(cx - HEADW / 2 - 1) * S, (top - 2) * S, (cx + HEADW / 2 + 1) * S, (top + HEADH * .62) * S],
+              195, 345, fill=HAIR + (90,), width=3 * S)
+        return
+    if style == 'platinado':
+        # Loiro platinado com raiz escura: base/raiz marrom, comprimento loiro
+        # (cor forçada loira na recolor), laterais degradê de raiz.
+        fade_sides(fill=ROOT)
+        cap(hairline=17, side=26, lift=4, fill=ROOT)          # raiz escura (faixa fina)
+        cap(hairline=12, side=19, widen=1, lift=11, fill=HAIR, wave=1.6)  # loiro domina
+        d.arc([(cx - 24) * S, (top - 8) * S, (cx + 18) * S, (top + 16) * S], 205, 330, fill=HAIR_HL, width=3 * S)
+        for i in range(5):  # raiz aparecendo só na linha da frente
+            fx = -0.64 + i * 0.32
+            line(d, [(cx + fx * 27, top + 15 + abs(fx) * 5), (cx + fx * 26, top + 11 + abs(fx) * 4)], 4, fill=ROOT)
+        return
+    if style == 'topete':
+        # Quiff varrido pra cima/trás, sem aba de chapéu: base curta nas
+        # laterais e volume frontal curvo com fios seguindo a varredura.
+        fade_sides(y_start=20)
+        cap(hairline=16, side=22, lift=3)
+        pts = []
+        for i in range(13):  # curva externa do topete (esq -> dir, pico no meio-esq)
+            t = i / 12; x = cx - 27 + t * 54
+            y = top + 14 - math.sin(t * math.pi) * 26 - (1 - t) * 8
+            pts.append((x, y))
+        for i in range(12, -1, -1):  # hairline de volta, com onda
+            t = i / 12; x = cx - 27 + t * 54
+            pts.append((x, top + 15 - math.sin(t * math.pi) * 5))
+        poly(d, pts, fill=HAIR)
+        for i in range(5):
+            fx = -0.72 + i * 0.36
+            line(d, [(cx + fx * 25, top + 8), (cx + fx * 14 - 8, top - 8 - (1 - abs(fx)) * 6)], 3, fill=HAIR_HL)
+        return
+    if style == 'moicano':
+        # Crista curvada (ponta inclinada) com textura em camadas; lados raspados.
+        cap(hairline=15, side=28, widen=1, lift=2, fill=HAIR + (90,))
+        left = [(cx - 10 + 18 * (t ** 1.6), top + 15 - 54 * t) for t in [i / 10 for i in range(11)]]
+        right = [(cx + 10 + 4 * math.sin(t * math.pi), top + 15 - 48 * t) for t in [i / 10 for i in range(10, -1, -1)]]
+        poly(d, left + right, fill=HAIR)
+        for i in range(6):  # textura: fios subindo com a curva
+            t = 0.15 + i * 0.15
+            x0 = cx - 7 + 16 * (t ** 1.6); y0 = top + 10 - 46 * t
+            line(d, [(x0, y0 + 16), (x0 + 7, y0)], 3, fill=HAIR_HL)
+        line(d, [(cx - 10, top + 15), (cx + 10, top + 15)], 5, fill=HAIR)  # base
+        return
+    if style == 'coque':
+        cap(hairline=12, side=24, lift=3)
+        for i in range(5):  # fios puxados pro coque
+            fx = -0.7 + i * 0.35
+            line(d, [(cx + fx * 27, top + 13), (cx + fx * 8, top - 8)], 3, fill=HAIR_HL)
+        ell(d, [cx - 15, top - 34, cx + 15, top - 6], fill=HAIR)
+        d.arc([(cx - 11) * S, (top - 31) * S, (cx + 9) * S, (top - 11) * S], 200, 340, fill=HAIR_HL, width=3 * S)
+        line(d, [(cx - 13, top - 12), (cx + 13, top - 14)], 4, fill=HAIR_HL)  # elástico
+        return
+    if style == 'tranca':
+        cap(hairline=14, side=26)
+        for i in range(4):  # fileiras no topo
+            fx = -0.55 + i * 0.36
+            line(d, [(cx + fx * 26, top + 11), (cx + 24, top + 16)], 3, fill=HAIR_HL)
+        for i in range(6):  # trança lateral segmentada com brilho alternado
+            y = top + 26 + i * 14; x = cx + HEADW / 2 + 7 - (i % 2) * 6
+            ell(d, [x - 8, y - 8, x + 8, y + 8], fill=HAIR)
+            line(d, [(x - 5, y - 4), (x + 5, y + 4)], 3, fill=HAIR_HL)
+        ell(d, [cx + HEADW / 2 - 2, top + 108, cx + HEADW / 2 + 10, top + 118], fill=STRIPE)  # amarrilho
+        return
+    if style == 'tranca-nago':
+        cap(hairline=15, side=28)
+        for i in range(-3, 4):  # cornrows convergindo pra trás
+            line(d, [(cx + i * 8, top + 13 - abs(i)), (cx + i * 5, top - 3)], 3, fill=HAIR_HL)
+        for sgn in (-1, 1):
+            for i in range(3):  # trancinhas laterais finas
+                x = cx + sgn * (HEADW / 2 + 4)
+                capsule(d, (x, top + 26 + i * 4), (x + sgn * 2, top + 52 + i * 10), 6, 5, HAIR)
+        return
+    if style == 'dread':
+        # Cordas grossas segmentadas, comprimentos variados, vãos entre elas,
+        # conta dourada na ponta — silhueta larga e irregular.
+        cap(hairline=13, side=22, lift=6)
+        for sgn in (-1, 1):
+            for j, (dx, length) in enumerate([(25, 74), (34, 92), (43, 64)]):
+                x = cx + sgn * dx; y0, y1 = top + 16, top + 16 + length
+                capsule(d, (x, y0), (x + sgn * 4, y1), 12, 9, HAIR)
+                for yy in range(int(y0) + 12, int(y1) - 4, 14):  # anéis do dread
+                    line(d, [(x - 5 + sgn * 2, yy), (x + 5 + sgn * 2, yy + 3)], 3, fill=HAIR_HL)
+                if j == 1:
+                    ell(d, [x + sgn * 4 - 5, y1 - 2, x + sgn * 4 + 5, y1 + 8], fill=STRIPE)
+        strands(5, -3, 7)
+        return
+    if style == 'mullet':
+        # Curto na frente/laterais (orelha livre) + comprimento atrás dos
+        # ombros com pontas espetadas — nada de painel ao lado do rosto.
+        for sgn in (-1, 1):
+            pts = [(cx + sgn * 32, top + 28), (cx + sgn * 44, top + 40), (cx + sgn * 45, neck_y + 30)]
+            for k in range(4):  # pontas em zigue-zague
+                pts.append((cx + sgn * (45 - k * 3.4), neck_y + 30 + (12 if k % 2 == 0 else 2)))
+            pts.append((cx + sgn * 32, neck_y + 18))
+            poly(d, pts, fill=HAIR)
+            line(d, [(cx + sgn * 39, top + 42), (cx + sgn * 40, neck_y + 24)], 3, fill=HAIR_HL)
+        fade_sides(y_start=22, y_end=40)
+        cap(hairline=13, side=20, lift=6)
+        strands(5, -2, 8)
+        return
+    if style == 'longo':
+        # Painéis lisos e largos até o peito, repartido no meio, pontas
+        # afiladas; rosto, olhos e barba totalmente livres.
+        for sgn in (-1, 1):
+            poly(d, [(cx + sgn * 24, top + 4), (cx + sgn * 42, top + 22), (cx + sgn * 44, neck_y + 52),
+                     (cx + sgn * 36, neck_y + 66), (cx + sgn * 29, neck_y + 48), (cx + sgn * 27, top + 26)], fill=HAIR)
+            line(d, [(cx + sgn * 36, top + 26), (cx + sgn * 38, neck_y + 50)], 3, fill=HAIR_HL)
+            line(d, [(cx + sgn * 31, top + 24), (cx + sgn * 32, neck_y + 44)], 2, fill=HAIR_HL)
+        cap(hairline=11, side=20, lift=5)
+        line(d, [(cx, top - 3), (cx, top + 11)], 4, fill=SKIN)  # repartido no meio
+        return
+    if style == 'black power':
+        # Afro redondo de cachos; embaixo só nas laterais, olhos livres.
+        for i in range(15):
+            a = math.pi + i * math.pi / 14
+            x = cx + math.cos(a) * HEADW * .68; y = top + HEADH * .30 + math.sin(a) * HEADH * .62
+            r = 14 if i % 2 else 17
+            ell(d, [x - r, y - r * .85, x + r, y + r * .85], fill=HAIR)
+        for i in range(7):  # brilho só no topo do afro
+            a = math.pi * 1.15 + i * math.pi * 0.7 / 6
+            x = cx + math.cos(a) * HEADW * .55; y = top + HEADH * .28 + math.sin(a) * HEADH * .52
+            d.arc([(x - 7) * S, (y - 6) * S, (x + 7) * S, (y + 6) * S], 200, 330, fill=HAIR_HL, width=2 * S)
         return
     if style == 'franja':
-        ell(d, [cx - HEADW / 2 - 3, top - 6, cx + HEADW / 2 + 3, top + HEADH * .36], fill=HAIR)
-        rrect(d, [cx - HEADW / 2 + 1, top + 6, cx + HEADW / 2 - 1, top + 20], 7, fill=HAIR)
-        for i in range(5):
-            x = cx - 24 + i * 12
-            ell(d, [x - 7, top + 14, x + 7, top + 26], fill=HAIR)
+        # Franja reta terminando acima da sobrancelha, borda recortada.
+        cap(hairline=15, side=26, lift=4)
+        pts = [(cx - 29, top + 4), (cx + 29, top + 4), (cx + 29, top + 13)]
+        for i in range(8, -1, -1):  # borda inferior em dentes curtos
+            x = cx - 29 + i * (58 / 8)
+            pts.append((x, top + (18 if i % 2 else 15)))
+        pts.append((cx - 29, top + 13))
+        poly(d, pts, fill=HAIR)
+        strands(6, 0, 8)
         return
-    # cacheado (padrão aprovado): cachos limpos, testa visível
-    curls = [(-.42, .16, .30), (-.24, .02, .34), (-.02, -.04, .38), (.22, .02, .34),
-             (.42, .16, .30), (-.34, .28, .26), (.34, .28, .26), (0, .14, .34)]
+    # cacheado: cachos só no topo, testa e sobrancelha visíveis
+    curls = [(-.44, .10, .30), (-.26, -.02, .34), (-.02, -.06, .38), (.22, -.02, .34),
+             (.44, .10, .30), (-.34, .16, .26), (.34, .16, .26), (0, .08, .34)]
     for fx, fy, fr in curls:
         r = HEADW * fr / 1.55; x = cx + fx * HEADW; y = top + fy * HEADH
         ell(d, [x - r, y - r * .78, x + r, y + r * .78], fill=HAIR)
-    d.arc([(cx - HEADW * .34) * S, (top - 4) * S, (cx + HEADW * .28) * S, (top + HEADH * .34) * S],
+    d.arc([(cx - HEADW * .34) * S, (top - 6) * S, (cx + HEADW * .28) * S, (top + HEADH * .26) * S],
           205, 325, fill=HAIR_HL, width=3 * S)
+
 
 # --- Cenários em camadas (far/mid) 1120x400, flat limpo ---
 SW, SH = 1120, 400
