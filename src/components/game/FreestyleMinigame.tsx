@@ -23,7 +23,7 @@ import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 import { longShadow, parallaxOffset, particleBudget, texturePoints } from '@/engine/visualV2';
 import { V3_FRAME_H, V3_FRAME_W, V3_FOOT_Y, atlasFrameV3, ballLiftV3, beardAssetKey, footAnchor, hairAssetKey, hexToRgb, recolorMap, spriteScale } from '@/engine/visualV3';
 import PaperDoll from '@/components/game/PaperDoll';
-import { CHIBI_ACTIONS, CHIBI_FOOT_Y, ChibiPack, chibiFrame, chibiPackForQuality, chibiPreviewFrame } from '@/engine/chibiV4';
+import { CHIBI_ACTIONS, CHIBI_FOOT_Y, ChibiPack, chibiFrame, chibiPackForQuality, chibiPose, chibiPreviewFrame } from '@/engine/chibiV4';
 import { EquilibrioState, equilibrioVerdict, equilibrioZone, gearForShells, newEquilibrio, startPose, stepEquilibrio } from '@/engine/equilibrio';
 
 interface Props {
@@ -531,16 +531,16 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         {/* MOVE: joystick esquerdo */}
         <div
           aria-label="Joystick mover"
-          className="absolute bottom-3 left-3 w-24 h-24 rounded-full bg-black/35 border border-white/40 backdrop-blur-sm touch-none flex items-center justify-center text-white text-[10px] font-black"
+          className="absolute bottom-2 left-2 w-[4.5rem] h-[4.5rem] rounded-full bg-black/20 border border-white/30 backdrop-blur-[2px] touch-none flex items-center justify-center text-white text-[10px] font-black"
           onPointerDown={(e) => { if (joyStart.current) return; joyStart.current = { x: e.clientX, id: e.pointerId }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
           onPointerMove={(e) => { if (joyStart.current?.id !== e.pointerId) return; const raw = Math.max(-1, Math.min(1, (e.clientX - joyStart.current.x) / 36)); const v = Math.abs(raw) < 0.12 ? 0 : raw; gameRef.current.move = v; setJoyKnob(v); }}
           onPointerUp={(e) => { if (joyStart.current?.id !== e.pointerId) return; joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); }}
           onPointerCancel={() => { joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); }}
-        ><span className="relative block w-14 h-14 rounded-full border border-white/50"><span className="absolute top-1/2 left-1/2 w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/85 text-zinc-900 flex items-center justify-center" style={{ transform: `translate(calc(-50% + ${joyKnob * 20}px), -50%)` }}>◀▶</span></span><span className="absolute bottom-1">MOVE</span></div>
+        ><span className="relative block w-10 h-10 rounded-full border border-white/50"><span className="absolute top-1/2 left-1/2 w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/85 text-zinc-900 flex items-center justify-center" style={{ transform: `translate(calc(-50% + ${joyKnob * 20}px), -50%)` }}>◀▶</span></span><span className="absolute bottom-1">MOVE</span></div>
         {/* SKILL: gesto à direita */}
         <div
           aria-label="Área de gesto skill: deslize numa direção"
-          className="absolute bottom-3 right-3 w-24 h-24 rounded-full bg-amber-400/25 border border-amber-300/70 backdrop-blur-sm touch-none flex items-center justify-center text-amber-100 text-[10px] font-black"
+          className="absolute bottom-2 right-2 w-[4.5rem] h-[4.5rem] rounded-full bg-amber-400/15 border border-amber-300/50 backdrop-blur-[2px] touch-none flex items-center justify-center text-amber-100 text-[10px] font-black"
           onPointerDown={(e) => { if (skillStart.current) return; skillStart.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
           onPointerCancel={() => { skillStart.current = null; }}
           onPointerUp={(e) => {
@@ -1013,18 +1013,22 @@ function drawScene(
   if (visualStyle === 'chibi' && qualityId !== 'basico' && typeof window !== 'undefined') {
     const pack = chibiPackForQuality(qualityId);
     const shooting = (mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') && g.z > 0.9 && !celebrating;
-    const cf = chibiFrame(now, { celebrating, tricking: tricking && !balancing, balancing, shooting }, speedFactor);
+    // Cauda visual do truque: pose fica visível ~900ms sem travar o próximo gesto.
+    const cf = chibiFrame(now, { celebrating, tricking: (tricking || now < g.trickUntil + 400) && !balancing, balancing, shooting }, speedFactor);
     const img = pack ? chibiImg(pack, cf.action, cf.index) : null;
     if (img) {
       const scale = spriteScale(custom);
-      const dh = 232 * scale.y; const dw = dh / 2 * scale.x;
-      const dx = px - dw / 2;
-      const dy = py + 36 - dh * CHIBI_FOOT_Y + (celebrating ? bob : 0);
+      const dh = 308 * scale.y; const dw = dh / 2 * scale.x;
+      const poseT = chibiPose(cf.action, cf.index);
+      const dx = px - dw / 2 + poseT.dx;
+      const dy = py + 36 - dh * CHIBI_FOOT_Y + poseT.dy;
       const shadow = longShadow(dh, qualityId);
       ctx.fillStyle = `rgba(60,30,5,${shadow.alpha})`;
       ctx.beginPath(); ctx.ellipse(px + shadow.dx * 0.45, py + 37, dw * 0.42, 8, -0.12, 0, Math.PI * 2); ctx.fill();
       ctx.save();
-      if (balancing && eq) { ctx.translate(px, py + 36); ctx.rotate(eq.angle * 0.34); ctx.translate(-px, -(py + 36)); }
+      ctx.translate(px + poseT.dx, py + 36 + poseT.dy); ctx.rotate(poseT.rot); ctx.scale(poseT.scaleX, poseT.scaleY);
+      if (balancing && eq) ctx.rotate(eq.angle * 0.34);
+      ctx.translate(-(px + poseT.dx), -(py + 36 + poseT.dy));
       ctx.drawImage(img, dx, dy, dw, dh);
       ctx.restore();
       spriteDrawn = true;

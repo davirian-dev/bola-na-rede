@@ -42,6 +42,28 @@ export function chibiFrame(now: number, state: ChibiState, speedFactor = 1): { a
   return { action: 'corrida', index: Math.floor(now / cycleMs) % 8 };
 }
 
+export interface ChibiPose { dx: number; dy: number; rot: number; scaleX: number; scaleY: number }
+
+/**
+ * Amplificação procedural da pose: os frames do Blender são sutis demais
+ * no tamanho do jogo (corrida quase idêntica frame a frame — Davi: "todos
+ * movimentos são os mesmos"). Cada ação ganha silhueta própria: corrida
+ * quica e inclina alternando, truque gira e salta, chute arqueia,
+ * comemoração pula alto, equilíbrio balança.
+ */
+export function chibiPose(action: ChibiAction, index: number): ChibiPose {
+  const t = (index % 8) / 8;
+  const wave = Math.sin(t * Math.PI * 2);
+  switch (action) {
+    case 'corrida': return { dx: wave * 4, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 10, rot: wave * 0.07, scaleX: 1, scaleY: 1 - Math.abs(wave) * 0.03 };
+    case 'truque': return { dx: wave * 8, dy: -Math.sin(t * Math.PI) * 26, rot: wave * 0.16, scaleX: 0.55 + Math.abs(Math.cos(t * Math.PI * 2)) * 0.45, scaleY: 1.04 };
+    case 'chute': return { dx: wave * 6, dy: -Math.sin(t * Math.PI) * 12, rot: -0.14 + t * 0.28, scaleX: 1.05, scaleY: 0.97 };
+    case 'comemoracao': return { dx: wave * 6, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 34, rot: wave * 0.1, scaleX: 1, scaleY: 1.05 };
+    case 'equilibrio': return { dx: wave * 5, dy: 0, rot: wave * 0.09, scaleX: 1, scaleY: 1 };
+    default: return { dx: 0, dy: wave * 2, rot: 0, scaleX: 1, scaleY: 1 };
+  }
+}
+
 /** Prévia do Personalizar: respiração com piscada periódica. */
 export function chibiPreviewFrame(now: number): { action: ChibiAction; index: number } {
   const cycle = Math.floor(now / 160) % 24;

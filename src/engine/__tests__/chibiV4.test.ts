@@ -33,3 +33,17 @@ describe('chibi v4 — pacote por qualidade', () => {
     expect(seen.has('piscar')).toBe(true);
   });
 });
+
+import { chibiPose } from '../chibiV4';
+describe('chibiPose — silhueta distinta por ação', () => {
+  it('truque gira (scaleX cai), comemoração pula mais que corrida, chute arqueia', () => {
+    const minScaleX = Math.min(...[0,1,2,3,4,5,6,7].map(i => chibiPose('truque', i).scaleX));
+    expect(minScaleX).toBeLessThan(0.75);
+    const jump = (a: 'corrida'|'comemoracao') => Math.min(...[0,1,2,3,4,5,6,7].map(i => chibiPose(a, i).dy));
+    expect(jump('comemoracao')).toBeLessThan(jump('corrida') - 15);
+    expect(chibiPose('chute', 0).rot).toBeLessThan(0);
+    expect(chibiPose('chute', 7).rot).toBeGreaterThan(0);
+    const corridaDy = new Set([0,1,2,3,4,5,6,7].map(i => Math.round(chibiPose('corrida', i).dy)));
+    expect(corridaDy.size).toBeGreaterThanOrEqual(3);
+  });
+});
