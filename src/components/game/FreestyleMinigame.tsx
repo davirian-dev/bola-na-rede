@@ -22,6 +22,7 @@ import {
 import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 import { longShadow, parallaxOffset, particleBudget, texturePoints } from '@/engine/visualV2';
 import { V3_FRAME_H, V3_FRAME_W, V3_FOOT_Y, atlasFrameV3, ballLiftV3, beardAssetKey, footAnchor, hairAssetKey, hexToRgb, recolorMap, spriteScale } from '@/engine/visualV3';
+import PaperDoll from '@/components/game/PaperDoll';
 import { EquilibrioState, equilibrioVerdict, equilibrioZone, gearForShells, newEquilibrio, startPose, stepEquilibrio } from '@/engine/equilibrio';
 
 interface Props {
@@ -666,12 +667,8 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         <div className="rounded-2xl border border-cyan-500/40 p-3 space-y-3 text-[11px]">
           <p className="text-xs font-black">🎨 Personalizar jogador/time — desbloqueio jogando 🐚, sem venda de item real</p>
           <div className="flex items-center gap-3">
-            <div aria-label="Prévia do jogador" className="relative w-24 h-32 rounded-2xl shrink-0 overflow-hidden" style={{ background: `linear-gradient(180deg,#7dd3fc 45%, ${scenarioById(custom.scenarioId).ground} 45%)` }}>
-              <div className="absolute left-1/2 top-3 -translate-x-1/2 w-9 h-9 rounded-full" style={{ background: custom.skin }} />
-              <div className="absolute left-1/2 top-2 -translate-x-1/2 w-10 h-5 rounded-t-full" style={{ background: custom.hairColor }} />
-              {custom.beard && <div className="absolute left-1/2 top-8 -translate-x-1/2 w-7 h-4 rounded-b-full" style={{ background: custom.hairColor }} />}
-              <div className="absolute left-1/2 top-12 -translate-x-1/2 w-14 h-12 rounded-md flex items-center justify-center font-black text-white" style={{ background: custom.shirtPattern === 'listras' ? `repeating-linear-gradient(90deg, ${custom.shirtColor} 0 8px, #fff 8px 16px)` : custom.shirtPattern === 'faixa' ? `linear-gradient(135deg, ${custom.shirtColor} 55%, #facc15 55% 72%, ${custom.shirtColor} 72%)` : custom.shirtPattern === 'metade' ? `linear-gradient(90deg, ${custom.shirtColor} 50%, #f8fafc 50%)` : custom.shirtColor }}>{custom.number}</div>
-              <div className="absolute left-1/2 top-24 -translate-x-1/2 w-12 h-5 rounded-sm" style={{ background: custom.shortsColor }} />
+            <div className="relative w-24 h-48 rounded-2xl shrink-0 overflow-hidden" style={{ background: `linear-gradient(180deg,#7dd3fc 55%, ${scenarioById(custom.scenarioId).ground} 55%)` }}>
+              <PaperDoll custom={custom} className="absolute inset-0 w-full h-full" />
               <div className="absolute bottom-1 left-2 text-lg">⚽</div>
               <div className="absolute bottom-1 right-1 text-sm" style={{ color: custom.flagColor }}>🚩</div>
             </div>

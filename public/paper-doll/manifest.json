@@ -1,0 +1,454 @@
+{
+ "canvas": {
+  "width": 512,
+  "height": 1024,
+  "align": [
+   0,
+   0
+  ]
+ },
+ "order": [
+  "skin",
+  "tattoo",
+  "socks",
+  "boots",
+  "shorts",
+  "shirt",
+  "shirtPattern",
+  "details",
+  "face",
+  "eyes",
+  "beard",
+  "hairRoot",
+  "hair"
+ ],
+ "tint": {
+  "mode": "multiply",
+  "note": "rgb = cinza/255 * cor; sombra grayscale preservada"
+ },
+ "tattoo": {
+  "mode": "multiply",
+  "alpha": 0.85,
+  "anchors": {
+   "braco": [
+    414,
+    640
+   ],
+   "pescoco": [
+    184,
+    356
+   ],
+   "perna": [
+    178,
+    850
+   ]
+  }
+ },
+ "eyes": {
+  "open": "eyes-open",
+  "closed": "eyes-closed",
+  "centerY": 207
+ },
+ "breath": {
+  "periodMs": 3400,
+  "headLiftPx": 3,
+  "scaleY": 0.004,
+  "anchorY": 988
+ },
+ "blink": {
+  "periodMs": 3600,
+  "closedMs": 130
+ },
+ "parts": {
+  "skin": {
+   "file": "/paper-doll/skin.webp",
+   "bbox": [
+    74,
+    110,
+    439,
+    973
+   ],
+   "bytes": 4628
+  },
+  "shirt": {
+   "file": "/paper-doll/shirt.webp",
+   "bbox": [
+    68,
+    358,
+    445,
+    644
+   ],
+   "bytes": 2166
+  },
+  "shorts": {
+   "file": "/paper-doll/shorts.webp",
+   "bbox": [
+    130,
+    617,
+    383,
+    744
+   ],
+   "bytes": 1496
+  },
+  "socks": {
+   "file": "/paper-doll/socks.webp",
+   "bbox": [
+    142,
+    815,
+    370,
+    973
+   ],
+   "bytes": 1636
+  },
+  "boots": {
+   "file": "/paper-doll/boots.webp",
+   "bbox": [
+    118,
+    936,
+    405,
+    989
+   ],
+   "bytes": 1538
+  },
+  "details": {
+   "file": "/paper-doll/details.webp",
+   "bbox": [
+    81,
+    391,
+    432,
+    975
+   ],
+   "bytes": 4036
+  },
+  "eyes-open": {
+   "file": "/paper-doll/eyes-open.webp",
+   "bbox": [
+    175,
+    169,
+    338,
+    246
+   ],
+   "bytes": 3466
+  },
+  "eyes-closed": {
+   "file": "/paper-doll/eyes-closed.webp",
+   "bbox": [
+    175,
+    215,
+    338,
+    242
+   ],
+   "bytes": 1490
+  },
+  "face": {
+   "file": "/paper-doll/face.webp",
+   "bbox": [
+    171,
+    142,
+    338,
+    325
+   ],
+   "bytes": 2134
+  },
+  "shirt-pattern-faixa": {
+   "file": "/paper-doll/shirt-pattern-faixa.webp",
+   "bbox": [
+    140,
+    513,
+    373,
+    564
+   ],
+   "bytes": 1154
+  },
+  "shirt-pattern-listras": {
+   "file": "/paper-doll/shirt-pattern-listras.webp",
+   "bbox": [
+    148,
+    385,
+    365,
+    644
+   ],
+   "bytes": 1256
+  },
+  "shirt-pattern-metade": {
+   "file": "/paper-doll/shirt-pattern-metade.webp",
+   "bbox": [
+    256,
+    385,
+    379,
+    644
+   ],
+   "bytes": 1172
+  },
+  "hair-curto": {
+   "file": "/paper-doll/hair-curto.webp",
+   "bbox": [
+    134,
+    65,
+    380,
+    236
+   ],
+   "bytes": 16440
+  },
+  "hair-fade": {
+   "file": "/paper-doll/hair-fade.webp",
+   "bbox": [
+    131,
+    55,
+    383,
+    272
+   ],
+   "bytes": 17352
+  },
+  "hair-cacheado": {
+   "file": "/paper-doll/hair-cacheado.webp",
+   "bbox": [
+    113,
+    37,
+    400,
+    179
+   ],
+   "bytes": 16110
+  },
+  "hair-platinado": {
+   "file": "/paper-doll/hair-platinado.webp",
+   "bbox": [
+    131,
+    41,
+    383,
+    272
+   ],
+   "bytes": 21216
+  },
+  "hair-platinado-root": {
+   "file": "/paper-doll/hair-platinado-root.webp",
+   "bbox": [
+    144,
+    135,
+    366,
+    189
+   ],
+   "bytes": 8066
+  },
+  "hair-moicano": {
+   "file": "/paper-doll/hair-moicano.webp",
+   "bbox": [
+    140,
+    0,
+    376,
+    236
+   ],
+   "bytes": 13922
+  },
+  "hair-coque": {
+   "file": "/paper-doll/hair-coque.webp",
+   "bbox": [
+    134,
+    0,
+    380,
+    236
+   ],
+   "bytes": 19584
+  },
+  "hair-tranca": {
+   "file": "/paper-doll/hair-tranca.webp",
+   "bbox": [
+    134,
+    65,
+    424,
+    514
+   ],
+   "bytes": 32292
+  },
+  "hair-tranca-nago": {
+   "file": "/paper-doll/hair-tranca-nago.webp",
+   "bbox": [
+    113,
+    65,
+    403,
+    368
+   ],
+   "bytes": 23768
+  },
+  "hair-dread": {
+   "file": "/paper-doll/hair-dread.webp",
+   "bbox": [
+    72,
+    58,
+    443,
+    507
+   ],
+   "bytes": 47078
+  },
+  "hair-mullet": {
+   "file": "/paper-doll/hair-mullet.webp",
+   "bbox": [
+    93,
+    58,
+    421,
+    493
+   ],
+   "bytes": 26582
+  },
+  "hair-risco": {
+   "file": "/paper-doll/hair-risco.webp",
+   "bbox": [
+    131,
+    55,
+    383,
+    272
+   ],
+   "bytes": 19072
+  },
+  "hair-longo": {
+   "file": "/paper-doll/hair-longo.webp",
+   "bbox": [
+    97,
+    61,
+    417,
+    575
+   ],
+   "bytes": 26172
+  },
+  "hair-careca": {
+   "file": "/paper-doll/hair-careca.webp",
+   "bbox": [
+    182,
+    99,
+    295,
+    141
+   ],
+   "bytes": 5128
+  },
+  "hair-black-power": {
+   "file": "/paper-doll/hair-black-power.webp",
+   "bbox": [
+    113,
+    37,
+    400,
+    179
+   ],
+   "bytes": 16110
+  },
+  "hair-topete": {
+   "file": "/paper-doll/hair-topete.webp",
+   "bbox": [
+    131,
+    38,
+    383,
+    275
+   ],
+   "bytes": 18514
+  },
+  "hair-raspado": {
+   "file": "/paper-doll/hair-raspado.webp",
+   "bbox": [
+    140,
+    75,
+    376,
+    231
+   ],
+   "bytes": 8214
+  },
+  "hair-franja": {
+   "file": "/paper-doll/hair-franja.webp",
+   "bbox": [
+    134,
+    65,
+    380,
+    236
+   ],
+   "bytes": 15596
+  },
+  "beard-aparada": {
+   "file": "/paper-doll/beard-aparada.webp",
+   "bbox": [
+    157,
+    254,
+    359,
+    382
+   ],
+   "bytes": 15002
+  },
+  "beard-cheia": {
+   "file": "/paper-doll/beard-cheia.webp",
+   "bbox": [
+    157,
+    251,
+    359,
+    382
+   ],
+   "bytes": 13934
+  },
+  "beard-cavanhaque": {
+   "file": "/paper-doll/beard-cavanhaque.webp",
+   "bbox": [
+    201,
+    251,
+    315,
+    385
+   ],
+   "bytes": 10618
+  },
+  "beard-bigode": {
+   "file": "/paper-doll/beard-bigode.webp",
+   "bbox": [
+    192,
+    247,
+    322,
+    304
+   ],
+   "bytes": 6702
+  },
+  "beard-costeletas": {
+   "file": "/paper-doll/beard-costeletas.webp",
+   "bbox": [
+    147,
+    206,
+    366,
+    382
+   ],
+   "bytes": 16494
+  },
+  "beard-sombreada": {
+   "file": "/paper-doll/beard-sombreada.webp",
+   "bbox": [
+    157,
+    254,
+    356,
+    382
+   ],
+   "bytes": 9690
+  },
+  "tattoo-braco": {
+   "file": "/paper-doll/tattoo-braco.webp",
+   "bbox": [
+    383,
+    588,
+    446,
+    693
+   ],
+   "bytes": 1590
+  },
+  "tattoo-pescoco": {
+   "file": "/paper-doll/tattoo-pescoco.webp",
+   "bbox": [
+    148,
+    322,
+    221,
+    391
+   ],
+   "bytes": 1408
+  },
+  "tattoo-perna": {
+   "file": "/paper-doll/tattoo-perna.webp",
+   "bbox": [
+    138,
+    816,
+    219,
+    901
+   ],
+   "bytes": 1634
+  }
+ }
+}
