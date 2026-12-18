@@ -1,73 +1,180 @@
 'use client';
 
-// Quick-start reel -> jogar: espera a hidratação do save (localStorage) antes
-// de decidir, pra nunca sobrescrever uma carreira existente. Com save, só
-// continua; sem save, cria a carreira rápida padrão como visitante (sem
-// cadastro) e cai direto no dashboard.
+// Tela de entrada do /jogar: a pessoa ESCOLHE — continuar, criar outra
+// carreira (jogador/treinador, slot próprio) ou freestyle rápido.
+// Nada sobrescreve sem confirmação; slot atual salva antes de trocar.
 
-import React, { useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
 import { decideQuickStart } from '@/lib/quickStart';
+import {
+  SaveSlotMeta, activateSlot, flushPersistStorage, listSlotMetas,
+  prepareEmptySlot, readActiveSlot, saveFileName, serializeSaveFile,
+  snapshotCurrentToSlot, summarizeSave,
+} from '@/store/saveFile';
 
 export function QuickStartClient() {
   const router = useRouter();
-  const startedRef = useRef(false);
+  const [ready, setReady] = useState(false);
+  const [slots, setSlots] = useState<(SaveSlotMeta | null)[]>([null, null, null]);
+  const [activeSlot, setActiveSlot] = useState(1);
+  const [confirmNew, setConfirmNew] = useState<{ slot: number; mode: 'player' | 'manager' } | null>(null);
+  const [hasCareer, setHasCareer] = useState(false);
+  const [summaryLabel, setSummaryLabel] = useState('');
+
+  const refresh = useCallback(() => {
+    const state = useGameStore.getState();
+    const career = Boolean(state.playerProfile || state.managerProfile);
+    setHasCareer(career);
+    const active = readActiveSlot(localStorage);
+    setActiveSlot(active);
+    if (career) {
+      const summary = summarizeSave(state as unknown as Record<string, unknown>);
+      setSummaryLabel(`${summary.name} • ${summary.modeLabel} • ${summary.clubName} • ${summary.seasonYear}, semana ${summary.currentWeek}`);
+      flushPersistStorage();
+      snapshotCurrentToSlot(localStorage, active, summary);
+    }
+    setSlots(listSlotMetas(localStorage));
+    setReady(true);
+  }, []);
 
   useEffect(() => {
-    let cancelled = false;
-    let unsubscribe: (() => void) | undefined;
+    if (useGameStore.persist.hasHydrated()) { refresh(); return; }
+    const unsub = useGameStore.persist.onFinishHydration(() => { unsub(); refresh(); });
+    return unsub;
+  }, [refresh]);
 
-    const run = () => {
-      if (cancelled || startedRef.current) return;
-      startedRef.current = true;
+  const snapshotActive = () => {
+    flushPersistStorage();
+    const state = useGameStore.getState();
+    if (state.playerProfile || state.managerProfile) {
+      snapshotCurrentToSlot(localStorage, activeSlot, summarizeSave(state as unknown as Record<string, unknown>));
+    }
+  };
+
+  const switchSlot = (slot: number) => {
+    if (slot === activeSlot) { router.push('/dashboard'); return; }
+    snapshotActive();
+    if (activateSlot(localStorage, slot)) window.location.href = '/dashboard';
+  };
+
+  const startNew = (slot: number, mode: 'player' | 'manager') => {
+    if (slot !== activeSlot) snapshotActive();
+    prepareEmptySlot(localStorage, slot);
+    window.location.href = mode === 'manager' ? '/new-career?mode=manager' : '/new-career';
+  };
+
+  const quickFreestyle = () => {
+    if (!hasCareer) {
       const state = useGameStore.getState();
       const decision = decideQuickStart(state);
       if (decision.action === 'create') {
         state.setGuestMode(true);
         state.startPlayerCareer(decision.params);
       }
-      router.replace('/dashboard');
-    };
-
-    if (useGameStore.persist.hasHydrated()) {
-      run();
-    } else {
-      unsubscribe = useGameStore.persist.onFinishHydration(() => {
-        unsubscribe?.();
-        run();
-      });
     }
+    router.push('/dashboard?treino=freestyle');
+  };
 
-    return () => {
-      cancelled = true;
-      unsubscribe?.();
-    };
-  }, [router]);
+  const exportBackup = () => {
+    const blob = new Blob([serializeSaveFile(useGameStore.getState() as unknown as Record<string, unknown>)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = saveFileName('bola-na-rede-carreira'); a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  if (!ready) {
+    return (
+      <main className="min-h-screen flex items-center justify-center bg-background text-foreground px-4">
+        <div className="text-center space-y-4 max-w-sm w-full" role="status" aria-live="polite">
+          <div className="w-10 h-10 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
+          <p className="text-sm font-black uppercase tracking-wider">Aquecendo no gramado…</p>
+          <div className="h-2 rounded-full bg-secondary overflow-hidden">
+            <div className="h-full w-2/3 bg-emerald-500 animate-pulse" />
+          </div>
+          <p className="text-xs text-muted-foreground font-semibold">Lendo sua carreira salva neste aparelho.</p>
+        </div>
+      </main>
+    );
+  }
+
+  const emptySlot = slots.findIndex((s) => !s) + 1;
+  const newCareer = (mode: 'player' | 'manager') =>
+    emptySlot > 0 ? startNew(emptySlot, mode) : setConfirmNew({ slot: activeSlot, mode });
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background text-foreground px-4">
-      <div className="text-center space-y-4 max-w-sm">
-        <div className="w-10 h-10 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin mx-auto" />
-        <p className="text-sm font-black uppercase tracking-wider">Entrando em campo…</p>
-        <p className="text-xs text-muted-foreground font-semibold">
-          Sem cadastro: se você já tem carreira salva neste aparelho, ela continua de onde parou.
-        </p>
-        <div className="flex flex-col gap-2 pt-2">
-          <Link
-            href="/new-career"
-            className="text-xs font-bold text-emerald-400 underline underline-offset-4"
-          >
-            Prefiro criar meu jogador do meu jeito
-          </Link>
-          <Link
-            href="/entrar"
-            className="text-xs font-bold text-muted-foreground underline underline-offset-4"
-          >
-            Já tenho conta
-          </Link>
+    <main className="min-h-screen bg-background text-foreground px-4 py-10">
+      <div className="max-w-md mx-auto space-y-5">
+        <header className="text-center space-y-1">
+          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-400">Bola na Rede: Carreira</p>
+          <h1 className="font-display text-3xl font-black">Como você quer jogar?</h1>
+        </header>
+
+        {hasCareer && (
+          <button type="button" onClick={() => router.push('/dashboard')}
+            className="w-full rounded-2xl bg-emerald-500 text-emerald-950 p-4 text-left font-black min-h-[56px]">
+            ▶ Continuar carreira
+            <span className="block text-xs font-bold opacity-80">{summaryLabel}</span>
+          </button>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <button type="button" onClick={() => newCareer('player')}
+            className="rounded-2xl bg-card border border-border p-4 font-black min-h-[56px]">⚽ Nova carreira<br /><span className="text-xs text-muted-foreground">Modo Jogador</span></button>
+          <button type="button" onClick={() => newCareer('manager')}
+            className="rounded-2xl bg-card border border-border p-4 font-black min-h-[56px]">📋 Novo treinador<br /><span className="text-xs text-muted-foreground">Modo Treinador</span></button>
         </div>
+
+        <button type="button" onClick={quickFreestyle}
+          className="w-full rounded-2xl bg-card border border-amber-500/40 p-4 font-black min-h-[56px]">
+          🔥 Jornada / Freestyle rápido
+          <span className="block text-xs font-bold text-muted-foreground">Circuito, X1, altinha e campeonato de skills</span>
+        </button>
+
+        <section aria-label="Slots de carreira" className="space-y-2">
+          <h2 className="text-xs font-black uppercase tracking-wider text-muted-foreground">Suas carreiras neste aparelho</h2>
+          {slots.map((meta, i) => {
+            const slot = i + 1;
+            return (
+              <div key={slot} className="flex items-center gap-3 rounded-2xl bg-card border border-border p-3">
+                <div className="flex-1 min-w-0">
+                  <p className="font-black text-sm truncate">Slot {slot}{slot === activeSlot && hasCareer ? ' • atual' : ''}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {meta ? `${meta.name} • ${meta.modeLabel} • ${meta.clubName}${meta.seasonYear ? ` • ${meta.seasonYear} sem. ${meta.currentWeek}` : ''}` : 'Vazio'}
+                  </p>
+                </div>
+                {meta && slot !== activeSlot && (
+                  <button type="button" onClick={() => switchSlot(slot)}
+                    className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Jogar</button>
+                )}
+                {meta && (
+                  <button type="button" onClick={() => setConfirmNew({ slot, mode: 'player' })}
+                    className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
+                )}
+              </div>
+            );
+          })}
+        </section>
+
+        {confirmNew && (
+          <div role="alertdialog" aria-label="Confirmar sobrescrever slot" className="rounded-2xl border border-amber-500/50 bg-card p-4 space-y-3">
+            <p className="font-black text-sm">Sobrescrever o slot {confirmNew.slot}?</p>
+            <p className="text-xs text-muted-foreground font-semibold">A carreira desse slot sai do aparelho. Exporta o backup antes se quiser guardar.</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={exportBackup} className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Exportar backup</button>
+              <button type="button" onClick={() => startNew(confirmNew.slot, confirmNew.mode)}
+                className="rounded-xl bg-amber-500 text-amber-950 font-black text-xs px-3 min-h-[44px]">Sobrescrever e criar</button>
+              <button type="button" onClick={() => setConfirmNew(null)} className="rounded-xl font-black text-xs px-3 min-h-[44px]">Cancelar</button>
+            </div>
+          </div>
+        )}
+
+        <p className="text-center text-xs font-bold text-muted-foreground">
+          <Link href="/entrar" className="underline underline-offset-4">Já tenho conta</Link>
+        </p>
       </div>
     </main>
   );

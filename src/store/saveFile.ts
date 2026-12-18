@@ -56,7 +56,68 @@ export function stripTransientState(state: UnknownRecord): UnknownRecord {
     if ((TRANSIENT_KEYS as readonly string[]).includes(key)) continue;
     clean[key] = value;
   }
-  return clean;
+  return slimDuplicatedFixtures(clean);
+}
+
+/**
+ * O save tinha os jogos TRIPLICADOS: allFixtures (9,2 MB jogado) +
+ * leagues[].fixtures (7,3 MB) + sub20/copa fixtures. Persistir só
+ * allFixtures e reconstruir as cópias na leitura (migrate) corta ~9 MB
+ * do JSON — descomprimir/parse no celular era o "Aquecendo" eterno.
+ * Detalhe de jogo alheio (artilheiro/cartão/nota de 466 clubes) também
+ * sai: placar e vencedor ficam, topScorers já guarda a artilharia.
+ */
+function slimDuplicatedFixtures(state: UnknownRecord): UnknownRecord {
+  const out = { ...state };
+  const profile = (isPlainRecord(out.playerProfile) ? out.playerProfile
+    : isPlainRecord(out.managerProfile) ? out.managerProfile : undefined) as
+    | { clubId?: string } | undefined;
+  const userClubId = profile?.clubId;
+  if (Array.isArray(out.allFixtures)) {
+    out.allFixtures = out.allFixtures.map((f) => {
+      if (!isPlainRecord(f) || !f.isPlayed) return f;
+      if (userClubId && (f.homeClubId === userClubId || f.awayClubId === userClubId)) return f;
+      const { scorers, cards, offsides, ratings, ...rest } = f;
+      void scorers; void cards; void offsides; void ratings;
+      return rest;
+    });
+  }
+  if (isPlainRecord(out.leagues)) {
+    const leagues: UnknownRecord = {};
+    for (const [key, league] of Object.entries(out.leagues)) {
+      leagues[key] = isPlainRecord(league) && Array.isArray(league.fixtures) ? { ...league, fixtures: [] } : league;
+    }
+    out.leagues = leagues;
+  }
+  if (isPlainRecord(out.copaDoBrasil)) out.copaDoBrasil = { ...out.copaDoBrasil, fixtures: [] };
+  if (isPlainRecord(out.sub20Tournament)) out.sub20Tournament = { ...out.sub20Tournament, fixtures: [] };
+  return out;
+}
+
+/** Reconstrói leagues/copa/sub20 fixtures a partir de allFixtures. */
+export function rebuildDuplicatedFixtures(state: UnknownRecord): UnknownRecord {
+  const fixtures = Array.isArray(state.allFixtures) ? state.allFixtures.filter(isPlainRecord) : [];
+  if (!fixtures.length) return state;
+  const out = { ...state };
+  if (isPlainRecord(out.leagues)) {
+    const leagues: UnknownRecord = {};
+    for (const [key, league] of Object.entries(out.leagues)) {
+      if (!isPlainRecord(league)) { leagues[key] = league; continue; }
+      const existing = Array.isArray(league.fixtures) ? league.fixtures : null;
+      leagues[key] = !existing || existing.length ? league : {
+        ...league,
+        fixtures: fixtures.filter((f) => f.division === league.division && f.competition !== 'copa_brasil' && f.competition !== 'sub_20'),
+      };
+    }
+    out.leagues = leagues;
+  }
+  if (isPlainRecord(out.copaDoBrasil) && !(Array.isArray(out.copaDoBrasil.fixtures) && out.copaDoBrasil.fixtures.length)) {
+    out.copaDoBrasil = { ...out.copaDoBrasil, fixtures: fixtures.filter((f) => f.competition === 'copa_brasil') };
+  }
+  if (isPlainRecord(out.sub20Tournament) && !(Array.isArray(out.sub20Tournament.fixtures) && out.sub20Tournament.fixtures.length)) {
+    out.sub20Tournament = { ...out.sub20Tournament, fixtures: fixtures.filter((f) => f.competition === 'sub_20') };
+  }
+  return out;
 }
 
 /**
@@ -178,7 +239,7 @@ export function migratePersistedState(persistedState: unknown, version: number):
     }
   }
 
-  return migrated;
+  return rebuildDuplicatedFixtures(migrated);
 }
 
 // ---------------------------------------------------------------------------
@@ -247,7 +308,12 @@ export function createCompressedPersistStorage(getStorage: () => StorageLike) {
       // congelava o celular. Junta rajadas e grava 800ms depois do último set.
       pendingPersist = { write: () => stringStorage.setItem(name, JSON.stringify(value)) };
       if (persistTimer) clearTimeout(persistTimer);
-      persistTimer = setTimeout(() => { persistTimer = null; flushPersistStorage(); }, 800);
+      persistTimer = setTimeout(() => {
+        persistTimer = null;
+        const idle = typeof window !== 'undefined' ? (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback : undefined;
+        if (idle) idle(() => flushPersistStorage(), { timeout: 2000 });
+        else flushPersistStorage();
+      }, 800);
     },
     removeItem: (name: string): void => {
       stringStorage.removeItem(name);
@@ -504,4 +570,67 @@ export function buildReplacementState(current: UnknownRecord, imported: UnknownR
     if (!(key in imported)) replacement[key] = undefined;
   }
   return { ...replacement, ...stripTransientState(imported) };
+}
+
+// ---------------------------------------------------------------------------
+// Slots de carreira (3): cada slot guarda a cópia crua do persist + meta
+// leve (nome/modo/clube/semana) p/ tela de entrada não descomprimir tudo.
+// Trocar de slot = copiar cru p/ chave principal e recarregar; o save
+// atual nunca é apagado sem antes ir p/ o slot dele.
+// ---------------------------------------------------------------------------
+export const SAVE_SLOT_COUNT = 3;
+export const saveSlotKey = (slot: number) => `bola-na-rede-slot-${slot}`;
+export const saveSlotMetaKey = (slot: number) => `bola-na-rede-slot-${slot}-meta`;
+export const ACTIVE_SLOT_KEY = 'bola-na-rede-active-slot';
+
+export interface SaveSlotMeta extends SaveSummary { slot: number; updatedAt: string }
+
+export function readActiveSlot(storage: StorageLike): number {
+  const n = Number(storage.getItem(ACTIVE_SLOT_KEY));
+  return n >= 1 && n <= SAVE_SLOT_COUNT ? n : 1;
+}
+
+export function readSlotMeta(storage: StorageLike, slot: number): SaveSlotMeta | null {
+  try {
+    const raw = storage.getItem(saveSlotMetaKey(slot));
+    if (!raw) return storage.getItem(saveSlotKey(slot))
+      ? { slot, name: 'Carreira salva', modeLabel: '', clubName: '', seasonYear: 0, currentWeek: 0, updatedAt: '' }
+      : null;
+    const meta = JSON.parse(raw) as SaveSlotMeta;
+    return { ...meta, slot };
+  } catch { return null; }
+}
+
+export function listSlotMetas(storage: StorageLike): (SaveSlotMeta | null)[] {
+  return Array.from({ length: SAVE_SLOT_COUNT }, (_, i) => readSlotMeta(storage, i + 1));
+}
+
+/** Copia o save principal atual p/ o slot (com meta). Retorna false sem save. */
+export function snapshotCurrentToSlot(storage: StorageLike, slot: number, summary: SaveSummary): boolean {
+  const raw = storage.getItem(SAVE_STORAGE_KEY);
+  if (!raw) return false;
+  try {
+    storage.setItem(saveSlotKey(slot), raw);
+    storage.setItem(saveSlotMetaKey(slot), JSON.stringify({ ...summary, slot, updatedAt: new Date().toISOString() }));
+    return true;
+  } catch { return false; }
+}
+
+/** Ativa um slot existente na chave principal. Quem chama recarrega a página. */
+export function activateSlot(storage: StorageLike, slot: number): boolean {
+  const raw = storage.getItem(saveSlotKey(slot));
+  if (!raw) return false;
+  try {
+    storage.setItem(SAVE_STORAGE_KEY, raw);
+    storage.setItem(ACTIVE_SLOT_KEY, String(slot));
+    return true;
+  } catch { return false; }
+}
+
+/** Prepara slot p/ carreira nova: limpa principal e marca ativo. */
+export function prepareEmptySlot(storage: StorageLike, slot: number): void {
+  storage.removeItem(SAVE_STORAGE_KEY);
+  storage.removeItem(saveSlotKey(slot));
+  storage.removeItem(saveSlotMetaKey(slot));
+  storage.setItem(ACTIVE_SLOT_KEY, String(slot));
 }

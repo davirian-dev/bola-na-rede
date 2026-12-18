@@ -146,7 +146,7 @@ export default function DashboardPage() {
   const seasonRivalry = useGameStore((s) => s.seasonRivalry);
   const tieredAchievements = useGameStore((s) => s.tieredAchievements);
   const setTrainingSecondaryPosition = useGameStore((s) => s.setTrainingSecondaryPosition);
-  const fullState = useGameStore();
+  const trophies = useGameStore((s) => s.trophies);
 
   const mounted = useIsMounted();
   const [activeTab, setActiveTab] = useState<'overview' | 'roster' | 'table' | 'life'>('overview');
@@ -182,6 +182,8 @@ export default function DashboardPage() {
   const [lifestyleFeedback, setLifestyleFeedback] = useState<{ message: string; success: boolean } | null>(null);
   const [transferFeedback, setTransferFeedback] = useState<string | null>(null);
   const [trainingFeedback, setTrainingFeedback] = useState<string | null>(null);
+  const initRanRef = React.useRef(false);
+  const freestyleOpenedRef = React.useRef(false);
 
   // Treino em minigame: limite semanal de ganhos, sem gol de carreira.
   const handleTrainingResult = (params: Parameters<typeof applyMinigameResult>[0]) => {
@@ -219,24 +221,26 @@ export default function DashboardPage() {
   useEffect(() => {
     if (!mounted) return;
     
-    // Verifica se já existe um save persistido no localStorage para evitar expulsão acidental antes da hidratação do Zustand
-    let hasStoredSave = false;
-    if (typeof window !== 'undefined') {
-      try {
-        const raw = localStorage.getItem('bola-na-rede-storage');
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.state?.playerProfile || parsed?.state?.managerProfile) {
-            hasStoredSave = true;
-          }
-        }
-      } catch {}
-    }
+    // Save é comprimido (LZ:): JSON.parse aqui sempre falhava e ainda
+    // custava. Existência da chave basta; hidratação manda no perfil.
+    const hasStoredSave = typeof window !== 'undefined'
+      && Boolean(localStorage.getItem('bola-na-rede-storage'));
 
     if (!playerProfile && !managerProfile && !hasStoredSave) {
-      router.push('/new-career');
-    } else {
+      router.push('/jogar');
+    } else if (!initRanRef.current) {
+      // initDatabaseIfEmpty varre 466 elencos (~0,6s): uma vez por visita,
+      // não a cada troca de perfil.
+      initRanRef.current = true;
       initDatabaseIfEmpty();
+    }
+    // Freestyle rápido da tela de entrada: /dashboard?treino=freestyle
+    if (typeof window !== 'undefined'
+      && new URLSearchParams(window.location.search).get('treino') === 'freestyle'
+      && !freestyleOpenedRef.current) {
+      freestyleOpenedRef.current = true;
+      setTrainingType('freestyle');
+      setIsTrainingModalOpen(true);
     }
   }, [mounted, playerProfile, managerProfile, router, initDatabaseIfEmpty]);
 
@@ -2773,13 +2777,13 @@ export default function DashboardPage() {
                         Hall da Fama & Pontuação
                       </span>
                       <span className="text-xs font-bold text-muted-foreground">
-                        {calculateCareerScore(fullState).rankTitle}
+                        {calculateCareerScore({ mode, playerProfile, managerProfile, trophies } as never).rankTitle}
                       </span>
                     </div>
 
                     <div className="flex items-baseline gap-2 mt-3">
                       <span className="font-display text-4xl font-black text-amber-400">
-                        {calculateCareerScore(fullState).totalPoints}
+                        {calculateCareerScore({ mode, playerProfile, managerProfile, trophies } as never).totalPoints}
                       </span>
                       <span className="text-xs text-muted-foreground uppercase font-bold">
                         Pontos Acumulados

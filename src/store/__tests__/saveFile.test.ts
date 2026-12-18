@@ -8,7 +8,9 @@ import {
   migratePersistedState,
   parseSaveFile,
   serializeSaveFile,
+  stripTransientState,
   type StorageLike,
+  activateSlot, listSlotMetas, prepareEmptySlot, readActiveSlot, rebuildDuplicatedFixtures, snapshotCurrentToSlot,
 } from '../saveFile';
 
 /** Save no formato atual em produção (persist v0, sem versionamento). */
@@ -319,5 +321,36 @@ describe('persist com debounce', () => {
       flushPersistStorage();
       expect(storage.getItem('k')).toEqual({ state: { i: 99 }, version: SAVE_VERSION });
     } finally { vi.useRealTimers(); }
+  });
+});
+
+describe('save enxuto + slots', () => {
+  it('strip corta fixtures duplicadas e detalhe alheio; migrate reconstrói', () => {
+    const fixture = { id: 'f1', week: 1, competition: 'serie_d', division: 'D', homeClubId: 'a', awayClubId: 'b', isPlayed: true, homeGoals: 2, awayGoals: 1, scorers: [{ playerId: 'x' }] };
+    const state = {
+      mode: 'player', playerProfile: { name: 'Davi', clubId: 'a' },
+      allFixtures: [fixture, { ...fixture, id: 'f2', homeClubId: 'c', awayClubId: 'd' }],
+      leagues: { D: { id: 'd', name: 'D', division: 'D', fixtures: [fixture] } },
+      copaDoBrasil: { fixtures: [] }, sub20Tournament: { fixtures: [] },
+    } as never;
+    const slim = stripTransientState(state) as never as { allFixtures: Record<string, unknown>[]; leagues: { D: { fixtures: unknown[] } } };
+    expect(slim.leagues.D.fixtures).toEqual([]);
+    expect(slim.allFixtures[0].scorers).toBeTruthy(); // jogo do usuário mantém detalhe
+    expect(slim.allFixtures[1].scorers).toBeUndefined(); // alheio enxuto
+    const back = rebuildDuplicatedFixtures(slim as never) as never as { leagues: { D: { fixtures: unknown[] } } };
+    expect(back.leagues.D.fixtures).toHaveLength(2);
+  });
+
+  it('slots: snapshot, ativar e preparar vazio sem perder o outro', () => {
+    const data = new Map<string, string>([['bola-na-rede-storage', 'LZ:save1']]);
+    const storage: StorageLike = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { data.set(k, v); }, removeItem: (k) => { data.delete(k); } };
+    const summary = { name: 'Davi', modeLabel: 'Modo Jogador', clubName: 'Águia', seasonYear: 2026, currentWeek: 5 };
+    expect(snapshotCurrentToSlot(storage, 1, summary)).toBe(true);
+    expect(listSlotMetas(storage)[0]?.name).toBe('Davi');
+    prepareEmptySlot(storage, 2);
+    expect(readActiveSlot(storage)).toBe(2);
+    expect(data.get('bola-na-rede-storage')).toBeUndefined();
+    expect(activateSlot(storage, 1)).toBe(true);
+    expect(data.get('bola-na-rede-storage')).toBe('LZ:save1');
   });
 });

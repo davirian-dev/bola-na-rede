@@ -92,7 +92,8 @@ export default function NewCareerPage() {
   // Controle de Etapa e Modal Pro
   const [step, setStep] = useState<1 | 2>(1);
   const [playerSubStep, setPlayerSubStep] = useState<'profile' | 'playstyle_club'>('profile');
-  const [chosenMode, setChosenMode] = useState<'player' | 'manager'>('player');
+  const [chosenMode, setChosenMode] = useState<'player' | 'manager'>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'manager' ? 'manager' : 'player');
   const [isProModalOpen, setIsProModalOpen] = useState(false);
   // Confirmação antes de sobrescrever uma carreira já salva neste aparelho.
   const [overwriteConfirm, setOverwriteConfirm] = useState<string | null>(null);
