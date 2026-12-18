@@ -254,7 +254,7 @@ export default function PontuacaoPage() {
               </h3>
               <div className="space-y-1.5 text-xs font-bold">
                 {[
-                  { name: '🌟 Bola de Ouro (Melhor do Mundo)', pts: '+10 pts' },
+                  { name: '🌟 Melhor Jogador do Mundo', pts: '+10 pts' },
                   { name: '⚽ Artilheiro do Campeonato', pts: '+5 pts' },
                   { name: '👟 Líder em Assistências (Garçom)', pts: '+4 pts' },
                   { name: '🧤 Luva de Ouro (Melhor Goleiro)', pts: '+5 pts' },

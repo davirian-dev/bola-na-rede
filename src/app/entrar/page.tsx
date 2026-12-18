@@ -457,13 +457,13 @@ export default function LandingAuthPage() {
         <div className="grid grid-cols-3 gap-4 mt-8 w-full max-w-lg text-center">
           <div className="p-3 rounded-xl bg-card/60 border border-border backdrop-blur">
             <Trophy className="w-5 h-5 text-amber-500 mx-auto mb-1" />
-            <span className="text-xs font-bold block text-foreground">76 Clubes</span>
-            <span className="text-[10px] text-muted-foreground">Séries A a D</span>
+            <span className="text-xs font-bold block text-foreground">425 Times</span>
+            <span className="text-[10px] text-muted-foreground">Brasileirão A a D + Copinha</span>
           </div>
           <div className="p-3 rounded-xl bg-card/60 border border-border backdrop-blur">
             <Users className="w-5 h-5 text-emerald-500 mx-auto mb-1" />
-            <span className="text-xs font-bold block text-foreground">2 Modos</span>
-            <span className="text-[10px] text-muted-foreground">Jogador & Técnico</span>
+            <span className="text-xs font-bold block text-foreground">10 Posições</span>
+            <span className="text-[10px] text-muted-foreground">Goleiro ao centroavante</span>
           </div>
           <div className="p-3 rounded-xl bg-card/60 border border-border backdrop-blur">
             <ShieldCheck className="w-5 h-5 text-sky-400 mx-auto mb-1" />
@@ -522,7 +522,7 @@ export default function LandingAuthPage() {
               Hall da Fama & Recordes
             </h4>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Sistema oficial de pontuação baseado em títulos (Séries A a D, Copas e Mundiais), prêmios Bola de Ouro, artilharias e patrimônio acumulado.
+              Sistema oficial de pontuação baseado em títulos (Séries A a D, Copas e Mundiais), Melhor do Mundo, Time do Ano, Chuteira e Luva de Ouro e vitrine de troféus.
             </p>
           </div>
         </div>
@@ -554,12 +554,12 @@ export default function LandingAuthPage() {
               </thead>
               <tbody className="divide-y divide-border/60">
                 <tr>
-                  <td className="py-3 px-3 font-semibold text-foreground">76 Clubes Reais (Séries A, B, C e D)</td>
+                  <td className="py-3 px-3 font-semibold text-foreground">425 Times e Seleções (Brasileirão A, B, C e D + Copinha)</td>
                   <td className="py-3 px-3 text-center text-emerald-500 font-black">✓ Incluso</td>
                   <td className="py-3 px-3 text-center text-emerald-500 font-black bg-amber-500/5">✓ Incluso</td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-semibold text-foreground">Modo Jogador Completo + Minigames 2D</td>
+                  <td className="py-3 px-3 font-semibold text-foreground">Modo Jogador Completo, 10 Posições + Freestyle/X1</td>
                   <td className="py-3 px-3 text-center text-emerald-500 font-black">✓ Incluso</td>
                   <td className="py-3 px-3 text-center text-emerald-500 font-black bg-amber-500/5">✓ Incluso</td>
                 </tr>
@@ -590,10 +590,10 @@ export default function LandingAuthPage() {
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-semibold text-foreground">Sincronização em Nuvem & Hall da Fama</td>
-                  <td className="py-3 px-3 text-center text-muted-foreground">Local no Navegador</td>
+                  <td className="py-3 px-3 font-semibold text-foreground">Carreiras Salvas & Hall da Fama</td>
+                  <td className="py-3 px-3 text-center text-muted-foreground">3 slots neste aparelho + backup</td>
                   <td className="py-3 px-3 text-center text-emerald-500 font-black bg-amber-500/5">
-                    Selo VIP + Nuvem Multi-Dispositivo
+                    Selo VIP no Hall da Fama
                   </td>
                 </tr>
               </tbody>

@@ -50,8 +50,8 @@ const PRO_FEATURES = [
   },
   {
     icon: <Trophy className="w-4 h-4 text-amber-400" />,
-    title: 'Hall da Fama VIP e Saves Ilimitados',
-    desc: 'Salve quantas carreiras quiser na nuvem via Supabase e dispute o topo do ranking.',
+    title: 'Hall da Fama VIP',
+    desc: 'Selo VIP no Hall da Fama e disputa pelo topo do ranking. Suas carreiras ficam neste aparelho, com backup exportável.',
   },
   {
     icon: <Flame className="w-4 h-4 text-rose-400" />,

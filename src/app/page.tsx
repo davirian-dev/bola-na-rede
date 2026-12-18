@@ -9,13 +9,13 @@ import { QuickPlayRedirect } from '@/components/layout/QuickPlayRedirect';
 export const metadata: Metadata = {
   title: 'Bola na Rede: Carreira | Simulador de Futebol Brasileiro',
   description:
-    'Modo Jogador (Sub-20 ao estrelato) e Modo Treinador com base brasileira. 76 clubes, Séries A a D, direto no navegador.',
+    'Da rua e da base Sub-20 à Europa: 425 times e seleções, Brasileirão A a D + Copinha, 10 posições, freestyle e X1. Grátis, sem cadastro, direto no navegador.',
   alternates: {
     canonical: 'https://bolanarede.davirian.live/',
   },
   openGraph: {
     title: 'Bola na Rede: Carreira | Simulador de Futebol',
-    description: 'Comece na base Sub-20 ou comande um clube da Série D até a glória nacional!',
+    description: '425 times e seleções, 10 posições, partida inteira ou momentos decisivos, Time do Ano e vitrine de troféus. Grátis pra começar.',
     url: 'https://bolanarede.davirian.live/',
     siteName: 'Bola na Rede: Carreira',
     images: [
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'Bola na Rede: Carreira | Simulador de Futebol',
-    description: 'Comece na base Sub-20 ou comande um clube da Série D até a glória nacional!',
+    description: '425 times e seleções, 10 posições, partida inteira ou momentos decisivos, Time do Ano e vitrine de troféus. Grátis pra começar.',
     images: ['/images/og-image.webp'],
   },
 };

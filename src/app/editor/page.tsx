@@ -57,7 +57,7 @@ export default function EditorPage() {
       likes: 740,
       version: 'v1.8',
       badge: '⚡ Atualizado',
-      description: 'Potenciais refinados para os jovens de 16 a 19 anos da base de todos os 76 clubes do país.',
+      description: 'Potenciais refinados para os jovens de 16 a 19 anos da base dos clubes brasileiros das Séries A a D.',
     },
     {
       id: 'pack-lendas-classicos',

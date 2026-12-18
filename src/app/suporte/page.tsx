@@ -171,7 +171,7 @@ export default function SuportePage() {
                 </h3>
                 <div className="space-y-2 text-xs text-zinc-400 leading-relaxed">
                   <p><strong>Quanto tempo demora o Pix?</strong><br />Hoje a ativação é manual: envie o comprovante no WhatsApp e aguarde a conferência e a liberação combinadas na conversa. O pagamento automático ainda está em breve.</p>
-                  <p><strong>Perco meus itens se trocar de celular?</strong><br />Se sua conta estiver sincronizada na nuvem com o Supabase, seus itens e saves permanecem intactos.</p>
+                  <p><strong>Perco meus itens se trocar de celular?</strong><br />Suas carreiras ficam salvas neste aparelho (3 slots). Antes de trocar de celular, exporte o backup da carreira e importe no aparelho novo.</p>
                 </div>
               </div>
 

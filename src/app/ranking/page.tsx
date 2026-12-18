@@ -202,7 +202,7 @@ export default function RankingPage() {
             Rankings & Premiações Oficiais
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
-            A consagração máxima do esporte: Melhor Jogador do Mundo, Melhor Treinador, Time do Ano, Ranking Oficial dos 76 Clubes e a Árvore de Habilidades Épicas desbloqueadas por glórias históricas.
+            A consagração máxima do esporte: Melhor Jogador do Mundo, Melhor Treinador, Time do Ano, Ranking Oficial de Clubes e a Árvore de Habilidades Épicas desbloqueadas por glórias históricas.
           </p>
         </div>
 
