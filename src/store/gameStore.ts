@@ -81,7 +81,7 @@ import { getPlayStyleGoldById } from '@/data/playStylesSeed';
 import { calculateMarketValue, calculateOverall } from '@/lib/calculations';
 import { generateAnnualCalendar } from '@/engine/calendar';
 import { simulateWeekMatches } from '@/engine/quickSim';
-import { applyMissionXp, nextAverageRating, progressPlayerAttributes } from '@/engine/progression';
+import { applyMissionXp, nextAverageRating, progressPlayerAttributes, rollMatchInjury } from '@/engine/progression';
 import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, weeklyClubFinances } from '@/engine/managerEngine';
 import { evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
 import { isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
@@ -104,6 +104,7 @@ import type { DecisionPause, DecisionSimResult } from '@/types/game';
 import { generateWeeklyNews } from '@/engine/newsGenerator';
 import { checkRecordNews } from '@/engine/realRecords';
 import { processSeasonEnd } from '@/engine/seasonEnd';
+import { buildHeirInheritance, legacyManagerOffers } from '@/engine/heirLegacy';
 import { calculateCareerScore } from '@/engine/scoringEngine';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { OFFICIAL_BOOTS_CATALOG, getBootById } from '@/data/boots';
@@ -126,6 +127,7 @@ import {
   resolveStartingClub,
   signingBonusFor,
   sponsorWeeklyIncome,
+  weeklyLivingCost,
   TRAINING_SKILL_TO_ATTRIBUTE,
   TRAINING_WEEKLY_GAIN_LIMIT,
   FREESTYLE_REWARD_SCORE,
@@ -166,6 +168,8 @@ interface GameStoreActions {
     legendArchetype?: LegendArchetypeId;
   }) => void;
 
+  continueAsHeir: (childName?: string) => { success: boolean; message: string };
+  continueAsManager: (clubId?: string) => { success: boolean; message: string };
   startManagerCareer: (params: {
     name: string;
     age: number;
@@ -425,6 +429,7 @@ async function runLongSimulation(
   if (seasonSkipRunning) return { summary: null, decision: null };
   const startState = get();
   if (!startState.playerProfile && !startState.managerProfile) return { summary: null, decision: null };
+  if (startState.mode === 'player' && startState.playerProfile?.retired) return { summary: null, decision: null };
 
   // Decisão já esperando: não simula nada por cima dela.
   if (mode === 'decision') {
@@ -687,7 +692,7 @@ export const useGameStore = create<GameStore>()(
         const needsGlobalUpgrade = !state.clubs?.['inter_miami'] || !state.clubs?.['al_nassr'] || !state.leagues?.['MLS'];
         const hasLegacyDuplicates = hasLegacyDuplicateClubs(state.clubs);
         const hasGenericAthletes = Object.values(state.clubs || {}).some((c) =>
-          c.roster?.some((p) => p.name && (p.name.startsWith('Atleta ') || /^Atleta [A-Z]{2,5} \d+$/i.test(p.name)))
+          (c.roster?.some((p) => p.name && (p.name.startsWith('Atleta ') || /^Atleta [A-Z]{2,5} \d+$/i.test(p.name) || p.name.includes(' undefined'))) || c.youthRoster?.some((p) => p.name?.includes(' undefined')))
         );
         const hasUnderleveledEuro = ['rma', 'mci', 'bar', 'liv', 'ars'].some((id) =>
           state.clubs?.[id]?.roster?.some((p) => !p.id.includes('-star-') && !p.id.startsWith('player-user-') && p.overall < 70)
@@ -1550,6 +1555,7 @@ export const useGameStore = create<GameStore>()(
             overall: athleteOverall,
             weeklyWage: isPlayerMode ? currentWage : 0,
             currentClubId,
+            reputation: state.playerProfile?.reputation,
           });
           return interest.interested;
         });
@@ -2033,6 +2039,140 @@ export const useGameStore = create<GameStore>()(
           ...freshCareerReset(initialNews),
           lastSavedAt: new Date().toISOString(),
         });
+      },
+
+
+      continueAsHeir: (childName) => {
+        const state = get();
+        const parent = state.playerProfile;
+        if (!parent?.retired) return { success: false, message: 'Só depois de aposentar.' };
+        const club = state.clubs[parent.clubId];
+        if (!club) return { success: false, message: 'Clube não encontrado.' };
+        const heir = buildHeirInheritance(parent, state.trophies.length);
+        const name = (childName || '').trim() || heir.suggestedName;
+        const attrs = { ...parent.attributes };
+        // Filho nasce jovem: base 16 anos + genes nos atributos fortes do pai.
+        (Object.keys(attrs) as (keyof typeof attrs)[]).forEach((k) => {
+          const v = attrs[k] as number | undefined;
+          if (typeof v === 'number') (attrs as Record<string, number>)[k] = Math.max(38, Math.min(72, Math.round(48 + (v - 55) * 0.35)));
+        });
+        Object.entries(heir.attributeBoosts).forEach(([k, boost]) => {
+          const cur = (attrs as Record<string, number | undefined>)[k];
+          if (typeof cur === 'number') (attrs as Record<string, number>)[k] = Math.min(78, cur + (boost || 0));
+        });
+        const overall = calculateOverall(parent.position, attrs);
+        const childProfile: PlayerCareerProfile = {
+          ...parent,
+          id: `player-heir-${Date.now()}`,
+          name,
+          nickname: name.split(' ')[0],
+          age: heir.age,
+          isYouthTeam: true,
+          attributes: attrs,
+          overall,
+          potential: heir.potential,
+          energy: 100, morale: 85,
+          weeklyWage: 1200,
+          bankBalance: heir.inheritedMoney,
+          reputation: heir.startingReputation,
+          relationshipFans: Math.min(90, 45 + heir.startingReputation / 2),
+          stats: { matchesPlayed: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: 6 },
+          careerStats: { matchesPlayed: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: 0 },
+          positionStats: emptyPositionStats(),
+          trainingProgress: {},
+          overallHistory: [],
+          sponsors: [], staff: {},
+          isInjured: false, injuryWeeks: 0, careerInjuries: 0,
+          retired: false, retiredAge: undefined,
+          squadStatus: 'reserve', starterContention: 50,
+          careerRecords: { hatTricks: 0, derbyPlayed: 0, derbyWins: 0, invincibleStreak: 0, bestInvincibleStreak: 0, promotedToSenior: false },
+          nationalTeam: { status: 'none', caps: 0, goals: 0, assists: 0, trophies: [] },
+        };
+        const childAsPlayer: Player = {
+          id: childProfile.id, name, nickname: childProfile.nickname, age: heir.age,
+          position: parent.position, attributes: attrs, overall, potential: heir.potential,
+          energy: 100, morale: 85, marketValue: 800000, wage: 1200, contractWeeks: 96,
+          isYouth: true, jerseyNumber: parent.jerseyNumber,
+          stats: { goals: 0, assists: 0, matches: 0, averageRating: 6 },
+        };
+        set({
+          mode: 'player',
+          generation: (state.generation || 1) + 1,
+          playerProfile: childProfile,
+          clubs: { ...state.clubs, [club.id]: {
+            ...club,
+            roster: (club.roster || []).filter((pl) => pl.id !== parent.id),
+            youthRoster: [childAsPlayer, ...(club.youthRoster || []).filter((pl) => pl.id !== parent.id)],
+          } },
+          newsFeed: [{
+            id: `news-heir-${Date.now()}`, week: state.currentWeek, seasonYear: state.seasonYear,
+            category: 'destaque' as const,
+            headline: `Dinastia ${heir.surname}: ${name}, filho de ${parent.name}, entra na base do ${club.name}!`,
+            body: `${heir.legacyLabel}. Genes, fama e estrutura herdados — agora é provar em campo.`,
+            clubId: club.id,
+          }, ...state.newsFeed].slice(0, 40),
+          lastSavedAt: new Date().toISOString(),
+        });
+        if (!state.isGuest) get().syncWithSupabase();
+        return { success: true, message: `${name} assumiu o lugar na base do ${club.name}.` };
+      },
+
+      continueAsManager: (clubId) => {
+        const state = get();
+        const parent = state.playerProfile;
+        if (!parent?.retired) return { success: false, message: 'Só depois de aposentar.' };
+        const offers = legacyManagerOffers(parent, state.trophies.length, state.clubs);
+        const offer = offers.find((o) => o.clubId === clubId) || offers[0];
+        const club = offer ? state.clubs[offer.clubId] : undefined;
+        if (!club) return { success: false, message: 'Nenhuma oferta de técnico pelo legado atual.' };
+        const legacyRep = Math.max(35, Math.min(92, Math.round(parent.reputation * 0.75 + state.trophies.length * 4 + Math.max(0, parent.overall - 65))));
+        const managerProfile: ManagerCareerProfile = {
+          id: `mgr-legacy-${Date.now()}`,
+          name: parent.name,
+          age: parent.age,
+          archetype: 'motivator',
+          philosophy: 'balanced',
+          formation: club.tactics?.formation || '4-3-3',
+          clubId: club.id,
+          careerLength: 12,
+          matchSimSystem: parent.matchSimSystem,
+          reputation: legacyRep,
+          boardConfidence: Math.min(95, 70 + state.trophies.length * 3),
+          fansConfidence: Math.min(96, 65 + parent.reputation / 3),
+          boardTrust: Math.min(95, 70 + state.trophies.length * 3),
+          fanApproval: Math.min(96, 65 + parent.reputation / 3),
+          squadMorale: 75,
+          mediaReputation: legacyRep,
+          tacticalFamiliarity: 55,
+          tacticalPoints: 100,
+          entrosamento: 65,
+          scoutingLevel: 1,
+          medicalLevel: 1,
+          stats: { matchesPlayed: 0, wins: 0, draws: 0, losses: 0, titlesWon: 0 },
+          financeLedger: emptyFinanceLedger(state.seasonYear),
+          boardObjective: boardObjectiveFor(club).label,
+          careerRecords: { derbyPlayed: 0, derbyWins: 0, invincibleStreak: 0, bestInvincibleStreak: 0 },
+          avatar: parent.avatar,
+        };
+        set({
+          mode: 'manager',
+          managerProfile,
+          playerProfile: undefined,
+          clubs: { ...state.clubs, [club.id]: {
+            ...club,
+            roster: (club.roster || []).filter((pl) => pl.id !== parent.id),
+          } },
+          newsFeed: [{
+            id: `news-mgr-legacy-${Date.now()}`, week: state.currentWeek, seasonYear: state.seasonYear,
+            category: 'destaque' as const,
+            headline: `${parent.name} pendura as chuteiras e assume o ${club.name} como treinador!`,
+            body: `${offer.reason}. O legado de ${state.trophies.length} título(s) pesou na escolha da diretoria.`,
+            clubId: club.id,
+          }, ...state.newsFeed].slice(0, 40),
+          lastSavedAt: new Date().toISOString(),
+        });
+        if (!state.isGuest) get().syncWithSupabase();
+        return { success: true, message: `Você assumiu o ${club.name} como treinador.` };
       },
 
       startManagerCareer: ({ 
@@ -2773,6 +2913,7 @@ export const useGameStore = create<GameStore>()(
 
       advanceWeek: (customUserMatchResult?: CustomUserMatchResult, options?: { silent?: boolean; decisionSim?: boolean }) => {
         const state = get();
+        if (state.mode === 'player' && state.playerProfile?.retired) return;
         // silent = simulação da temporada inteira: sem modal a cada rodada,
         // sem coletiva/dilema novo e sem sync a cada semana (só no fim).
         // decisionSim = simular até a próxima decisão: entrevista de jogo
@@ -2911,10 +3052,12 @@ export const useGameStore = create<GameStore>()(
 
         if (updatedPlayerProfile) {
           // Verifica se o clube do atleta jogou nesta semana (profissional ou base)
-          const userClubMatch = thisWeekFixtures.find((f) => 
+          const userClubFixture = thisWeekFixtures.find((f) =>
             (f.homeClubId === updatedPlayerProfile?.clubId || f.awayClubId === updatedPlayerProfile?.clubId) &&
             (updatedPlayerProfile?.isYouthTeam ? f.isYouth || f.competition === 'sub_20' : !f.isYouth)
           );
+          // Lesionado não entra em campo: o clube joga, mas o jogo não conta p/ ele.
+          const userClubMatch = updatedPlayerProfile.isInjured ? undefined : userClubFixture;
 
           const userRating = userClubMatch?.ratings?.[updatedPlayerProfile.id];
 
@@ -3041,7 +3184,7 @@ export const useGameStore = create<GameStore>()(
             updatedEnergy = Math.min(100, updatedEnergy + 12);
           }
 
-          const netWeeklyEarnings = effectiveWeeklyWage + sponsorIncome - staffWeeklyCost;
+          const netWeeklyEarnings = effectiveWeeklyWage + sponsorIncome - staffWeeklyCost - weeklyLivingCost(effectiveWeeklyWage);
 
           // Progressão da Disputa pela Vaga (Reserva -> Titular -> Estrela)
           let currentContention = updatedPlayerProfile.starterContention ?? 50;
@@ -3092,8 +3235,20 @@ export const useGameStore = create<GameStore>()(
             updatedEnergy = Math.max(10, updatedEnergy - 5);
           }
 
+          // Lesão também no caminho simulado (antes só no modal interativo:
+          // 0 lesões em 21 temporadas simuladas).
+          const injuryWeeksNew = userClubMatch && !prog.updatedProfile.isInjured
+            ? rollMatchInjury(prog.updatedProfile.age, Math.random(), Math.random())
+            : null;
           updatedPlayerProfile = {
             ...prog.updatedProfile,
+            ...(injuryWeeksNew
+              ? {
+                  isInjured: true,
+                  injuryWeeks: injuryWeeksNew,
+                  careerInjuries: (prog.updatedProfile.careerInjuries ?? 0) + 1,
+                }
+              : {}),
             squadStatus: currentSquadStatus,
             starterContention: currentContention,
             happiness: currentHappiness,
@@ -3437,6 +3592,7 @@ export const useGameStore = create<GameStore>()(
                   overall: updatedPlayerProfile.overall,
                   weeklyWage: updatedPlayerProfile.weeklyWage,
                   currentClubId: updatedPlayerProfile.clubId,
+                  reputation: updatedPlayerProfile.reputation,
                 }).interested
               : false;
             if (scoutClub && scoutInterest && !cooldownActive && isTransferWindowOpen(nextWeek)) {

@@ -23,6 +23,17 @@ export const TRAINING_FOCUS_ATTRIBUTES: Record<Exclude<TrainingFocus, 'rest'>, A
 
 const FOCUS_WEIGHTS = [1.2, 1.0, 0.7];
 
+/** Chance de lesão por partida jogada (simulada ou não): sobe com a idade. */
+export function matchInjuryChance(age: number): number {
+  return Math.min(0.06, 0.02 + Math.max(0, age - 30) * 0.004);
+}
+
+/** Rola lesão da partida: null = saiu inteiro; senão semanas de DM (1–6). */
+export function rollMatchInjury(age: number, roll: number, severityRoll: number): number | null {
+  if (roll >= matchInjuryChance(age)) return null;
+  return 1 + Math.floor(Math.min(0.999, Math.max(0, severityRoll)) * 6);
+}
+
 /** Curva por idade: jovem evolui rápido, auge mantém, veterano quase para. */
 export function baseGrowthForAge(age: number): number {
   // Calibrado por simulação de temporada: curva antiga dava +21 OVR/ano
@@ -31,9 +42,9 @@ export function baseGrowthForAge(age: number): number {
   if (age <= 21) return 0.22;
   if (age <= 25) return 0.15;
   if (age <= 28) return 0.1;
-  if (age <= 31) return 0.06;
-  if (age <= 34) return 0.03;
-  return 0.01;
+  if (age <= 31) return 0.05;
+  if (age <= 34) return 0.015;
+  return 0;
 }
 
 /**
@@ -137,9 +148,16 @@ export function progressPlayerAttributes(
   const isGoalkeeper = profile.position === 'GOL';
 
   let baseGrowth = baseGrowthForAge(profile.age);
-  if (lastMatchRating !== undefined && lastMatchRating >= 8.5) baseGrowth += 0.3;
-  else if (lastMatchRating !== undefined && lastMatchRating >= 7.5) baseGrowth += 0.18;
-  else if (lastMatchRating !== undefined && lastMatchRating < 5.5) baseGrowth *= 0.6;
+  // Performance manda: nota alta acelera, nota baixa trava a evolução.
+  if (lastMatchRating !== undefined && lastMatchRating >= 8.5) baseGrowth += 0.45;
+  else if (lastMatchRating !== undefined && lastMatchRating >= 7.5) baseGrowth += 0.25;
+  else if (lastMatchRating !== undefined && lastMatchRating >= 6.5) baseGrowth += 0.05;
+  else if (lastMatchRating !== undefined && lastMatchRating < 5.5) baseGrowth *= 0.35;
+  else if (lastMatchRating !== undefined && lastMatchRating < 6.5) baseGrowth *= 0.7;
+  // Veterano não volta a evoluir como jovem nem com nota alta.
+  if (profile.age >= 35) baseGrowth *= 0.08;
+  else if (profile.age >= 32) baseGrowth *= 0.22;
+  else if (profile.age >= 30) baseGrowth *= 0.55;
   baseGrowth *= 1 + Math.max(0, Math.min(0.15, options?.legendCardBonus || 0));
   // Pacote da posição: treinar no foco recomendado rende 15% a mais.
   baseGrowth *= trainingFocusMultiplier(profile.position, focus);
@@ -178,12 +196,17 @@ export function progressPlayerAttributes(
 
   // Declínio do veterano também fracionário e determinístico (sem sorteio):
   // ritmo/físico perdem ~1 ponto a cada 4–5 semanas depois dos 32.
-  if (profile.age >= 32) {
-    const decline = profile.age >= 35 ? 0.3 : 0.2;
-    for (const attr of ['pace', 'physical'] as AttributeKey[]) {
+  if (profile.age >= 30) {
+    // Declínio veterano de verdade: físico primeiro, técnica depois.
+    const decline = profile.age >= 35 ? 0.38 : profile.age >= 32 ? 0.24 : 0.1;
+    const declineAttrs: AttributeKey[] = profile.age >= 32
+      ? ['pace', 'physical', 'dribbling', 'attacking', 'defending']
+      : ['pace', 'physical'];
+    for (const attr of declineAttrs) {
+      const rate = attr === 'pace' || attr === 'physical' ? decline : decline * 0.7;
       if (attrs[attr] === undefined) continue;
       const key = `${attr}Decline`;
-      const total = (progress[key] || 0) + decline;
+      const total = (progress[key] || 0) + rate;
       const whole = Math.floor(total + 1e-9);
       if (whole > 0) {
         (attrs as unknown as Record<string, number | undefined>)[attr] = Math.max(30, (attrs[attr] as number) - whole);

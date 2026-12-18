@@ -221,4 +221,14 @@ describe('migração de save legado', () => {
     const migrated = applyRealWorldData(withCustom);
     expect(migrated['meu_clube_custom']?.name).toBe('Meu Clube Custom');
   });
+
+  it('nenhum jogador procedural nasce com nome quebrado (undefined)', () => {
+    const broken: string[] = [];
+    Object.values(buildWorld()).forEach((c) => {
+      [...(c.roster || []), ...(c.youthRoster || [])].forEach((pl) => {
+        if (!pl.name || pl.name.includes('undefined')) broken.push(`${c.id}:${pl.name}`);
+      });
+    });
+    expect(broken).toEqual([]);
+  });
 });

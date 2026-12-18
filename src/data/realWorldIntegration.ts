@@ -152,12 +152,12 @@ function fillRoster(clubId: string, short: string, reputation: number, real: Pla
     // divisão de cima (antes rep-12: C≈54, D≈47 contra B≈71). Promovido
     // continua mais fraco, mas compete: C≈61, D≈58.
     const rating = Math.max(48, Math.min(84, Math.round(34 + reputation * 0.41) + (h % 9) - 4));
-    roster.push(makePlayer(clubId, 100 + i, `${FIRST[h % FIRST.length]} ${LAST[(h >> 5) % LAST.length]}`, pos, 19 + (h % 15), rating));
+    roster.push(makePlayer(clubId, 100 + i, `${FIRST[h % FIRST.length]} ${LAST[(h >>> 5) % LAST.length]}`, pos, 19 + (h % 15), rating));
     i++;
   }
   while (roster.length < 18) {
     const h = hash(clubId + 'extra' + roster.length);
-    roster.push(makePlayer(clubId, 200 + roster.length, `${FIRST[h % FIRST.length]} ${LAST[(h >> 5) % LAST.length]}`, 'MC', 20 + (h % 12), Math.max(48, Math.round(32 + reputation * 0.41))));
+    roster.push(makePlayer(clubId, 200 + roster.length, `${FIRST[h % FIRST.length]} ${LAST[(h >>> 5) % LAST.length]}`, 'MC', 20 + (h % 12), Math.max(48, Math.round(32 + reputation * 0.41))));
   }
   void short;
   return organizeRosterForFormation(roster.slice(0, 18), '4-3-3');
@@ -166,7 +166,7 @@ function fillRoster(clubId: string, short: string, reputation: number, real: Pla
 function youthRoster(clubId: string, reputation: number): Player[] {
   return YOUTH_POSITIONS.map((pos, i) => {
     const h = hash(clubId + 'y' + i);
-    return makePlayer(clubId, i, `${FIRST[h % FIRST.length]} ${LAST[(h >> 4) % LAST.length]}`, pos, 16 + (h % 5), Math.max(44, Math.min(72, Math.round(30 + reputation * 0.34) + (h % 8))), true);
+    return makePlayer(clubId, i, `${FIRST[h % FIRST.length]} ${LAST[(h >>> 4) % LAST.length]}`, pos, 16 + (h % 5), Math.max(44, Math.min(72, Math.round(30 + reputation * 0.34) + (h % 8))), true);
   });
 }
 

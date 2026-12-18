@@ -725,7 +725,7 @@ export function applyRosterPatch2026(clubs: Record<string, Club>): Record<string
 
     // Auto-cura de qualquer nome genérico residual do tipo "Atleta [CLUBE] [NUMERO]"
     roster = roster.map((p, idx) => {
-      if (p.name && (p.name.startsWith('Atleta ') || /^Atleta [A-Z]{2,5} \d+$/i.test(p.name))) {
+      if (p.name && (p.name.startsWith('Atleta ') || /^Atleta [A-Z]{2,5} \d+$/i.test(p.name) || p.name.includes(' undefined') || p.name.startsWith('undefined '))) {
         const fn = realFirstNames[(club.name.charCodeAt(0) + idx) % realFirstNames.length];
         const ln = realLastNames[(club.name.charCodeAt(1) + idx * 3) % realLastNames.length];
         return {

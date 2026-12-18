@@ -764,6 +764,14 @@ export function retirementChance(params: { age: number; overall: number; injurie
   chance -= Math.min(0.1, params.titles * 0.02);
   return Math.max(0, Math.min(0.97, chance));
 }
+/** Decisão na virada de temporada: só veterano aposenta (32+), rolando a chance do motor. */
+export function shouldRetireAfterSeason(
+  params: { age: number; overall: number; injuries: number; titles: number },
+  roll: number,
+): boolean {
+  if (params.age < 32) return false;
+  return roll < retirementChance(params);
+}
 export function retirementFarewell(name: string, titles: number, goals: number): { title: string; text: string; nextChapter: string } {
   return {
     title: `Despedida de ${name} 👋`,

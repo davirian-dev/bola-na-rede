@@ -43,6 +43,7 @@ import { AvatarDisplay } from '@/components/game/AvatarDisplay';
 import { AvatarCreatorModal } from '@/components/game/AvatarCreatorModal';
 import { DilemmaModal } from '@/components/game/DilemmaModal';
 import { TrophyRoomModal } from '@/components/game/TrophyRoomModal';
+import { RetirementLegacy } from '@/components/game/RetirementLegacy';
 import { VIPStadiumWeatherModal } from '@/components/game/VIPStadiumWeatherModal';
 import { QuickTutorial } from '@/components/onboarding/QuickTutorial';
 import { CareerCardGenerator } from '@/components/share/CareerCardGenerator';
@@ -363,6 +364,7 @@ export default function DashboardPage() {
         <DesktopSidebar />
 
         <main className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 pt-4 pb-28 md:py-8 md:pb-8 max-w-6xl mx-auto w-full space-y-5">
+          {mode === 'player' && playerProfile?.retired && <RetirementLegacy />}
           {mode === 'manager' && managerProfile?.dismissed && (
             <div className="p-4 rounded-2xl bg-red-500/10 border-2 border-red-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>

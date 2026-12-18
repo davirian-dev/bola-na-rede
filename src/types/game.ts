@@ -550,6 +550,9 @@ export interface PlayerCareerProfile {
   avatar?: CharacterAvatar;
   isInjured?: boolean;           // Se está lesionado no departamento médico
   injuryWeeks?: number;          // Semanas restantes de recuperação
+  careerInjuries?: number;       // Lesões acumuladas na carreira (pesa na aposentadoria)
+  retired?: boolean;             // Aposentado na virada de temporada: carreira encerrada
+  retiredAge?: number;           // Idade em que pendurou as chuteiras
   titles?: Record<string, number>; // Contagem de títulos conquistados por ID de troféu
   secondaryPositions?: Position[]; // Posições secundárias já dominadas (sem penalidade)
   positionAdaptability?: Partial<Record<Position, number>>; // 0 a 100% de adaptação em posições em treino

@@ -132,7 +132,7 @@ export interface TransferInterest {
  */
 export function checkClubInterest(
   club: Club,
-  athlete: { overall: number; weeklyWage: number; currentClubId?: string }
+  athlete: { overall: number; weeklyWage: number; currentClubId?: string; reputation?: number }
 ): TransferInterest {
   if (club.isNationalTeam || club.division === 'SELECOES') {
     return { interested: false, reason: 'Seleção nacional não contrata por sondagem.' };
@@ -140,7 +140,7 @@ export function checkClubInterest(
   if (athlete.currentClubId && club.id === athlete.currentClubId) {
     return { interested: false, reason: 'Clube atual.' };
   }
-  const minOverall = clubMinOverallForInterest(club);
+  const minOverall = clubMinOverallForInterest(club) - Math.min(6, Math.floor(Math.max(0, (athlete.reputation ?? 0) - 40) / 10)); // fama/legado abre portas
   if (athlete.overall < minOverall) {
     return {
       interested: false,
@@ -333,4 +333,34 @@ export function resolveStartingClub(
   if (requested && isClubAllowedForPlan(requested, planTier)) return requested;
   const allowed = Object.values(clubs).filter((c) => isClubAllowedForPlan(c, planTier));
   return allowed.find((c) => c.division === 'D') || allowed[0] || requested;
+}
+
+// ------------------------------------------------------------------------------
+// Salário justo, renegociação e custo de vida (simulação de carreira)
+// ------------------------------------------------------------------------------
+const DIVISION_BASE_WAGE: Record<number, number> = { 1: 2500, 2: 6000, 3: 18000, 4: 60000, 5: 150000 };
+const DIVISION_BENCH_OVR: Record<number, number> = { 1: 62, 2: 68, 3: 74, 4: 80, 5: 86 };
+
+/** Salário semanal justo por OVR + divisão + reputação (teto do clube). */
+export function fairWeeklyWage(input: { overall: number; division: Division; reputation?: number; isYouthTeam?: boolean }): number {
+  if (input.isYouthTeam) return 1200;
+  const rank = divisionRank(input.division);
+  const base = DIVISION_BASE_WAGE[rank] ?? 18000;
+  const bench = DIVISION_BENCH_OVR[rank] ?? 74;
+  const ovrFactor = Math.exp((input.overall - bench) / 12);
+  const repFactor = 0.8 + Math.max(0, Math.min(100, input.reputation ?? 40)) / 250;
+  return Math.max(800, Math.min(clubWageCap({ division: input.division }), Math.round(base * ovrFactor * repFactor)));
+}
+
+/** Renegociação na virada: anda 65% rumo ao justo se a diferença passa de 10%. */
+export function renegotiateWage(current: number, input: Parameters<typeof fairWeeklyWage>[0]): { wage: number; changed: boolean } {
+  const fair = fairWeeklyWage(input);
+  if (Math.abs(fair - current) <= Math.max(300, current * 0.1)) return { wage: current, changed: false };
+  const wage = Math.round(current + (fair - current) * 0.65);
+  return { wage, changed: wage !== current };
+}
+
+/** Custo de vida semanal: base + 35% do salário (banco não só sobe). */
+export function weeklyLivingCost(weeklyWage: number): number {
+  return Math.round(600 + Math.max(0, weeklyWage) * 0.35);
 }

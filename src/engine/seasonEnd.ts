@@ -14,6 +14,8 @@ import { calculateSeasonAwards, updateClubRankings, checkAndUnlockEpicSkills } f
 import { emptyFinanceLedger } from './managerEngine';
 import { buildTeamOfYear } from './teamOfYear';
 import { emptyPositionStats } from './positionPacks';
+import { retirementFarewell, shouldRetireAfterSeason } from './freestyle';
+import { renegotiateWage } from './economyRules';
 
 export interface SeasonSummaryResult {
   nextState: Partial<GameState>;
@@ -247,6 +249,7 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
   // 7. Envelhece o atleta do usuário e checa Habilidades Épicas
   let updatedPlayerProfile = state.playerProfile;
   let epicSkillNewsText = '';
+  let retirementNews: { headline: string; body: string } | null = null;
 
   if (updatedPlayerProfile) {
     const isTopScorer = updatedPlayerProfile.stats.goals >= 12;
@@ -290,6 +293,48 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
           }
         : updatedPlayerProfile.nationalTeam,
     };
+
+    // Salário renegocia na virada por OVR/divisão/reputação (antes travado).
+    const wageClub = finalClubs[updatedPlayerProfile.clubId];
+    if (wageClub && !updatedPlayerProfile.retired) {
+      const ren = renegotiateWage(updatedPlayerProfile.weeklyWage, {
+        overall: updatedPlayerProfile.overall,
+        division: wageClub.division,
+        reputation: updatedPlayerProfile.reputation,
+        isYouthTeam: updatedPlayerProfile.isYouthTeam,
+      });
+      if (ren.changed) {
+        updatedPlayerProfile = { ...updatedPlayerProfile, weeklyWage: ren.wage };
+        epicSkillNewsText = epicSkillNewsText || `Contrato reajustado: ${updatedPlayerProfile.name} passa a receber R$ ${ren.wage.toLocaleString('pt-BR')}/semana no ${wageClub.name}.`;
+      }
+    }
+
+    // Aposentadoria de verdade (antes careerLength/retirementChance eram
+    // enfeite e a carreira nunca acabava): veterano 32+ rola a chance do
+    // motor na virada, pesando lesão acumulada, OVR e títulos.
+    if (!updatedPlayerProfile.retired && shouldRetireAfterSeason({
+      age: updatedPlayerProfile.age,
+      overall: updatedPlayerProfile.overall,
+      injuries: updatedPlayerProfile.careerInjuries ?? 0,
+      titles: newTrophies.length,
+    }, Math.random())) {
+      const farewell = retirementFarewell(
+        updatedPlayerProfile.name,
+        newTrophies.length,
+        updatedPlayerProfile.careerStats?.goals ?? 0,
+      );
+      updatedPlayerProfile = {
+        ...updatedPlayerProfile,
+        retired: true,
+        retiredAge: updatedPlayerProfile.age,
+        isInjured: false,
+        injuryWeeks: 0,
+      };
+      retirementNews = {
+        headline: farewell.title,
+        body: `${farewell.text} ${farewell.nextChapter} Comece uma nova carreira para seguir jogando.`,
+      };
+    }
 
     if (skillResult.newlyUnlocked.length > 0) {
       epicSkillNewsText = `O craque ${updatedPlayerProfile.name} atingiu feitos lendários e desbloqueou novas Habilidades Épicas em sua árvore de talentos!`;
@@ -367,6 +412,17 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     },
   ];
 
+  if (retirementNews) {
+    awardsNews.unshift({
+      id: `news-retirement-${currentYear}-${Date.now()}`,
+      week: 1,
+      seasonYear: nextYear,
+      category: 'destaque' as const,
+      headline: retirementNews.headline,
+      body: retirementNews.body,
+    });
+  }
+
   if (epicSkillNewsText) {
     awardsNews.push({
       id: `news-epic-skills-${currentYear}-${Date.now() + 2}`,
@@ -385,11 +441,15 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       currentWeek: 1,
       clubs: finalClubs,
       clubRankings: rankingsResult.rankingItems,
-      seasonAwardsHistory: [seasonAwards, ...(state.seasonAwardsHistory || [])],
+      seasonAwardsHistory: [seasonAwards, ...(state.seasonAwardsHistory || [])].slice(0, 10),
       leagues: nextCalendar.leagues,
       copaDoBrasil: nextCalendar.copaDoBrasil,
       sub20Tournament: nextCalendar.sub20Tournament,
       allFixtures: nextCalendar.allFixtures,
+      // Artilharia é da temporada: zera na virada (antes acumulava a carreira).
+      topScorers: Object.fromEntries(
+        Object.keys(state.topScorers || {}).map((k) => [k, []]),
+      ) as unknown as GameState['topScorers'],
       playerProfile: updatedPlayerProfile,
       managerProfile: updatedManagerProfile,
       trophies: newTrophies,
