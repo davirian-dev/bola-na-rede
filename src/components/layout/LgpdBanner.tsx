@@ -30,7 +30,7 @@ export function LgpdBanner() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-2 left-2 right-2 sm:bottom-4 sm:left-6 sm:right-auto sm:max-w-md z-50 bg-slate-900/95 border border-white/15 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md text-[11px] text-slate-300 flex items-center gap-3">
+    <div className="fixed bottom-2 left-2 right-2 sm:bottom-4 sm:left-6 sm:right-auto sm:max-w-md z-40 bg-slate-900/95 border border-white/15 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md text-[11px] text-slate-300 flex items-center gap-3">
       <p className="flex-1 leading-snug">
         Usamos cookies essenciais e métricas para melhorar sua experiência no Bola na Rede. Veja nossa{' '}
         <a href="/privacidade" className="text-emerald-400 underline font-semibold">

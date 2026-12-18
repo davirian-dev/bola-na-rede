@@ -52,7 +52,7 @@ export function TransferOfferModal({ isOpen, onClose }: TransferOfferModalProps)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-card text-foreground border border-emerald-500/40 rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl relative overflow-hidden flex flex-col space-y-5">
+      <div role="dialog" aria-modal="true" aria-label="Proposta de transferência" className="bg-card text-foreground border border-emerald-500/40 rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl relative overflow-x-hidden overflow-y-auto max-h-[92dvh] flex flex-col space-y-5">
         
         {/* Glow decorativo de fundo */}
         <div className="absolute -top-20 -right-20 w-52 h-52 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
@@ -134,6 +134,9 @@ export function TransferOfferModal({ isOpen, onClose }: TransferOfferModalProps)
           <span>Status: <strong className="text-emerald-400">{pendingTransferOffer.roleOffered}</strong></span>
         </div>
 
+        <button type="button" onClick={onClose} className="w-full py-2.5 min-h-[44px] rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer">
+          Decidir depois (a proposta fica no painel)
+        </button>
         {/* Botões de Decisão */}
         <div className="flex items-center gap-3 pt-2">
           <button

@@ -54,7 +54,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   const [scenarioId, setScenarioId] = useState<ScenarioId>('praia-itapua');
   const [percussion, setPercussion] = useState(false);
   const [haptics, setHaptics] = useState(true);
-  const [showTutorial, setShowTutorial] = useState(true);
+  const [showTutorial, setShowTutorial] = useState(() => typeof window === 'undefined' || !window.localStorage.getItem('bnr_freestyle_tutorial_seen'));
   const [showBook, setShowBook] = useState(false);
   const [showCelebrations, setShowCelebrations] = useState(false);
   const [panel, setPanel] = useState<'none' | 'torneio' | 'personalizar' | 'vida' | 'jornada' | 'casa'>('none');
@@ -277,7 +277,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
             if (mode === 'rua') g.score = ruaStyleScore({ trickPoints: g.score, goals: g.goals, bestChain: g.bestChain, specialsUsed: g.specialsUsed, won: g.goals > g.cpuGoals });
             else if (isDuel) g.score += finishDuel(g.goals, g.cpuGoals).bonus;
             const result = finishFreestyle({
-              sessionId: `freestyle-${seed}-${mode}-${run}`,
+              sessionId: `freestyle-${seed}-${mode}-${run}-${gameRef.current.startedAt}`,
               mode, score: g.score, bestChain: g.bestChain, tricks: g.tricks,
               finished: finishedTrack || mode === 'embaixadinha' || mode === 'altinha' || isDuel, cpuScore,
             });
@@ -467,7 +467,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
           <p className="font-black">🎓 Tutorial rápido (10s)</p>
           <p>⏸️ O tempo só corre depois do tutorial. ◀ MOVE conduz • ✨ SKILL desliza truque • varia o truque pra subir combo • na Rua, enche a barra e aperta ESPECIAL • Altinha: toca no ritmo sem deixar cair.</p>
           <div className="flex gap-1.5">
-            <button type="button" onClick={() => setShowTutorial(false)} className="px-3 py-2 rounded-xl bg-cyan-500 text-white font-black cursor-pointer">Entendi, bora jogar</button>
+            <button type="button" onClick={() => { setShowTutorial(false); try { window.localStorage.setItem('bnr_freestyle_tutorial_seen', '1'); } catch { /* segue */ } }} className="px-3 py-2.5 min-h-[44px] rounded-xl bg-cyan-500 text-white font-black cursor-pointer">Entendi, bora jogar</button>
             <button type="button" onClick={() => setHaptics((v) => !v)} className="px-3 py-2 rounded-xl bg-secondary font-black cursor-pointer">{haptics ? '📳 Vibração ON' : '📴 Vibração OFF'}</button>
           </div>
         </div>

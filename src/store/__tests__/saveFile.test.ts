@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   SAVE_VERSION,
   buildReplacementState,
+  createCompressedPersistStorage,
   createCompressedStorage,
+  flushPersistStorage,
   migratePersistedState,
   parseSaveFile,
   serializeSaveFile,
@@ -296,5 +298,26 @@ describe('createCompressedStorage', () => {
   it('sem save gravado devolve null', () => {
     const storage = createCompressedStorage(() => memoryStorage());
     expect(storage.getItem('bola-na-rede-storage')).toBeNull();
+  });
+});
+
+describe('persist com debounce', () => {
+  it('junta rajadas e grava uma vez; flush grava na hora', () => {
+    vi.useFakeTimers();
+    try {
+      const data = new Map<string, string>();
+      const backing: StorageLike = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => { data.set(k, v); }, removeItem: (k) => { data.delete(k); } };
+      let writes = 0;
+      const counting = { ...backing, setItem: (k: string, v: string) => { writes += 1; backing.setItem(k, v); } };
+      const storage = createCompressedPersistStorage(() => counting);
+      for (let i = 0; i < 20; i++) storage.setItem('k', { state: { i }, version: SAVE_VERSION });
+      expect(writes).toBe(0);
+      vi.advanceTimersByTime(800);
+      expect(writes).toBe(1);
+      expect(storage.getItem('k')).toEqual({ state: { i: 19 }, version: SAVE_VERSION });
+      storage.setItem('k', { state: { i: 99 }, version: SAVE_VERSION });
+      flushPersistStorage();
+      expect(storage.getItem('k')).toEqual({ state: { i: 99 }, version: SAVE_VERSION });
+    } finally { vi.useRealTimers(); }
   });
 });

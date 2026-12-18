@@ -212,8 +212,25 @@ export function isPersistPaused(): boolean {
  * JSON.stringify do mundo todo acontecia ANTES do setItem — pausar só a
  * gravação não economizava nada na simulação da temporada.
  */
+let pendingPersist: { write: () => void } | null = null;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+let flushHooked = false;
+/** Força a gravação pendente agora (fim de simulação, troca de tela). */
+export function flushPersistStorage(): void {
+  if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+  const pending = pendingPersist; pendingPersist = null;
+  if (pending && !persistPaused) pending.write();
+}
+
 export function createCompressedPersistStorage(getStorage: () => StorageLike) {
   const stringStorage = createCompressedStorage(getStorage);
+  if (!flushHooked && typeof window !== 'undefined') {
+    flushHooked = true;
+    const flush = () => flushPersistStorage();
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('beforeunload', flush);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+  }
   return {
     getItem: (name: string): { state: unknown; version?: number } | null => {
       const raw = stringStorage.getItem(name);
@@ -226,7 +243,11 @@ export function createCompressedPersistStorage(getStorage: () => StorageLike) {
     },
     setItem: (name: string, value: { state: unknown; version?: number }): void => {
       if (persistPaused) return;
-      stringStorage.setItem(name, JSON.stringify(value));
+      // Coalesce: serializar+comprimir o mundo inteiro (>10 MB) a cada clique
+      // congelava o celular. Junta rajadas e grava 800ms depois do último set.
+      pendingPersist = { write: () => stringStorage.setItem(name, JSON.stringify(value)) };
+      if (persistTimer) clearTimeout(persistTimer);
+      persistTimer = setTimeout(() => { persistTimer = null; flushPersistStorage(); }, 800);
     },
     removeItem: (name: string): void => {
       stringStorage.removeItem(name);

@@ -9,6 +9,7 @@ import {
   SAVE_BACKUP_KEY,
   SAVE_VERSION,
   createCompressedPersistStorage,
+  flushPersistStorage,
   migratePersistedState,
   serializeSaveFile,
   setPersistPaused,
@@ -587,6 +588,7 @@ async function runLongSimulation(
     promotionModalOpen: false,
     lastSavedAt: new Date().toISOString(),
   });
+  flushPersistStorage();
 
   if (!after.isGuest) {
     get().syncWithSupabase();

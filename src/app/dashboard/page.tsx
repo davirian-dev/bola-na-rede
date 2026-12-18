@@ -153,6 +153,7 @@ export default function DashboardPage() {
   const [meetingToast, setMeetingToast] = useState<{ message: string; success: boolean } | null>(null);
   const [isControversyModalOpen, setIsControversyModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
+  const [transferDismissedKey, setTransferDismissedKey] = useState<string | null>(null);
   const [isLiveMatchOpen, setIsLiveMatchOpen] = useState(false);
   const [isShopModalOpen, setIsShopModalOpen] = useState(false);
   const [isTrainingModalOpen, setIsTrainingModalOpen] = useState(false);
@@ -3350,8 +3351,8 @@ export default function DashboardPage() {
 
       {/* Modal de Proposta de Transferência (Mercado da Bola) */}
       <TransferOfferModal
-        isOpen={isTransferModalOpen || !!pendingTransferOffer}
-        onClose={() => setIsTransferModalOpen(false)}
+        isOpen={isTransferModalOpen || (!!pendingTransferOffer && transferDismissedKey !== `${pendingTransferOffer.fromClubId}-${pendingTransferOffer.weeklyWageOffer}`)}
+        onClose={() => { setIsTransferModalOpen(false); if (pendingTransferOffer) setTransferDismissedKey(`${pendingTransferOffer.fromClubId}-${pendingTransferOffer.weeklyWageOffer}`); }}
       />
 
       {/* Modal de Coletiva Polêmica */}

@@ -352,10 +352,10 @@ export function OnlinePvPArena() {
               </div>
 
               <h3 className="font-display text-xl sm:text-2xl font-black text-foreground">
-                Duelo de Bola Parada (X1 PvP)
+                Duelo de Bola Parada (X1 contra a CPU)
               </h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Disputa de 5 cobranças alternadas. Use mira, força e o <strong>novo ponto de impacto com efeito na bola</strong> contra jogadores reais do Brasil!
+                Disputa de 5 cobranças alternadas. Use mira, força e o <strong>novo ponto de impacto com efeito na bola</strong> contra rivais da CPU com Elo — ranking local, sem PvP online por enquanto.
               </p>
             </div>
 
@@ -422,10 +422,10 @@ export function OnlinePvPArena() {
 
           <div className="space-y-1">
             <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 block">
-              Servidor Central Brasil • Supabase Matchmaking
+              Arena X1 • rival da CPU pelo seu Elo local
             </span>
             <h3 className="font-display text-2xl font-black text-foreground">
-              Buscando Adversário na Fila...
+              Sorteando rival da CPU...
             </h3>
             <p className="text-xs text-muted-foreground">
               Tempo de busca: <span className="font-mono text-emerald-400 font-bold">{searchTimer}s</span> • Pareando pelo seu ELO ({onlineStats.elo} Pts)
