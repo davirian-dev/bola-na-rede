@@ -2,6 +2,7 @@
 
 import React, { useId } from 'react';
 import { CharacterAvatar } from '@/types/game';
+import { ChibiCharacter } from '@/components/game/ChibiCharacter';
 
 interface AvatarDisplayProps {
   avatar?: CharacterAvatar;
@@ -10,6 +11,8 @@ interface AvatarDisplayProps {
   clubPrimaryColor?: string;
   clubSecondaryColor?: string;
   className?: string;
+  /** Mostra o chibi 3D animado (fallback: avatar SVG no Básico/outro estilo). */
+  preferChibi?: boolean;
 }
 
 /**
@@ -23,6 +26,7 @@ export function AvatarDisplay({
   clubPrimaryColor = '#10b981',
   clubSecondaryColor = '#ffffff',
   className = '',
+  preferChibi = false,
 }: AvatarDisplayProps) {
   const sizeMap = {
     sm: 'w-8 h-8',
@@ -69,7 +73,7 @@ export function AvatarDisplay({
   const beardColor = isLightHair ? '#e4e4e7' : hairColor;
   const beardBorderColor = isLightHair ? '#a1a1aa' : 'rgba(0,0,0,0.25)';
 
-  return (
+  const svgAvatar = (
     <div className={`relative rounded-2xl overflow-hidden shrink-0 shadow-inner bg-gradient-to-b from-stone-900 to-zinc-950 flex items-center justify-center border border-border/50 ${sizeMap[size]} ${className}`}>
       <svg
         viewBox="0 0 100 100"
@@ -376,6 +380,12 @@ export function AvatarDisplay({
           />
         )}
       </svg>
+    </div>
+  );
+  if (!preferChibi) return svgAvatar;
+  return (
+    <div className={`relative rounded-2xl overflow-hidden shrink-0 shadow-inner bg-gradient-to-b from-emerald-950 to-zinc-950 flex items-end justify-center border border-border/50 ${sizeMap[size]} ${className}`}>
+      <ChibiCharacter className="h-full w-full object-contain" fallback={svgAvatar} label="Seu chibi 3D" />
     </div>
   );
 }

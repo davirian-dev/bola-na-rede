@@ -45,6 +45,8 @@ import { DefenseMinigame } from '@/components/match/DefenseMinigame';
 import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigame';
 import { TacticalBoardMinigame } from '@/components/manager/TacticalBoardMinigame';
 import { ManagerSpeechMinigame } from '@/components/manager/ManagerSpeechMinigame';
+import { ChibiCharacter, drawChibiSprite, useChibiPack } from '@/components/game/ChibiCharacter';
+import { chibiActionForMoment, chibiFrame } from '@/engine/chibiV4';
 import { 
   Play, 
   Pause, 
@@ -181,6 +183,7 @@ export function LiveMatchModal({
 
   // Radar 2D de Campo em Canvas2D
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const chibiPack = useChibiPack();
   const ballPosRef = useRef({ x: 160, y: 75, targetX: 160, targetY: 75 });
   const [viewTab, setViewTab] = useState<'radar' | 'lineups'>('radar');
 
@@ -835,6 +838,7 @@ export function LiveMatchModal({
         ctx.stroke();
 
         if (isUserPlayer) {
+          if (chibiPack) drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, ...chibiFrame(performance.now(), {}, 1.3) });
           // Indicador Dourado do Atleta do Usuário
           ctx.fillStyle = '#facc15';
           ctx.beginPath();
@@ -875,6 +879,7 @@ export function LiveMatchModal({
         ctx.stroke();
 
         if (isUserPlayer) {
+          if (chibiPack) drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, flip: true, ...chibiFrame(performance.now(), {}, 1.3) });
           ctx.fillStyle = '#facc15';
           ctx.beginPath();
           ctx.arc(px, py - 8, 2.5, 0, Math.PI * 2);
@@ -916,7 +921,7 @@ export function LiveMatchModal({
       isMounted = false;
       if (animId) cancelAnimationFrame(animId);
     };
-  }, [isOpen, viewTab, activeMoment, homeClub, awayClub, isUserHome, isUserAway, mode]);
+  }, [isOpen, viewTab, activeMoment, homeClub, awayClub, isUserHome, isUserAway, mode, chibiPack]);
 
   // --- Resolução dos momentos decisivos -------------------------------------
   // Todo minigame alimenta a nota: ratingBonus soma, erro penaliza.
@@ -1496,7 +1501,14 @@ export function LiveMatchModal({
         <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 overflow-hidden min-h-[300px]">
           
           {/* Coluna da Esquerda: Mini-Campo 2D & Controles de Treinador */}
-          <div className="md:col-span-2 flex flex-col gap-3">
+          <div className="md:col-span-2 flex flex-col gap-3 relative">
+            {activeMoment !== 'none' && !['moment_play', 'continuity_play', 'swipe_play'].includes(activeMoment) && (
+              <ChibiCharacter
+                action={chibiActionForMoment(activeMoment)}
+                className="pointer-events-none absolute bottom-1 left-1 z-20 h-24 w-12 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
+                label="Seu chibi no lance decisivo"
+              />
+            )}
             {/* Se estiver no Momento Decisivo: Abre a Decisão Tática ou o Minigame correspondente */}
             {activeMoment === 'rpg_decision' ? (
               <div className="flex-1 flex flex-col justify-center items-center p-6 bg-gradient-to-b from-zinc-950 via-zinc-900 to-zinc-950 rounded-2xl border-2 border-amber-500/50 shadow-2xl space-y-4 animate-in zoom-in-95 duration-200">
@@ -2024,7 +2036,14 @@ export function LiveMatchModal({
 
                 {/* VISÃO 1: Canvas 2D do Campo com os 22 Jogadores */}
                 {viewTab === 'radar' ? (
-                  <div className="flex-1 flex flex-col items-center justify-center">
+                  <div className="flex-1 flex flex-col items-center justify-center relative">
+                    {mode === 'manager' && (
+                      <ChibiCharacter
+                        action={isFinished ? 'comemoracao' : isPlaying ? 'corrida' : 'respiracao'}
+                        className="pointer-events-none absolute bottom-5 left-1 z-10 h-20 w-10 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
+                        label="Seu chibi treinador à beira do campo"
+                      />
+                    )}
                     <canvas
                       ref={canvasRef}
                       width={320}

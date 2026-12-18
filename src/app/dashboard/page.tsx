@@ -615,7 +615,8 @@ export default function DashboardPage() {
                       onClick={() => setIsAvatarCreatorOpen(true)}
                       title="Clique para editar visual do atleta/treinador"
                     >
-                      <AvatarDisplay 
+                      <AvatarDisplay
+                        preferChibi
                         avatar={mode === 'player' ? playerProfile?.avatar : managerProfile?.avatar} 
                         age={mode === 'player' ? playerProfile?.age : managerProfile?.age}
                         size="md" 

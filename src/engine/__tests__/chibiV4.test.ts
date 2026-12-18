@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CHIBI_ACTIONS, chibiFrame, chibiFramePath, chibiPackForQuality, chibiPreviewFrame } from '../chibiV4';
+import { CHIBI_ACTIONS, chibiActionForMoment, chibiFrame, chibiFramePath, chibiPackForQuality, chibiPreviewFrame } from '../chibiV4';
 
 describe('chibi v4 — pacote por qualidade', () => {
   it('Básico não baixa nada; Equilibrado 256; Alto/Ultra 384', () => {
@@ -45,5 +45,16 @@ describe('chibiPose — silhueta distinta por ação', () => {
     expect(chibiPose('chute', 7).rot).toBeGreaterThan(0);
     const corridaDy = new Set([0,1,2,3,4,5,6,7].map(i => Math.round(chibiPose('corrida', i).dy)));
     expect(corridaDy.size).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('chibi em todos os modos', () => {
+  it('cada minijogo de momento tem ação própria', () => {
+    expect(chibiActionForMoment('penalty_minigame')).toBe('chute');
+    expect(chibiActionForMoment('dribble_minigame')).toBe('truque');
+    expect(chibiActionForMoment('pass_minigame')).toBe('corrida');
+    expect(chibiActionForMoment('goalkeeper_shot')).toBe('equilibrio');
+    expect(chibiActionForMoment('defense_tackle')).toBe('equilibrio');
+    expect(chibiActionForMoment('rpg_decision')).toBe('respiracao');
   });
 });

@@ -12,6 +12,7 @@ import React, { useState } from 'react';
 import { BookOpen, Check, Flag, Mic, Star, Target, X } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
+import { ChibiCharacter } from '@/components/game/ChibiCharacter';
 import {
   CAREER_CHAPTERS,
   RELATIONSHIP_EFFECTS,
@@ -66,7 +67,8 @@ export function CareerStoryPanel() {
       className="p-5 rounded-2xl bg-card border border-border shadow-sm space-y-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
+        <ChibiCharacter action="corrida" className="h-24 w-12 shrink-0 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.4)]" label="Seu chibi na jornada da carreira" />
+        <div className="flex-1 min-w-0">
           <h3 className="font-display text-base font-black text-foreground flex items-center gap-2">
             <BookOpen className="w-4 h-4 text-emerald-500" aria-hidden />
             História da carreira

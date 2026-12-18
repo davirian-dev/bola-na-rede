@@ -13,6 +13,8 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { packFor } from '@/engine/positionPacks';
+import { drawChibiSprite, useChibiPack } from '@/components/game/ChibiCharacter';
+import { chibiFrame } from '@/engine/chibiV4';
 import {
   MOMENT_TYPES,
   PASS_TYPES,
@@ -215,6 +217,7 @@ export function MomentPlayMinigame({
   const orderedTypes = <T extends { id: string }>(types: T[]): T[] =>
     [...types].sort((a, b) => Number(recommendedMoments.includes(b.id)) - Number(recommendedMoments.includes(a.id)));
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
+  const chibiPack = useChibiPack();
 
   const [playMode, setPlayMode] = useState<MomentPlayMode>(initialPlayMode);
   const [typeId, setTypeId] = useState<MomentTypeId>('colocado');
@@ -603,7 +606,11 @@ export function MomentPlayMinigame({
         ctx.fill();
         ctx.strokeStyle = '#18181b';
         ctx.stroke();
-        drawAnimatedPlayer(ctx, bp.sx - 24, bp.sy + 8, {
+        const swipeChibi = chibiPack ? drawChibiSprite(ctx, chibiPack, {
+          x: bp.sx - 30, y: bp.sy + 10, height: 168,
+          ...chibiFrame(now, st.swipeActive ? {} : { balancing: true }, 1.4),
+        }) : false;
+        if (!swipeChibi) drawAnimatedPlayer(ctx, bp.sx - 24, bp.sy + 8, {
           kit: homeColor, kitAlt: '#ffffff', initials: playerInitials, scale: 0.72,
           phase: t * 10, pose: st.swipeActive ? 'run' : 'idle', detail: preset.detail, shadow: preset.shadows, seedNum: initialsHash(playerInitials),
         });
@@ -729,14 +736,22 @@ export function MomentPlayMinigame({
             : st.phase === 'animating'
               ? 'kick'
               : 'idle';
-      drawAnimatedPlayer(ctx, W / 2 - 34, 366, {
+      const chibiState = st.phase === 'result' && st.result?.outcome === 'goal'
+        ? { celebrating: true }
+        : st.phase === 'animating'
+          ? (isShot ? { shooting: true } : { tricking: true })
+          : { balancing: true };
+      const shooterChibi = chibiPack ? drawChibiSprite(ctx, chibiPack, {
+        x: W / 2 - 62, y: 394, height: 218, ...chibiFrame(now, chibiState, 1.2),
+      }) : false;
+      if (!shooterChibi) drawAnimatedPlayer(ctx, W / 2 - 34, 366, {
         kit: homeColor, kitAlt: '#ffffff', initials: playerInitials, scale: 1.05,
         phase: t * 9, pose, detail: preset.detail, shadow: preset.shadows, seedNum: initialsHash(playerInitials),
       });
     };
     raf = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
-  }, [activeTypeId, def, effectivePreset, graphicsQuality, homeColor, awayColor, playMode, playerInitials, reducedMotion, swipe]);
+  }, [activeTypeId, def, effectivePreset, graphicsQuality, homeColor, awayColor, playMode, playerInitials, reducedMotion, swipe, chibiPack]);
 
   // -------------------------------------------------------------------------
   // Gestos

@@ -5,6 +5,7 @@ import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
 import { NSSPenaltyMinigame } from '@/components/game/NSSPenaltyMinigame';
 import { ClubBadge } from '@/components/game/ClubBadge';
+import { ChibiCharacter } from '@/components/game/ChibiCharacter';
 import { sound } from '@/lib/soundEffects';
 import { 
   Swords, 
@@ -326,9 +327,12 @@ export function OnlinePvPArena() {
                 </span>
               </div>
 
-              <h3 className="font-display text-xl sm:text-2xl font-black text-foreground">
-                Duelo de Bola Parada (X1 contra a CPU)
-              </h3>
+              <div className="flex items-end gap-2">
+                <ChibiCharacter action="chute" className="h-24 w-12 shrink-0 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.45)]" label="Seu chibi pronto pro X1" />
+                <h3 className="font-display text-xl sm:text-2xl font-black text-foreground">
+                  Duelo de Bola Parada (X1 contra a CPU)
+                </h3>
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Disputa de 5 cobranças alternadas. Use mira, força e o <strong>novo ponto de impacto com efeito na bola</strong> contra rivais da CPU com Elo — ranking local, sem PvP online por enquanto.
               </p>
@@ -392,8 +396,8 @@ export function OnlinePvPArena() {
           <div className="flex items-center justify-between gap-4 py-4 border-y border-border">
             {/* Você */}
             <div className="flex-1 text-center space-y-1">
-              <div className="w-16 h-16 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-2xl shadow-md">
-                ⭐
+              <div className="w-16 h-20 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-end justify-center overflow-hidden shadow-md">
+                <ChibiCharacter action="corrida" className="h-20 w-10 object-contain" fallback={<span className="text-2xl pb-4">⭐</span>} label="Seu chibi" />
               </div>
               <h4 className="font-display font-black text-sm text-foreground truncate">{userActorName}</h4>
               <span className="text-[11px] text-muted-foreground block truncate">{userClub?.name}</span>
@@ -501,7 +505,9 @@ export function OnlinePvPArena() {
 
           {/* TURNO 1: VOCÊ CHUTA (Minijogo com Ponto de Impacto na Bola) */}
           {turn === 'user_shooting' && (
-            <NSSPenaltyMinigame
+            <div className="relative">
+              <ChibiCharacter action="chute" className="pointer-events-none absolute bottom-1 left-1 z-20 h-28 w-14 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]" label="Seu chibi cobrando o pênalti" />
+              <NSSPenaltyMinigame
               mode="match_clutch"
               matchInfo={{
                 minute: currentRound + 1,
@@ -509,8 +515,9 @@ export function OnlinePvPArena() {
                 currentScore: `${userScoreBoard.filter((b) => b === 'goal').length} x ${oppScoreBoard.filter((b) => b === 'goal').length}`,
               }}
               onScoreGoal={handleUserScoreGoal}
-              onMiss={handleUserMissGoal}
-            />
+                onMiss={handleUserMissGoal}
+              />
+            </div>
           )}
 
           {/* TURNO 2: VOCÊ NO GOL (Escolha o canto para pular) */}
@@ -520,6 +527,7 @@ export function OnlinePvPArena() {
                 <span className="text-[10px] font-black uppercase tracking-widest text-blue-400 block">
                   Defesa de Pênalti • Rodada {currentRound + 1}
                 </span>
+                  <ChibiCharacter action="equilibrio" className="mx-auto h-28 w-14 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.45)]" label="Seu chibi no gol" />
                 <h3 className="font-display text-xl font-black text-foreground">
                   {currentOpponent.name} na Marca da Cal!
                 </h3>
@@ -597,6 +605,7 @@ export function OnlinePvPArena() {
               {matchResultData.result === 'win' ? 'VITÓRIA ÉPICA! 🏆' : matchResultData.result === 'loss' ? 'DERROTA NO X1 ❌' : 'EMPATE! ⚖️'}
             </span>
 
+            <ChibiCharacter action={matchResultData.result === 'win' ? 'comemoracao' : 'respiracao'} className="mx-auto h-32 w-16 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.45)]" label="Seu chibi no fim do duelo" />
             <h3 className="font-display text-3xl font-black text-foreground">
               {matchResultData.userGoals} x {matchResultData.oppGoals}
             </h3>

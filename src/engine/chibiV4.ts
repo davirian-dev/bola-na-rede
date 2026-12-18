@@ -70,3 +70,12 @@ export function chibiPreviewFrame(now: number): { action: ChibiAction; index: nu
   if (cycle >= 16) return { action: 'piscar', index: cycle - 16 };
   return { action: 'respiracao', index: cycle % 8 };
 }
+
+/** Ação do chibi em cada minijogo de momento da partida. */
+export function chibiActionForMoment(moment: string): ChibiAction {
+  if (moment === 'dribble_minigame' || moment === 'header_minigame') return 'truque';
+  if (['penalty_minigame', 'free_kick_minigame', 'long_shot_minigame', 'inside_box_minigame'].includes(moment)) return 'chute';
+  if (moment === 'pass_minigame' || moment === 'phaser_arena') return 'corrida';
+  if (moment.startsWith('defense') || moment.startsWith('goalkeeper')) return 'equilibrio';
+  return 'respiracao';
+}

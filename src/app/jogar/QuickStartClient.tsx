@@ -11,6 +11,7 @@ import { Play, UserRound, ClipboardList, Flame, Download, ChevronRight, Save } f
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
 import { decideQuickStart } from '@/lib/quickStart';
+import { ChibiCharacter } from '@/components/game/ChibiCharacter';
 import {
   SaveSlotMeta, activateSlot, exportSlotSaveFile, flushPersistStorage, listSlotMetas,
   prepareEmptySlot, readActiveSlot, saveFileName, serializeSaveFile,
@@ -124,9 +125,16 @@ export function QuickStartClient() {
     <main className="min-h-dvh bg-background text-foreground px-4 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="max-w-md mx-auto space-y-5">
         <header className="text-center space-y-2">
-          <div className="relative w-14 h-14 mx-auto rounded-2xl overflow-hidden border border-emerald-500/40 shadow-lg shadow-emerald-950/40">
-            <Image src="/images/logo-icon.svg" alt="" fill className="object-cover" />
-          </div>
+          <ChibiCharacter
+            action="comemoracao"
+            className="mx-auto h-36 w-[4.5rem] object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.45)]"
+            label="Chibi do Bola na Rede comemorando"
+            fallback={(
+              <div className="relative w-14 h-14 mx-auto rounded-2xl overflow-hidden border border-emerald-500/40 shadow-lg shadow-emerald-950/40">
+                <Image src="/images/logo-icon.svg" alt="" fill className="object-cover" />
+              </div>
+            )}
+          />
           <p className="bnr-eyebrow">Bola na Rede: Carreira</p>
           <h1 className="font-display text-[2rem] leading-none font-black">Como você quer jogar?</h1>
           <p className="text-sm text-muted-foreground font-semibold">Da rua pra Europa, direto no celular. Sem cadastro pra começar.</p>

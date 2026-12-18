@@ -23,7 +23,8 @@ import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 import { longShadow, parallaxOffset, particleBudget, texturePoints } from '@/engine/visualV2';
 import { V3_FRAME_H, V3_FRAME_W, V3_FOOT_Y, atlasFrameV3, ballLiftV3, beardAssetKey, footAnchor, hairAssetKey, hexToRgb, recolorMap, spriteScale } from '@/engine/visualV3';
 import PaperDoll from '@/components/game/PaperDoll';
-import { CHIBI_ACTIONS, CHIBI_FOOT_Y, ChibiPack, chibiFrame, chibiPackForQuality, chibiPose, chibiPreviewFrame } from '@/engine/chibiV4';
+import { chibiFrame, chibiPackForQuality } from '@/engine/chibiV4';
+import { ChibiCharacter, chibiImage, drawChibiSprite, ensureChibiAssets } from '@/components/game/ChibiCharacter';
 import { EquilibrioState, equilibrioVerdict, equilibrioZone, gearForShells, newEquilibrio, startPose, stepEquilibrio } from '@/engine/equilibrio';
 
 interface Props {
@@ -594,7 +595,14 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           <div className="flex flex-wrap gap-1">{HOUSE_TIERS.map((tier) => (
             <span key={tier.id} className={`px-2 py-1 rounded-lg font-bold ${tier.id === houseTier.id ? 'bg-amber-400 text-zinc-950' : shells >= tier.unlockShells ? 'bg-emerald-500/30' : 'bg-secondary opacity-60'}`}>{shells >= tier.unlockShells ? tier.icon : '🔒'} {tier.name}{shells >= tier.unlockShells ? '' : ` 🐚${tier.unlockShells}`}</span>))}
           </div>
-          <canvas ref={houseCanvasRef} width={560} height={320} className="w-full rounded-2xl border border-amber-400/40 touch-none" aria-label="Casa isométrica jogável com cômodos" />
+          <div className="relative">
+            <canvas ref={houseCanvasRef} width={560} height={320} className="w-full rounded-2xl border border-amber-400/40 touch-none" aria-label="Casa isométrica jogável com cômodos" />
+            {visualStyle === 'chibi' && (
+              <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-[88%]" style={{ left: `${housePos.x * 100}%`, top: `${((40 + housePos.y * 260) / 320) * 100}%` }}>
+                <ChibiCharacter action="corrida" className="h-20 w-10 object-contain drop-shadow-[0_6px_8px_rgba(0,0,0,0.45)]" label="Seu chibi andando pela casa" />
+              </div>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <div className="grid grid-cols-3 gap-1 w-32" aria-label="Mover avatar na casa">
               <span />
@@ -633,7 +641,10 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
 
       {panel === 'jornada' && (
         <div className="rounded-2xl border border-emerald-500/40 p-3 space-y-2 text-[11px]">
-          <p className="text-xs font-black">🌱 Jornada — começa criança com sonho de jogador</p>
+          <div className="flex items-end gap-2">
+            {visualStyle === 'chibi' && <ChibiCharacter action="corrida" className="h-24 w-12 shrink-0 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.4)]" label="Seu chibi na jornada" />}
+            <p className="text-xs font-black pb-2">🌱 Jornada — começa criança com sonho de jogador</p>
+          </div>
           <p>Fase atual pelas conchas: <b>{originPhaseForShells(shells).icon} {originPhaseForShells(shells).title}</b> ({originPhaseForShells(shells).ageLabel}) • tamanho do personagem x{ageScaleForPhase(originPhaseForShells(shells).id).toFixed(2).replace('.', ',')} e cresce com a idade na personalização.</p>
           {ORIGIN_PHASES.map((phase) => {
             const open = shells >= phase.unlockShells;
@@ -679,7 +690,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           <p className="text-xs font-black">🎨 Personalizar jogador/time — desbloqueio jogando 🐚, sem venda de item real</p>
           <div className="flex items-center gap-3">
             <div className="relative w-24 h-48 rounded-2xl shrink-0 overflow-hidden" style={{ background: `linear-gradient(180deg,#7dd3fc 55%, ${scenarioById(custom.scenarioId).ground} 55%)` }}>
-              {visualStyle === 'chibi' && qualitySetting !== 'basico' ? <ChibiPreview pack={qualitySetting === 'equilibrado' ? '256' : '384'} /> : <PaperDoll custom={custom} className="absolute inset-0 w-full h-full" />}
+              {visualStyle === 'chibi' ? <ChibiCharacter className="absolute inset-0 w-full h-full object-contain" fallback={<PaperDoll custom={custom} className="absolute inset-0 w-full h-full" />} /> : <PaperDoll custom={custom} className="absolute inset-0 w-full h-full" />}
               <div className="absolute bottom-1 left-2 text-lg">⚽</div>
               <div className="absolute bottom-1 right-1 text-sm" style={{ color: custom.flagColor }}>🚩</div>
             </div>
@@ -687,7 +698,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
               <p><b>{custom.nickname}</b> • camisa {custom.number} • {custom.heightCm}cm • corpo {custom.body}</p>
               <p>Cabelo {custom.hairStyle}{custom.beard ? ' + barba' : ''} • tatuagem: {custom.tattoo}</p>
               <p>Cenário favorito: {scenarioById(custom.scenarioId).icon} {scenarioById(custom.scenarioId).name}</p>
-              <p className="text-muted-foreground">Aparece no freestyle, X1/X2, Rua e na comemoração. Salva no teu save.</p>
+              <p className="text-muted-foreground">O chibi aparece em todos os modos: partida, Arena, jornada, casa e dashboard. Salva no teu save.</p>
             </div>
           </div>
           {([
@@ -759,7 +770,10 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
 
       {panel === 'vida' && (
         <div className="rounded-2xl border border-emerald-500/40 p-3 space-y-3 text-[11px]">
-          <p className="text-xs font-black">🏠 Vida do jogador — bairro, família e escolhas fora de campo</p>
+          <div className="flex items-end gap-2">
+            {visualStyle === 'chibi' && <ChibiCharacter className="h-24 w-12 shrink-0 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.4)]" label="Seu chibi na vida do jogador" />}
+            <p className="text-xs font-black pb-2">🏠 Vida do jogador — bairro, família e escolhas fora de campo</p>
+          </div>
           <p>Moral no bairro/torcida: <b>{lifeReputation}</b> • Conchas: <b>{shells} 🐚</b> (desbloqueia jogando, sem gastar e sem dinheiro real)</p>
           <div className="rounded-xl bg-secondary p-2.5 space-y-1.5">
             <p className="font-black">📍 {lifeEvent.title}</p>
@@ -1015,25 +1029,18 @@ function drawScene(
     const shooting = (mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') && g.z > 0.9 && !celebrating;
     // Cauda visual do truque: pose fica visível ~900ms sem travar o próximo gesto.
     const cf = chibiFrame(now, { celebrating, tricking: (tricking || now < g.trickUntil + 400) && !balancing, balancing, shooting }, speedFactor);
-    const img = pack ? chibiImg(pack, cf.action, cf.index) : null;
-    if (img) {
-      const scale = spriteScale(custom);
-      const dh = 308 * scale.y; const dw = dh / 2 * scale.x;
-      const poseT = chibiPose(cf.action, cf.index);
-      const dx = px - dw / 2 + poseT.dx;
-      const dy = py + 36 - dh * CHIBI_FOOT_Y + poseT.dy;
+    const scale = spriteScale(custom);
+    const dh = 308 * scale.y;
+    if (pack && chibiImage(pack, cf.action, cf.index)) {
       const shadow = longShadow(dh, qualityId);
       ctx.fillStyle = `rgba(60,30,5,${shadow.alpha})`;
-      ctx.beginPath(); ctx.ellipse(px + shadow.dx * 0.45, py + 37, dw * 0.42, 8, -0.12, 0, Math.PI * 2); ctx.fill();
-      ctx.save();
-      ctx.translate(px + poseT.dx, py + 36 + poseT.dy); ctx.rotate(poseT.rot); ctx.scale(poseT.scaleX, poseT.scaleY);
-      if (balancing && eq) ctx.rotate(eq.angle * 0.34);
-      ctx.translate(-(px + poseT.dx), -(py + 36 + poseT.dy));
-      ctx.drawImage(img, dx, dy, dw, dh);
-      ctx.restore();
-      spriteDrawn = true;
-      ballAnchor = { x: px + 26, y: py + 30 };
+      ctx.beginPath(); ctx.ellipse(px + shadow.dx * 0.45, py + 37, dh / 2 * scale.x * 0.42, 8, -0.12, 0, Math.PI * 2); ctx.fill();
     }
+    spriteDrawn = pack ? drawChibiSprite(ctx, pack, {
+      x: px, y: py + 36, height: dh, ...cf,
+      scaleX: scale.x, rot: balancing && eq ? eq.angle * 0.34 : 0,
+    }) : false;
+    if (spriteDrawn) ballAnchor = { x: px + 26, y: py + 30 };
   }
   if (!spriteDrawn && (qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
     const frame = atlasFrameV3(now, { celebrating, tricking: tricking && !balancing, balancing }, speedFactor);
@@ -1277,48 +1284,3 @@ function silhouetteV3(composite: HTMLCanvasElement): HTMLCanvasElement | null {
   return c;
 }
 
-// --- Chibi Blender v4: frames WebP por pacote de qualidade ---
-// Chunk lazy por pacote (data URI): só baixa o da qualidade em uso;
-// Básico nunca chama isto e segue no desenho em código.
-const chibiImages = new Map<string, HTMLImageElement>();
-const chibiData = new Map<string, string>();
-const chibiPacksLoading = new Set<ChibiPack>();
-function ensureChibiAssets(pack: ChibiPack) {
-  if (typeof window === 'undefined' || chibiPacksLoading.has(pack)) return;
-  chibiPacksLoading.add(pack);
-  const load = pack === '256' ? import('@/engine/chibiAssets256') : import('@/engine/chibiAssets384');
-  void load.then((mod) => {
-    for (const [name, uri] of Object.entries(mod.CHIBI_FRAMES)) {
-      const key = `${pack}/${name}`;
-      chibiData.set(key, uri);
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = uri;
-      chibiImages.set(key, img);
-    }
-  }).catch(() => { chibiPacksLoading.delete(pack); });
-}
-function chibiImg(pack: ChibiPack, action: (typeof CHIBI_ACTIONS)[number], index: number): HTMLImageElement | null {
-  ensureChibiAssets(pack);
-  const img = chibiImages.get(`${pack}/${action}_${index}`);
-  return img && img.complete && img.naturalWidth > 0 ? img : null;
-}
-
-/** Prévia animada do chibi no Personalizar: respiração + piscada. */
-function ChibiPreview({ pack }: { pack: ChibiPack }) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    ensureChibiAssets(pack);
-    const tick = () => {
-      const f = chibiPreviewFrame(performance.now());
-      const uri = chibiData.get(`${pack}/${f.action}_${f.index}`);
-      if (uri) setSrc(uri);
-    };
-    tick();
-    const id = window.setInterval(tick, 160);
-    return () => window.clearInterval(id);
-  }, [pack]);
-  if (!src) return <div className="absolute inset-0 grid place-items-center text-2xl" aria-label="Carregando personagem chibi">🧒</div>;
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="Personagem chibi 3D" className="absolute inset-0 w-full h-full object-contain" draggable={false} />;
-}
