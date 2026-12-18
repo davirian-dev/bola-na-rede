@@ -3,9 +3,59 @@
 // Leve, zero dependências pesadas, sem arquivos de áudio externos para 4G instantâneo
 // ==============================================================================
 
+// Etapa A assets CC0 (18/12/2026): samples em /assets/audio (ver public/assets/LICENCAS.md).
+// Lazy-load: baixa só no primeiro uso de cada som; enquanto carrega, toca o sintetizado.
+const SAMPLES = {
+  apito: 'apito',
+  chute: 'chute',
+  gol: 'gol',
+  torcida: 'torcida-curta',
+  ponto: 'ponto',
+  clique: 'clique-ui',
+} as const;
+type SampleName = keyof typeof SAMPLES;
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private muted: boolean = false;
+  private buffers = new Map<SampleName, AudioBuffer>();
+  private loading = new Set<SampleName>();
+
+  private loadSample(name: SampleName) {
+    const ctx = this.initCtx();
+    if (!ctx || this.buffers.has(name) || this.loading.has(name)) return;
+    this.loading.add(name);
+    // Chunk lazy: só baixa os samples quando o primeiro som toca.
+    import('./etapaAAudio')
+      .then(({ AUDIO_B64 }) => {
+        const bin = atob(AUDIO_B64[SAMPLES[name]]);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return ctx.decodeAudioData(bytes.buffer);
+      })
+      .then((decoded) => { this.buffers.set(name, decoded); })
+      .catch(() => { /* mantém fallback sintetizado */ })
+      .finally(() => { this.loading.delete(name); });
+  }
+
+  // Toca o sample se já carregado; senão dispara o load e retorna false p/ fallback.
+  private playSample(name: SampleName, volume = 0.6): boolean {
+    if (this.muted) return true;
+    const ctx = this.initCtx();
+    if (!ctx) return true;
+    const buffer = this.buffers.get(name);
+    if (!buffer) { this.loadSample(name); return false; }
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+      return true;
+    } catch { return false; }
+  }
 
   constructor() {
     if (typeof window !== 'undefined') {
@@ -49,7 +99,7 @@ class SoundEngine {
 
   // 1. Apito de Árbitro de Futebol (Fox 40)
   public playWhistle() {
-    if (this.muted) return;
+    if (this.playSample('apito', 0.5)) return;
     const ctx = this.initCtx();
     if (!ctx) return;
 
@@ -85,7 +135,7 @@ class SoundEngine {
 
   // 2. Chute Seco na Bola
   public playKick() {
-    if (this.muted) return;
+    if (this.playSample('chute', 0.7)) return;
     const ctx = this.initCtx();
     if (!ctx) return;
 
@@ -145,7 +195,7 @@ class SoundEngine {
 
   // 4. Torcida Vibrando / Lance Perigoso
   public playCheer() {
-    if (this.muted) return;
+    if (this.playSample('torcida', 0.45)) return;
     const ctx = this.initCtx();
     if (!ctx) return;
 
@@ -185,10 +235,20 @@ class SoundEngine {
   // 5. Golaço & Comemoração com Apito Longo
   public playGoal() {
     if (this.muted) return;
+    if (this.playSample('gol', 0.75)) {
+      setTimeout(() => { this.playSample('torcida', 0.4); }, 150);
+      return;
+    }
     this.playWhistle();
     setTimeout(() => {
       this.playCheer();
     }, 150);
+  }
+
+  // Ponto/acerto em minigame, XP subindo (etapa A)
+  public playPoint() {
+    if (this.playSample('ponto', 0.55)) return;
+    this.playUnlock();
   }
 
   // 6. Som de Cartão (Amarelo/Vermelho) — Alerta tenso
@@ -256,7 +316,7 @@ class SoundEngine {
 
   // 8. Som de UI Click leve
   public playUiClick() {
-    if (this.muted) return;
+    if (this.playSample('clique', 0.35)) return;
     const ctx = this.initCtx();
     if (!ctx) return;
     try {
@@ -277,7 +337,7 @@ class SoundEngine {
 
   // 9. Som de Desbloqueio / Conquista
   public playUnlock() {
-    if (this.muted) return;
+    if (this.playSample('ponto', 0.55)) return;
     const ctx = this.initCtx();
     if (!ctx) return;
     try {
@@ -334,6 +394,7 @@ class SoundEngine {
       case 'rain_off': return this.playRainAmbient(false);
       case 'ui_click': return this.playUiClick();
       case 'unlock': return this.playUnlock();
+      case 'point': return this.playPoint();
       default: return this.playKick();
     }
   }
@@ -351,6 +412,7 @@ export const playCardSound = () => sound.playCardSound();
 export const playRainAmbient = (active: boolean) => sound.playRainAmbient(active);
 export const playUiClick = () => sound.playUiClick();
 export const playUnlock = () => sound.playUnlock();
+export const playPoint = () => sound.playPoint();
 export const playKickPower = (power: number) => sound.playKickPower(power);
 export const toggleMute = () => sound.toggleMute();
 export const isMuted = () => sound.isMuted();

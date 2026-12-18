@@ -4,11 +4,12 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { Trophy, Crown, Sparkles, X, Award, Shield, Star, Medal, Share2 } from 'lucide-react';
+import { Trophy, Crown, Sparkles, X, Award, Shield, Share2 } from 'lucide-react';
 import { AWARD_CATALOG, buildTrophyCollection, CATEGORY_LABEL, collectionTotal, trophyCollectionShareText, TrophyCategory } from '@/engine/trophyCollection';
 import { shareResultText } from '@/lib/shareResult';
 import { RealRecordsPanel } from '@/components/game/RealRecordsPanel';
 import { QUICK_PLAY_URL } from '@/lib/quickStart';
+import { ICONS } from '@/lib/etapaAIcons';
 
 interface TrophyRoomModalProps {
   isOpen: boolean;
@@ -171,7 +172,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
         <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-800 bg-zinc-900/60 relative z-10">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-zinc-950 flex items-center justify-center shadow-lg shadow-amber-500/20">
-              <Trophy className="w-6 h-6" />
+              <img src={ICONS.trophy} alt="" aria-hidden className="w-7 h-7 object-contain brightness-0" />
             </div>
             <div>
               <h2 className="text-xl font-black text-white flex items-center gap-2">
@@ -216,7 +217,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
                 : 'text-zinc-400 hover:text-white'
             }`}
           >
-            <Medal className="w-3.5 h-3.5" />
+            <img src={ICONS.medal1} alt="" aria-hidden className="w-3.5 h-3.5 object-contain" />
             <span>Ranking de Maiores Campeões</span>
           </button>
 
@@ -240,7 +241,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
                 : 'text-zinc-400 hover:text-white'
             }`}
           >
-            <Star className="w-3.5 h-3.5" />
+            <img src={ICONS.star} alt="" aria-hidden className="w-3.5 h-3.5 object-contain" />
             <span>Fórmula de Pontos</span>
           </button>
         </div>

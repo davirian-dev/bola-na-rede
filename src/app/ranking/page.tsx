@@ -13,7 +13,6 @@ import {
   Trophy, 
   Crown, 
   Award, 
-  Star, 
   TrendingUp, 
   TrendingDown, 
   Minus, 
@@ -26,6 +25,7 @@ import {
   ChevronRight,
   Info
 } from 'lucide-react';
+import { ICONS } from '@/lib/etapaAIcons';
 
 export default function RankingPage() {
   const mode = useGameStore((s) => s.mode);
@@ -254,7 +254,7 @@ export default function RankingPage() {
               : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
           }`}
         >
-          <Trophy className="w-4 h-4 shrink-0" />
+          <img src={ICONS.trophy} alt="" aria-hidden className="w-4 h-4 shrink-0 object-contain" />
           <span>Ranking de Clubes</span>
         </button>
 
@@ -294,7 +294,7 @@ export default function RankingPage() {
             </div>
             {mode === 'player' && playerProfile && (
               <div className="px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-semibold text-foreground flex items-center gap-2">
-                <Star className="w-4 h-4 text-amber-400 fill-amber-400" />
+                <img src={ICONS.star} alt="" aria-hidden className="w-4 h-4 object-contain" />
                 <span>Seus Gols: <strong className="text-emerald-500">{playerProfile.stats.goals}</strong></span>
                 <span>• Assistências: <strong className="text-emerald-500">{playerProfile.stats.assists}</strong></span>
                 <span>• Média: <strong className="text-emerald-500">{playerProfile.stats.averageRating}</strong></span>
