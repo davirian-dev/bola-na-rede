@@ -28,13 +28,16 @@ export function generateSpecialMatchEvent(
   mode: 'player' | 'manager',
   userClub: Club,
   opponentClub: Club,
-  isDerby: boolean
+  isDerby: boolean,
+  recentType?: SpecialMatchEventType,
+  rng: () => number = Math.random
 ): SpecialMatchEvent {
-  const eventTypes: SpecialMatchEventType[] = isDerby
+  const allTypes: SpecialMatchEventType[] = isDerby
     ? ['high_stakes_derby', 'board_double_bonus', 'scout_attendance']
     : ['scout_attendance', 'board_double_bonus', 'golden_opportunity'];
-
-  const chosenType = eventTypes[Math.floor(Math.random() * eventTypes.length)];
+  // Nunca o mesmo plot twist duas vezes seguidas.
+  const eventTypes = allTypes.filter((t) => t !== recentType);
+  const chosenType = eventTypes[Math.floor(rng() * eventTypes.length)] || allTypes[0];
 
   switch (chosenType) {
     case 'scout_attendance':

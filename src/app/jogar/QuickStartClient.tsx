@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
 import { decideQuickStart } from '@/lib/quickStart';
 import {
-  SaveSlotMeta, activateSlot, flushPersistStorage, listSlotMetas,
+  SaveSlotMeta, activateSlot, exportSlotSaveFile, flushPersistStorage, listSlotMetas,
   prepareEmptySlot, readActiveSlot, saveFileName, serializeSaveFile,
   snapshotCurrentToSlot, summarizeSave,
 } from '@/store/saveFile';
@@ -23,6 +23,7 @@ export function QuickStartClient() {
   const [confirmNew, setConfirmNew] = useState<{ slot: number; mode: 'player' | 'manager' } | null>(null);
   const [hasCareer, setHasCareer] = useState(false);
   const [summaryLabel, setSummaryLabel] = useState('');
+  const [error, setError] = useState('');
 
   const refresh = useCallback(() => {
     const state = useGameStore.getState();
@@ -34,7 +35,9 @@ export function QuickStartClient() {
       const summary = summarizeSave(state as unknown as Record<string, unknown>);
       setSummaryLabel(`${summary.name} • ${summary.modeLabel} • ${summary.clubName} • ${summary.seasonYear}, semana ${summary.currentWeek}`);
       flushPersistStorage();
-      snapshotCurrentToSlot(localStorage, active, summary);
+      if (!snapshotCurrentToSlot(localStorage, active, summary)) {
+        setError('Sem espaço neste aparelho para guardar a cópia do slot. Exporte o backup antes de trocar de carreira.');
+      }
     }
     setSlots(listSlotMetas(localStorage));
     setReady(true);
@@ -43,26 +46,33 @@ export function QuickStartClient() {
   useEffect(() => {
     if (useGameStore.persist.hasHydrated()) { refresh(); return; }
     const unsub = useGameStore.persist.onFinishHydration(() => { unsub(); refresh(); });
-    return unsub;
+    // Sem spinner eterno: se a hidratação travar, abre a tela mesmo assim.
+    const timeout = setTimeout(() => { unsub(); refresh(); }, 8000);
+    return () => { unsub(); clearTimeout(timeout); };
   }, [refresh]);
 
-  const snapshotActive = () => {
+  const snapshotActive = (): boolean => {
     flushPersistStorage();
     const state = useGameStore.getState();
-    if (state.playerProfile || state.managerProfile) {
-      snapshotCurrentToSlot(localStorage, activeSlot, summarizeSave(state as unknown as Record<string, unknown>));
-    }
+    if (!(state.playerProfile || state.managerProfile)) return true;
+    const ok = snapshotCurrentToSlot(localStorage, activeSlot, summarizeSave(state as unknown as Record<string, unknown>));
+    if (!ok) setError('Sem espaço neste aparelho para guardar a carreira atual. Exporte o backup e libere espaço antes de trocar — nada foi apagado.');
+    return ok;
   };
 
   const switchSlot = (slot: number) => {
     if (slot === activeSlot) { router.push('/dashboard'); return; }
-    snapshotActive();
+    if (!snapshotActive()) return;
     if (activateSlot(localStorage, slot)) window.location.href = '/dashboard';
+    else setError('Não consegui abrir esse slot neste aparelho. Sua carreira atual continua intacta.');
   };
 
   const startNew = (slot: number, mode: 'player' | 'manager') => {
-    if (slot !== activeSlot) snapshotActive();
-    prepareEmptySlot(localStorage, slot);
+    if (slot !== activeSlot && !snapshotActive()) return;
+    if (!prepareEmptySlot(localStorage, slot)) {
+      setError('Não consegui preparar o slot neste aparelho. Nada foi apagado.');
+      return;
+    }
     window.location.href = mode === 'manager' ? '/new-career?mode=manager' : '/new-career';
   };
 
@@ -78,8 +88,11 @@ export function QuickStartClient() {
     router.push('/dashboard?treino=freestyle');
   };
 
-  const exportBackup = () => {
-    const blob = new Blob([serializeSaveFile(useGameStore.getState() as unknown as Record<string, unknown>)], { type: 'application/json' });
+  const exportBackup = (slot?: number) => {
+    // Exporta o slot que vai ser sobrescrito, não a carreira ativa.
+    const content = (slot ? exportSlotSaveFile(localStorage, slot) : null)
+      || serializeSaveFile(useGameStore.getState() as unknown as Record<string, unknown>);
+    const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = saveFileName('bola-na-rede-carreira'); a.click();
@@ -112,6 +125,10 @@ export function QuickStartClient() {
           <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-400">Bola na Rede: Carreira</p>
           <h1 className="font-display text-3xl font-black">Como você quer jogar?</h1>
         </header>
+
+        {error && (
+          <div role="alert" className="rounded-2xl border border-red-500/60 bg-card p-3 text-xs font-bold">{error}</div>
+        )}
 
         {hasCareer && (
           <button type="button" onClick={() => router.push('/dashboard')}
@@ -164,7 +181,7 @@ export function QuickStartClient() {
             <p className="font-black text-sm">Sobrescrever o slot {confirmNew.slot}?</p>
             <p className="text-xs text-muted-foreground font-semibold">A carreira desse slot sai do aparelho. Exporta o backup antes se quiser guardar.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={exportBackup} className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Exportar backup</button>
+              <button type="button" onClick={() => exportBackup(confirmNew.slot)} className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Exportar backup</button>
               <button type="button" onClick={() => startNew(confirmNew.slot, confirmNew.mode)}
                 className="rounded-xl bg-amber-500 text-amber-950 font-black text-xs px-3 min-h-[44px]">Sobrescrever e criar</button>
               <button type="button" onClick={() => setConfirmNew(null)} className="rounded-xl font-black text-xs px-3 min-h-[44px]">Cancelar</button>

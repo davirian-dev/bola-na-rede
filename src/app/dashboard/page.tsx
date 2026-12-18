@@ -371,7 +371,7 @@ export default function DashboardPage() {
                 </p>
               </div>
               <Link
-                href="/new-career"
+                href="/jogar"
                 className="shrink-0 py-2 px-4 rounded-xl bg-red-500 text-white text-xs font-black uppercase tracking-wide text-center"
               >
                 Nova carreira

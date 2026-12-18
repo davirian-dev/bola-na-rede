@@ -110,7 +110,7 @@ export function DesktopSidebar() {
     },
     {
       label: 'Nova Carreira',
-      href: '/new-career',
+      href: '/jogar',
       icon: PlusCircle,
     },
   ];

@@ -1,4 +1,5 @@
 'use client';
+import { salesContactUrl } from '@/lib/whatsappSales';
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
@@ -128,7 +129,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
   const whatsappText = encodeURIComponent(
     `Olá! Fiz o Pix de ${selectedPrice} para o Bola na Rede PRO e vou enviar o comprovante. Pode conferir e ativar manualmente, por favor?`
   );
-  const whatsappUrl = `https://api.whatsapp.com/send?text=${whatsappText}`;
+  const whatsappUrl = salesContactUrl(decodeURIComponent(whatsappText), PIX_KEY);
 
   return createPortal(
     <div className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-5 bg-black/95 backdrop-blur-xl animate-in fade-in duration-200 overflow-y-auto">

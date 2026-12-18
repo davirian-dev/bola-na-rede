@@ -13,6 +13,7 @@ import { simulateWeekMatches } from './quickSim';
 import { calculateSeasonAwards, updateClubRankings, checkAndUnlockEpicSkills } from './awardsEngine';
 import { emptyFinanceLedger } from './managerEngine';
 import { buildTeamOfYear } from './teamOfYear';
+import { emptyPositionStats } from './positionPacks';
 
 export interface SeasonSummaryResult {
   nextState: Partial<GameState>;
@@ -261,9 +262,26 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     });
 
     const wonSelecoes = newTrophies.some((tr) => tr.title.includes('Mundial de Seleções') && tr.seasonYear === currentYear);
+    const prevCareer = updatedPlayerProfile.careerStats || { matchesPlayed: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: 0 };
+    const seasonStats = updatedPlayerProfile.stats;
+    const careerMatches = prevCareer.matchesPlayed + seasonStats.matchesPlayed;
     updatedPlayerProfile = {
       ...updatedPlayerProfile,
       age: updatedPlayerProfile.age + 1,
+      careerStats: {
+        matchesPlayed: careerMatches,
+        goals: prevCareer.goals + seasonStats.goals,
+        assists: prevCareer.assists + seasonStats.assists,
+        cleanSheets: prevCareer.cleanSheets + seasonStats.cleanSheets,
+        yellowCards: prevCareer.yellowCards + seasonStats.yellowCards,
+        redCards: prevCareer.redCards + seasonStats.redCards,
+        averageRating: careerMatches > 0
+          ? Math.round(((prevCareer.averageRating * prevCareer.matchesPlayed + seasonStats.averageRating * seasonStats.matchesPlayed) / careerMatches) * 100) / 100
+          : 0,
+      },
+      // Temporada nova começa zerada: prêmio é pelo ano, não pelo acumulado.
+      stats: { matchesPlayed: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: 0 },
+      positionStats: emptyPositionStats(),
       unlockedEpicSkills: skillResult.updatedSkills,
       nationalTeam: wonSelecoes && updatedPlayerProfile.nationalTeam
         ? {
@@ -285,8 +303,15 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       ...updatedManagerProfile,
       age: updatedManagerProfile.age + 1,
       // titlesWon finalmente incrementa (antes ficava 0 para sempre).
+      careerStats: {
+        matchesPlayed: (updatedManagerProfile.careerStats?.matchesPlayed || 0) + updatedManagerProfile.stats.matchesPlayed,
+        wins: (updatedManagerProfile.careerStats?.wins || 0) + updatedManagerProfile.stats.wins,
+        draws: (updatedManagerProfile.careerStats?.draws || 0) + updatedManagerProfile.stats.draws,
+        losses: (updatedManagerProfile.careerStats?.losses || 0) + updatedManagerProfile.stats.losses,
+        titlesWon: (updatedManagerProfile.stats.titlesWon || 0) + titlesThisSeason,
+      },
       stats: {
-        ...updatedManagerProfile.stats,
+        matchesPlayed: 0, wins: 0, draws: 0, losses: 0,
         titlesWon: (updatedManagerProfile.stats.titlesWon || 0) + titlesThisSeason,
       },
       titles: titlesThisSeason > 0
@@ -370,6 +395,11 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       trophies: newTrophies,
       lastSeasonSummary: seasonSummary,
       seasonSummaryModalOpen: true,
+      pendingControversy: undefined,
+      pendingDilemma: null,
+      flashMissions: [],
+      specialMatchEvent: undefined,
+      seasonRivalry: undefined,
       newsFeed: [
         ...awardsNews,
         {

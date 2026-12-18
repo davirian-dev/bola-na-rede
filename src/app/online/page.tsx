@@ -8,6 +8,7 @@ import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
 import { OnlinePvPArena } from '@/components/online/OnlinePvPArena';
+import { salesContactUrl } from '@/lib/whatsappSales';
 import { Club, OnlineLeaderboardEntry } from '@/types/game';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { 
@@ -290,7 +291,7 @@ export default function OnlineModePage() {
                   {onlineStats.division}
                 </span>
                 <span className="text-[10px] text-muted-foreground uppercase font-black block mt-0.5">
-                  Divisão Online
+                  Divisão da Arena
                 </span>
               </div>
 
@@ -527,7 +528,7 @@ export default function OnlineModePage() {
                 </h3>
 
                 <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed max-w-2xl">
-                  Este jogo é 100% brasileiro, gratuito e mantido de forma independente. O seu apoio financeiro paga a infraestrutura de banco de dados do <strong>Supabase</strong>, servidores rápidos para o multiplayer sem lag e possibilita adicionar as novas ligas, minigames de faltas e escanteios que a comunidade pede!
+                  Este jogo é 100% brasileiro, gratuito e mantido de forma independente. O seu apoio financeiro paga a infraestrutura de banco de dados do <strong>Supabase</strong>, hospedagem do jogo e possibilita adicionar as novas ligas, minigames de faltas e escanteios que a comunidade pede!
                 </p>
               </div>
 
@@ -673,16 +674,17 @@ export default function OnlineModePage() {
                         Doações a partir de R$ 9,90 = Modo PRO Vitalício!
                       </h5>
                       <p className="text-xs text-muted-foreground">
-                        Apoiou com R$ 10 ou mais? Envie o comprovante no WhatsApp: a ativação do PRO é manual, após a conferência.
+                        Apoiou com R$ 10 ou mais? Envie o comprovante: a ativação do PRO é manual, após a conferência.
                       </p>
                     </div>
                   </div>
 
                   {planTier !== 'pro' ? (
                     <a
-                      href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                        `Olá! Fiz um Pix de R$ ${donationAmount.toFixed(2).replace('.', ',')} para apoiar o Bola na Rede: Carreira e vou enviar o comprovante. Pode ativar meu PRO manualmente após conferir, por favor?`
-                      )}`}
+                      href={salesContactUrl(
+                        `Olá! Fiz um Pix de R$ ${donationAmount.toFixed(2).replace('.', ',')} para apoiar o Bola na Rede: Carreira e vou enviar o comprovante. Pode ativar meu PRO manualmente após conferir, por favor?`,
+                        PIX_KEY,
+                      )}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="py-2 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-xs uppercase tracking-wider transition-transform active:scale-95 cursor-pointer whitespace-nowrap shadow-md text-center"
@@ -699,15 +701,16 @@ export default function OnlineModePage() {
                 {/* Botão de Enviar Comprovante WhatsApp */}
                 <div className="max-w-xl mx-auto pt-2">
                   <a
-                    href={`https://api.whatsapp.com/send?text=${encodeURIComponent(
-                      `Olá! Fiz um Pix de R$ ${donationAmount.toFixed(2).replace('.', ',')} para apoiar o Bola na Rede: Carreira!`
-                    )}`}
+                    href={salesContactUrl(
+                      `Olá! Fiz um Pix de R$ ${donationAmount.toFixed(2).replace('.', ',')} para apoiar o Bola na Rede: Carreira!`,
+                      PIX_KEY,
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-full py-3 px-6 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-zinc-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-[#25D366]/20 transition-transform active:scale-95 cursor-pointer text-center"
                   >
                     <Send className="w-4 h-4" />
-                    <span>Enviar Comprovante / Mensagem aos Desenvolvedores no WhatsApp</span>
+                    <span>Enviar comprovante aos desenvolvedores</span>
                   </a>
                 </div>
               </div>

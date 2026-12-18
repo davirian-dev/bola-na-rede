@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { salesContactUrl } from '@/lib/whatsappSales';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
@@ -51,7 +52,7 @@ const PACKAGES: ShopPackage[] = [
     name: 'Pacote Galáctico',
     price: 'R$ 19,90',
     icon: '👑',
-    items: ['4.000 Moedas no Banco', '10x Energéticos NRG Gold', '1x Chuteira Lendária Exclusiva', 'Acesso Prioritário Arena PvP'],
+    items: ['4.000 Moedas no Banco', '10x Energéticos NRG Gold', '1x Chuteira Lendária Exclusiva', 'Acesso Prioritário Arena X1'],
   },
   {
     id: 'pkg_vip_mensal',
@@ -64,11 +65,10 @@ const PACKAGES: ShopPackage[] = [
 ];
 
 function whatsappOrderUrl(pkg: ShopPackage): string {
-  const text = encodeURIComponent(
+  return salesContactUrl(
     `Olá! Quero comprar o ${pkg.name} (${pkg.price}) no Bola na Rede: Carreira. ` +
       'Me passa a chave Pix e como envio o comprovante? Sei que a entrega é manual, após a confirmação do pagamento.',
   );
-  return `https://api.whatsapp.com/send?text=${text}`;
 }
 
 export default function LojaPixPage() {

@@ -166,13 +166,19 @@ export function judgeTrick(params: {
 export function shellsForScore(score: number, finished: boolean): number {
   // Calibrado pela simulação: sessão comum faz 8-12 mil; 3 conchas é prêmio
   // de sessão boa/variada, não automático (antes 4.500 = sempre 3).
-  if (!finished) return score >= 6000 ? 1 : 0;
+  // Concha é prêmio de desempenho: parado/perdendo sem pontuar = 0.
   if (score >= 14000) return 3;
   if (score >= 8000) return 2;
-  return 1;
+  if (finished && score >= 2500) return 1;
+  if (!finished && score >= 6000) return 1;
+  return 0;
 }
 
 /** CPU da batalha 1x1: alvo determinístico por seed e nível. */
+export function cpuLevelForShells(shells: number): number {
+  return 1 + Math.min(4, Math.floor(Math.max(0, shells) / 8));
+}
+
 export function cpuBattleScore(seed: string, level = 1): number {
   const rng = seededRng(`freestyle-cpu-${seed}-${level}`);
   return Math.round(7000 + level * 1500 + rng() * 3000);

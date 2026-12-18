@@ -460,6 +460,9 @@ export interface FreestyleProgress {
   lastSessionId?: string;
   lastRewardWeek?: number;
   lastRewardSeasonYear?: number;
+  shellsWeek?: number;
+  shellsWeekSeasonYear?: number;
+  shellsEarnedThisWeek?: number;
   celebrationId?: string; // comemoração de gol escolhida (desbloqueio por conchas)
   tournamentTitles?: number; // campeonatos de freestyle vencidos (CPU)
   bestTournamentRound?: number;
@@ -534,6 +537,8 @@ export interface PlayerCareerProfile {
     redCards: number;
     averageRating: number;
   };
+  /** Acumulado de carreira (stats acima é só da temporada atual). */
+  careerStats?: PlayerCareerProfile['stats'];
   lifestyleAssets: string[]; // Itens comprados
   isCaptain?: boolean;          // Se o atleta carrega a braçadeira oficial de capitão (©️)
   isPenaltyTaker?: boolean;     // Se o atleta é o cobrador oficial de pênaltis (🎯)
@@ -675,6 +680,8 @@ export interface ManagerCareerProfile {
     losses: number;
     titlesWon: number;
   };
+  /** Acumulado de carreira (stats acima é só da temporada atual). */
+  careerStats?: ManagerCareerProfile['stats'];
   managingNationalTeam?: string; // Ex: 'Brasil' ou 'Argentina' (treinador da Seleção)
   avatar?: CharacterAvatar;
   goldPlayStyle?: ManagerPlayStyleGoldId; // Habilidade de Ouro ativa do Treinador (MasterStyle)
@@ -710,6 +717,9 @@ export interface ManagerCareerProfile {
   deepTrainingFocus?: string;
   deepTrainingWeek?: number;
   deepTrainingRepeat?: number;
+  deepTrainingSeasonYear?: number;
+  deepPressWeek?: number;
+  deepPressSeasonYear?: number;
   setPieceLevel?: number;
   promotedYouth?: string[];
   stadiumLevels?: Record<string, number>;
@@ -1347,6 +1357,9 @@ export interface OnlineStats {
   wins: number;
   losses: number;
   draws: number;
+  rewardWeek?: number;
+  rewardSeasonYear?: number;
+  rewardsThisWeek?: number;
   matchHistory?: {
     id: string;
     opponentName: string;
@@ -1417,7 +1430,10 @@ export type FlashMissionType =
   | 'manager_away_win'
   | 'manager_speech_hit'
   | 'manager_score_two_plus'
-  | 'manager_win_match';
+  | 'manager_win_match'
+  | 'manager_no_loss'
+  | 'manager_win_by_two'
+  | 'manager_score_one';
 
 export interface FlashMission {
   id: string;

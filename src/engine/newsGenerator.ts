@@ -236,11 +236,38 @@ export function generateWeeklyNews(
       {
         key: 'tpl_std_table',
         headline: `Classificação embolada: cada ponto na rodada ${week} vale ouro na temporada`,
-        body: `Com confrontos diretos decididos no detalhe, os clubes brasileiros mostram que a temporada 2026 será uma das mais disputadas da década.`,
+        body: `Com confrontos diretos decididos no detalhe, os clubes brasileiros mostram que a temporada ${year} será uma das mais disputadas da década.`,
+      },
+      {
+        key: 'tpl_std_base',
+        headline: `Base em alta: molecada ganha minutos e muda o ritmo da rodada ${week}`,
+        body: `Técnicos apostam em jovens da base para acelerar o jogo. A torcida aprova quem corre sem medo de errar.`,
+      },
+      {
+        key: 'tpl_std_away',
+        headline: `Visitante indigesto: quem joga fora de casa não quer saber de retranca na rodada ${week}`,
+        body: `Contra-ataque virou a arma da rodada. Estádio cheio não intimidou quem soube esperar o erro.`,
+      },
+      {
+        key: 'tpl_std_defense',
+        headline: `Zagueiro também decide: defesas seguram a rodada ${week} no detalhe`,
+        body: `Clean sheet virou troféu. Quem defende bem, pontua — e a tabela sente.`,
+      },
+      {
+        key: 'tpl_std_torcida',
+        headline: `Arquibancada empurra: festa nas arquibancadas marca a rodada ${week}`,
+        body: `Bandeirão, bateria e canto até o apito final. O espetáculo fora de campo anda junto com o de dentro.`,
+      },
+      {
+        key: 'tpl_std_mercado',
+        headline: `Olheiros de olho: rodada ${week} vira vitrine para a janela de transferências`,
+        body: `Quem se destaca agora entra na lista dos clubes maiores. Cada atuação conta na hora de negociar.`,
       },
     ];
 
-    const pick = standardTemplates.find((t) => isTemplateAllowed(t.key)) || standardTemplates[0];
+    const allowed = standardTemplates.filter((t) => isTemplateAllowed(t.key));
+    const pool = allowed.length ? allowed : standardTemplates;
+    const pick = pool[(week + year) % pool.length];
     markTemplateUsed(pick.key);
     const eng = randomEngagements();
     news.push({

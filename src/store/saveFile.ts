@@ -274,6 +274,15 @@ export function isPersistPaused(): boolean {
  * gravação não economizava nada na simulação da temporada.
  */
 let pendingPersist: { write: () => void } | null = null;
+/** Falha de gravação (cota) não pode ser invisível: banner ouve este evento. */
+export const PERSIST_FAILURE_EVENT = 'bola-na-rede:persist-failure';
+let persistFailure = false;
+export function hasPersistFailure(): boolean { return persistFailure; }
+function markPersistFailure(failed: boolean): void {
+  if (persistFailure === failed) return;
+  persistFailure = failed;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PERSIST_FAILURE_EVENT, { detail: { failed } }));
+}
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 let flushHooked = false;
 /** Força a gravação pendente agora (fim de simulação, troca de tela). */
@@ -347,13 +356,11 @@ export function createCompressedStorage(getStorage: () => StorageLike) {
       const storage = getStorage();
       try {
         storage.setItem(name, 'LZ:' + LZString.compressToUTF16(value));
+        markPersistFailure(false);
       } catch {
-        // Cota cheia: tenta sem compressão antes de desistir.
-        try {
-          storage.setItem(name, value);
-        } catch {
-          /* save segue em memória nesta sessão */
-        }
+        // Cota cheia: sem compressão é MAIOR, não adianta tentar. Avisa a UI
+        // p/ pessoa exportar backup antes de fechar e perder a sessão.
+        markPersistFailure(true);
       }
     },
     removeItem: (name: string): void => {
@@ -628,9 +635,25 @@ export function activateSlot(storage: StorageLike, slot: number): boolean {
 }
 
 /** Prepara slot p/ carreira nova: limpa principal e marca ativo. */
-export function prepareEmptySlot(storage: StorageLike, slot: number): void {
-  storage.removeItem(SAVE_STORAGE_KEY);
-  storage.removeItem(saveSlotKey(slot));
-  storage.removeItem(saveSlotMetaKey(slot));
-  storage.setItem(ACTIVE_SLOT_KEY, String(slot));
+export function prepareEmptySlot(storage: StorageLike, slot: number): boolean {
+  try {
+    storage.removeItem(SAVE_STORAGE_KEY);
+    storage.removeItem(saveSlotKey(slot));
+    storage.removeItem(saveSlotMetaKey(slot));
+    storage.setItem(ACTIVE_SLOT_KEY, String(slot));
+    return true;
+  } catch { return false; }
+}
+
+/** Backup JSON do conteúdo de um slot específico (não da carreira ativa). */
+export function exportSlotSaveFile(storage: StorageLike, slot: number): string | null {
+  const raw = storage.getItem(saveSlotKey(slot));
+  if (!raw) return null;
+  try {
+    const json = raw.startsWith('LZ:') ? LZString.decompressFromUTF16(raw.slice(3)) : raw;
+    if (!json) return null;
+    const parsed = JSON.parse(json) as { state?: UnknownRecord };
+    const state = isPlainRecord(parsed.state) ? parsed.state : (parsed as UnknownRecord);
+    return serializeSaveFile(state);
+  } catch { return null; }
 }

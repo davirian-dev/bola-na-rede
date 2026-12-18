@@ -20,6 +20,8 @@ import {
   injuryChancePerMoment,
   MatchEventCounters,
   pickMvp,
+  pickLiveEventCategory,
+  LiveEventCategory,
   pickWeightedScorer,
   POSTURE_EFFECTS,
   summarizeMatchStats,
@@ -204,6 +206,7 @@ export function LiveMatchModal({
   const addRatingBonus = (value: number) => setRatingBonusTotal((v) => v + value);
   const addRatingPenalty = (value: number) => setRatingPenaltyTotal((v) => v + value);
   const cardsRef = useRef<Record<string, number>>({});
+  const recentLiveEventsRef = useRef<LiveEventCategory[]>([]);
   const finishedAppliedRef = useRef(false);
   const [uniformKit, setUniformKit] = useState<'home' | 'away'>('home');
 
@@ -449,8 +452,10 @@ export function LiveMatchModal({
     const userIsPenaltyTaker = Boolean(
       playerProfile && (playerProfile.isPenaltyTaker || userClub.penaltyTakerPlayerId === playerProfile.id),
     );
+    // Pênalti é raro e só com o time do usuário atacando (antes: 7% por
+    // evento, ~40% das partidas, mesmo defendendo).
     if (mode === 'player' && playerProfile && playerProfile.position !== 'GOL'
-        && !userOutRef.current && Math.random() < 0.07) {
+        && userAttacks && !userOutRef.current && Math.random() < 0.025) {
       registerFoul(!isUserHome);
       if (userIsPenaltyTaker) {
         setIsPlaying(false);
@@ -482,8 +487,20 @@ export function LiveMatchModal({
       return;
     }
 
-    const roll = Math.random();
-    if (roll < 0.32) {
+    const category = pickLiveEventCategory(recentLiveEventsRef.current);
+    recentLiveEventsRef.current = [...recentLiveEventsRef.current, category].slice(-4);
+    if (category === 'buildup' || category === 'corner' || category === 'shot_wide') {
+      if (category === 'corner') registerCorner(isHomeAttacking);
+      if (category === 'shot_wide') registerShot(isHomeAttacking, false);
+      const texts = {
+        buildup: `Troca de passes do ${attackingClub.name} no meio-campo, procurando espaço na defesa do ${defendingClub.name}.`,
+        corner: `Escanteio para o ${attackingClub.name}! A bola vai para a área e a zaga do ${defendingClub.name} afasta de cabeça.`,
+        shot_wide: `Finalização do ${attackingClub.name} de fora da área... a bola passa tirando tinta da trave!`,
+      } as const;
+      setComments((c) => [{ minute: currentMin, text: texts[category], type: 'chance' as const }, ...c]);
+      return;
+    }
+    if (category === 'chance') {
       // Lance perigoso: conversão depende da postura (retranca sofre -35%)
       const conversion = goalConversionChance({ posture, attackingIsUser: userAttacks, attackingPlayers });
       if (Math.random() < conversion) {
@@ -496,7 +513,7 @@ export function LiveMatchModal({
           ...c
         ]);
       }
-    } else if (roll < 0.32 + 0.16) {
+    } else if (category === 'offside') {
       const isDisallowedGoal = Math.random() < 0.28;
       const attackers = (isHomeAttacking ? homeLineupRef.current : awayLineupRef.current).filter(p => ['ATA', 'PD', 'PE', 'MEI'].includes(p.position));
       const offsidePlayer = attackers[Math.floor(Math.random() * attackers.length)] || { name: 'Atacante' };
@@ -517,7 +534,7 @@ export function LiveMatchModal({
           ...c
         ]);
       }
-    } else if (roll < 0.32 + 0.16 + 0.18) {
+    } else if (category === 'foul') {
       // Falta dura: vermelho tira o jogador de campo de verdade
       registerFoul(isHomeAttacking);
       const lineup = isHomeAttacking ? homeLineupRef.current : awayLineupRef.current;

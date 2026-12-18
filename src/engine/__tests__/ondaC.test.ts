@@ -258,8 +258,8 @@ describe('entrevista/coletiva com trade-off', () => {
         interviewHistory: [{ interviewId: first.id, optionId: 'x', week: 9, seasonYear: 2026 }],
       },
     };
-    // Só há um template de final: cai no fallback em vez de travar o jogo.
-    expect(selectInterview(answered, 'final')?.id).toBe(first.id);
+    // Há variantes por contexto: a próxima final não repete a mesma coletiva.
+    expect(selectInterview(answered, 'final')?.id).not.toBe(first.id);
     const pending: GameState = {
       ...answered,
       careerStory: { ...answered.careerStory!, pendingInterview: first },

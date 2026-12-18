@@ -103,7 +103,7 @@ describe('treino com acumulador fracionário (item 6)', () => {
   });
 
   it('potencial não é teto igual p/ tudo: foco especializa, fora do foco para antes', () => {
-    expect(attributeCap(85, 'finishing', 'finishing')).toBe(93);
+    expect(attributeCap(85, 'finishing', 'finishing')).toBe(89);
     expect(attributeCap(85, 'finishing', 'defending')).toBe(81);
   });
 

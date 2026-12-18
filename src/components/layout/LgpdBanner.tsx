@@ -17,12 +17,14 @@ export function LgpdBanner() {
 
   function accept() {
     localStorage.setItem(STORAGE_KEY, 'accepted');
+    (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.('consent', 'update', { analytics_storage: 'granted' });
     setVisible(false);
     document.body.classList.remove('lgpd-open');
   }
 
   function decline() {
     localStorage.setItem(STORAGE_KEY, 'declined');
+    (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied' });
     setVisible(false);
     document.body.classList.remove('lgpd-open');
   }
@@ -41,13 +43,13 @@ export function LgpdBanner() {
       <div className="flex flex-col gap-1.5 shrink-0">
         <button
           onClick={decline}
-          className="px-3.5 min-h-[38px] rounded-lg border border-white/15 text-slate-300 hover:bg-white/10 transition-colors"
+          className="px-3.5 min-h-[44px] rounded-lg border border-white/15 text-slate-300 hover:bg-white/10 transition-colors"
         >
           Recusar
         </button>
         <button
           onClick={accept}
-          className="px-3.5 min-h-[38px] rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold transition-colors"
+          className="px-3.5 min-h-[44px] rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold transition-colors"
         >
           Aceitar
         </button>

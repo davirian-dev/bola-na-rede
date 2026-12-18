@@ -372,3 +372,35 @@ export function fatigueInjuryMultiplier(stamina: number): number {
   if (stamina < 45) return 1.5;
   return 1;
 }
+
+// ------------------------------------------------------------------------------
+// Variedade de lances automáticos: antes só chance/impedimento/falta, com
+// a mesma categoria podendo repetir em sequência — partida enjoativa.
+// ------------------------------------------------------------------------------
+
+export type LiveEventCategory = 'chance' | 'offside' | 'foul' | 'buildup' | 'corner' | 'shot_wide';
+
+const LIVE_EVENT_WEIGHTS: Record<LiveEventCategory, number> = {
+  chance: 0.3,
+  shot_wide: 0.18,
+  buildup: 0.18,
+  corner: 0.12,
+  foul: 0.12,
+  offside: 0.1,
+};
+
+export function pickLiveEventCategory(
+  recent: readonly LiveEventCategory[] = [],
+  rng: () => number = Math.random
+): LiveEventCategory {
+  const blocked = new Set(recent.slice(-2));
+  const entries = (Object.entries(LIVE_EVENT_WEIGHTS) as [LiveEventCategory, number][])
+    .filter(([cat]) => !blocked.has(cat));
+  const total = entries.reduce((acc, [, w]) => acc + w, 0);
+  let roll = rng() * total;
+  for (const [cat, weight] of entries) {
+    roll -= weight;
+    if (roll <= 0) return cat;
+  }
+  return entries[entries.length - 1][0];
+}

@@ -85,11 +85,11 @@ export function captureSeasonSnapshot(state: GameState): SeasonSnapshot {
     player: state.playerProfile
       ? {
           name: state.playerProfile.nickname || state.playerProfile.name,
-          matches: state.playerProfile.stats.matchesPlayed || 0,
-          goals: state.playerProfile.stats.goals || 0,
-          assists: state.playerProfile.stats.assists || 0,
-          yellowCards: state.playerProfile.stats.yellowCards || 0,
-          redCards: state.playerProfile.stats.redCards || 0,
+          matches: (state.playerProfile.careerStats?.matchesPlayed || 0) + (state.playerProfile.stats.matchesPlayed || 0),
+          goals: (state.playerProfile.careerStats?.goals || 0) + (state.playerProfile.stats.goals || 0),
+          assists: (state.playerProfile.careerStats?.assists || 0) + (state.playerProfile.stats.assists || 0),
+          yellowCards: (state.playerProfile.careerStats?.yellowCards || 0) + (state.playerProfile.stats.yellowCards || 0),
+          redCards: (state.playerProfile.careerStats?.redCards || 0) + (state.playerProfile.stats.redCards || 0),
           overall: state.playerProfile.overall,
           age: state.playerProfile.age,
           bankBalance: state.playerProfile.bankBalance || 0,
@@ -99,10 +99,10 @@ export function captureSeasonSnapshot(state: GameState): SeasonSnapshot {
     manager: state.managerProfile
       ? {
           name: state.managerProfile.name,
-          matches: state.managerProfile.stats.matchesPlayed || 0,
-          wins: state.managerProfile.stats.wins || 0,
-          draws: state.managerProfile.stats.draws || 0,
-          losses: state.managerProfile.stats.losses || 0,
+          matches: (state.managerProfile.careerStats?.matchesPlayed || 0) + (state.managerProfile.stats.matchesPlayed || 0),
+          wins: (state.managerProfile.careerStats?.wins || 0) + (state.managerProfile.stats.wins || 0),
+          draws: (state.managerProfile.careerStats?.draws || 0) + (state.managerProfile.stats.draws || 0),
+          losses: (state.managerProfile.careerStats?.losses || 0) + (state.managerProfile.stats.losses || 0),
           boardConfidence: state.managerProfile.boardConfidence,
         }
       : undefined,
@@ -179,11 +179,11 @@ export function buildYearSummary(params: {
     before.player && after.playerProfile
       ? {
           name: before.player.name,
-          matches: Math.max(0, (after.playerProfile.stats.matchesPlayed || 0) - before.player.matches),
-          goals: Math.max(0, (after.playerProfile.stats.goals || 0) - before.player.goals),
-          assists: Math.max(0, (after.playerProfile.stats.assists || 0) - before.player.assists),
-          yellowCards: Math.max(0, (after.playerProfile.stats.yellowCards || 0) - before.player.yellowCards),
-          redCards: Math.max(0, (after.playerProfile.stats.redCards || 0) - before.player.redCards),
+          matches: Math.max(0, ((after.playerProfile.careerStats?.matchesPlayed || 0) + (after.playerProfile.stats.matchesPlayed || 0)) - before.player.matches),
+          goals: Math.max(0, ((after.playerProfile.careerStats?.goals || 0) + (after.playerProfile.stats.goals || 0)) - before.player.goals),
+          assists: Math.max(0, ((after.playerProfile.careerStats?.assists || 0) + (after.playerProfile.stats.assists || 0)) - before.player.assists),
+          yellowCards: Math.max(0, ((after.playerProfile.careerStats?.yellowCards || 0) + (after.playerProfile.stats.yellowCards || 0)) - before.player.yellowCards),
+          redCards: Math.max(0, ((after.playerProfile.careerStats?.redCards || 0) + (after.playerProfile.stats.redCards || 0)) - before.player.redCards),
           averageRating,
           overallBefore: before.player.overall,
           overallAfter: after.playerProfile.overall,
@@ -210,10 +210,10 @@ export function buildYearSummary(params: {
     before.manager && after.managerProfile
       ? {
           name: before.manager.name,
-          matches: Math.max(0, (after.managerProfile.stats.matchesPlayed || 0) - before.manager.matches),
-          wins: Math.max(0, (after.managerProfile.stats.wins || 0) - before.manager.wins),
-          draws: Math.max(0, (after.managerProfile.stats.draws || 0) - before.manager.draws),
-          losses: Math.max(0, (after.managerProfile.stats.losses || 0) - before.manager.losses),
+          matches: Math.max(0, ((after.managerProfile.careerStats?.matchesPlayed || 0) + (after.managerProfile.stats.matchesPlayed || 0)) - before.manager.matches),
+          wins: Math.max(0, ((after.managerProfile.careerStats?.wins || 0) + (after.managerProfile.stats.wins || 0)) - before.manager.wins),
+          draws: Math.max(0, ((after.managerProfile.careerStats?.draws || 0) + (after.managerProfile.stats.draws || 0)) - before.manager.draws),
+          losses: Math.max(0, ((after.managerProfile.careerStats?.losses || 0) + (after.managerProfile.stats.losses || 0)) - before.manager.losses),
           boardConfidenceBefore: before.manager.boardConfidence,
           boardConfidenceAfter: after.managerProfile.boardConfidence,
         }

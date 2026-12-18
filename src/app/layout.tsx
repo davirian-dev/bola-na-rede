@@ -5,6 +5,7 @@ import './globals.css';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { PWARegistration } from '@/components/layout/PWARegistration';
 import { LgpdBanner } from '@/components/layout/LgpdBanner';
+import { PersistFailureBanner } from '@/components/layout/PersistFailureBanner';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -97,7 +98,7 @@ export default function RootLayout({
         />
         {/* Google tag (gtag.js) - carregamento leve */}
         <Script id="gtag-init" strategy="afterInteractive">
-          {`window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}gtag('js', new Date());gtag('config', 'GTM-WW9ZW6DM');`}
+          {`window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}gtag('consent','default',{'ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied','analytics_storage':'denied'});try{if(localStorage.getItem('bolanarede_lgpd_consent')==='accepted'){gtag('consent','update',{'analytics_storage':'granted'});}}catch(e){}gtag('js', new Date());gtag('config', 'GTM-WW9ZW6DM');`}
         </Script>
         <Script
           src="https://www.googletagmanager.com/gtag/js?id=GTM-WW9ZW6DM"
@@ -117,6 +118,7 @@ export default function RootLayout({
           <PWARegistration />
           {children}
           <LgpdBanner />
+          <PersistFailureBanner />
         </ThemeProvider>
       </body>
     </html>

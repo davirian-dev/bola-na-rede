@@ -618,6 +618,94 @@ const INTERVIEWS: InterviewTemplate[] = [
       { id: 'divide', label: 'Dividir os holofotes', quote: 'Se eu apareço, é porque o time me coloca em condição. O mérito é coletivo.', delta: { elenco: 6, tecnico: 2, torcida: -1 }, headline: 'Holofotes divididos com o elenco' },
     ],
   },
+  {
+    id: 'entrevista_classico_vitoria_torcida',
+    contexts: ['classico_vitoria'],
+    title: 'Festa na saída do estádio',
+    question: 'A torcida está cantando seu nome. Esse clássico entra para a história do clube?',
+    options: [
+      { id: 'historia', label: 'Entra para a história', quote: 'Clássico assim a gente conta para os filhos. Hoje a cidade é nossa.', delta: { torcida: 6, elenco: 1, tecnico: -2 }, morale: 3, headline: 'Clássico vira capítulo da história' },
+      { id: 'proximo', label: 'Já pensar no próximo', quote: 'Comemora hoje, amanhã já tem treino. Temporada não para.', delta: { tecnico: 4, diretoria: 2, torcida: -1 }, headline: 'Foco no próximo jogo após o clássico' },
+      { id: 'bastidores', label: 'Valorizar bastidores', quote: 'Quem prepara o campo, quem cuida da gente: esse clássico também é deles.', delta: { elenco: 4, diretoria: 3, torcida: 1 }, headline: 'Bastidores valorizados na festa' },
+    ],
+  },
+  {
+    id: 'entrevista_classico_derrota_torcida',
+    contexts: ['classico_derrota'],
+    title: 'Cobrança na grade',
+    question: 'Torcedor cobrou o time na saída. Você entende a revolta?',
+    options: [
+      { id: 'entende', label: 'Entender a revolta', quote: 'Quem paga ingresso tem direito de cobrar. A gente deve resposta.', delta: { torcida: 5, elenco: 1, tecnico: -1 }, headline: 'Revolta da torcida compreendida' },
+      { id: 'protege', label: 'Proteger o grupo', quote: 'Cobrança em cima de mim, não dos meninos. Eu seguro essa.', delta: { elenco: 6, torcida: 1, diretoria: -1 }, headline: 'Grupo blindado após derrota' },
+      { id: 'revanche', label: 'Prometer revanche', quote: 'Anota aí: no returno a história é outra.', delta: { torcida: 4, tecnico: -3, diretoria: -2 }, morale: 2, headline: 'Revanche prometida no returno' },
+    ],
+  },
+  {
+    id: 'entrevista_final_pressao',
+    contexts: ['final', 'semi', 'mata_mata'],
+    title: 'Véspera de decisão',
+    question: 'Dormiu bem? O que passa na cabeça antes de uma decisão dessas?',
+    options: [
+      { id: 'tranquilo', label: 'Tranquilidade', quote: 'Dormi como criança. Quem se prepara não teme decisão.', delta: { elenco: 3, tecnico: 2, torcida: -1 }, headline: 'Tranquilidade antes da decisão' },
+      { id: 'ansioso', label: 'Ansiedade boa', quote: 'Borboleta na barriga é sinal de que importa. É assim que tem que ser.', delta: { torcida: 4, elenco: 2, tecnico: -1 }, morale: 2, headline: 'Ansiedade boa vira combustível' },
+      { id: 'familia', label: 'Pensar na família', quote: 'Penso em quem torce de casa. É por eles que eu corro.', delta: { torcida: 3, elenco: 2, diretoria: 1 }, headline: 'Família no centro da decisão' },
+    ],
+  },
+  {
+    id: 'entrevista_estreia_pressao',
+    contexts: ['estreia'],
+    title: 'Depois da estreia',
+    question: 'Sentiu o peso da camisa na estreia ou foi só mais um jogo?',
+    options: [
+      { id: 'peso', label: 'Sentiu o peso', quote: 'A perna tremeu no hino. Depois a bola rolou e passou.', delta: { torcida: 4, elenco: 2, tecnico: -1 }, headline: 'Peso da camisa admitido' },
+      { id: 'natural', label: 'Naturalidade', quote: 'Campo é campo em qualquer lugar. Fiz o que sei fazer.', delta: { tecnico: 3, diretoria: 2, torcida: -1 }, headline: 'Naturalidade na estreia' },
+      { id: 'aprender', label: 'Muito a aprender', quote: 'Estreia é só o começo. Tenho muito chão e quero aprender rápido.', delta: { tecnico: 4, elenco: 3, torcida: 1 }, headline: 'Humildade de estreante' },
+    ],
+  },
+  {
+    id: 'entrevista_mercado_valor',
+    contexts: ['mercado'],
+    title: 'Valor de mercado',
+    question: 'Falam em proposta milionária pelo seu futebol. Isso mexe com você?',
+    options: [
+      { id: 'nao_mexe', label: 'Não mexe', quote: 'Número em site não entra em campo. Meu valor é o próximo jogo.', delta: { tecnico: 3, torcida: 3, diretoria: 1 }, headline: 'Valor de mercado ignorado' },
+      { id: 'sonho_europa', label: 'Sonho declarado', quote: 'Todo moleque sonha com Europa um dia. Mas hoje meu sonho é aqui.', delta: { torcida: -2, diretoria: -3, elenco: 1 }, reputation: 2, headline: 'Sonho europeu declarado' },
+      { id: 'renovar', label: 'Querer renovar', quote: 'Se o clube quiser, sento e renovo. Quero construir aqui.', delta: { diretoria: 5, torcida: 4, tecnico: 1 }, headline: 'Renovação pedida publicamente' },
+    ],
+  },
+  {
+    id: 'entrevista_fase_ruim_vestiario',
+    contexts: ['fase_ruim'],
+    title: 'Clima no vestiário',
+    question: 'O vestiário rachou ou o grupo segue fechado nessa fase?',
+    options: [
+      { id: 'fechado', label: 'Grupo fechado', quote: 'Quem fala em racha não entra no nosso vestiário. Estamos juntos.', delta: { elenco: 6, tecnico: 2, torcida: -1 }, headline: 'Vestiário fechado na crise' },
+      { id: 'verdade', label: 'Verdade dura', quote: 'Tem coisa para ajustar e todo mundo sabe. Conversa de homem resolve.', delta: { elenco: 2, diretoria: -2, torcida: 2 }, headline: 'Verdade dura sobre a fase' },
+      { id: 'treino', label: 'Mais treino', quote: 'A saída é treinar dobrado. Não tem fórmula mágica.', delta: { tecnico: 4, elenco: 2, torcida: 1 }, headline: 'Treino dobrado como saída' },
+    ],
+  },
+  {
+    id: 'entrevista_selecao_familia',
+    contexts: ['selecao'],
+    title: 'Emoção da convocação',
+    question: 'Quem foi a primeira pessoa para quem você ligou ao ver seu nome na lista?',
+    options: [
+      { id: 'mae', label: 'Ligou para a mãe', quote: 'Minha mãe chorou no telefone. Esse momento é dela também.', delta: { torcida: 5, elenco: 1 }, morale: 3, headline: 'Ligação para a mãe emociona' },
+      { id: 'bairro', label: 'Lembrou do bairro', quote: 'Pensei na molecada da quadra onde comecei. Dá para chegar.', delta: { torcida: 4, elenco: 2, diretoria: 1 }, headline: 'Bairro lembrado na convocação' },
+      { id: 'foco', label: 'Foco no clube', quote: 'Comemorei cinco minutos e voltei para o treino. O clube me trouxe até aqui.', delta: { tecnico: 4, diretoria: 3, torcida: -1 }, headline: 'Foco mantido após convocação' },
+    ],
+  },
+  {
+    id: 'entrevista_boa_fase_teto',
+    contexts: ['boa_fase'],
+    title: 'Qual é o teto?',
+    question: 'Até onde você pode chegar jogando nesse nível?',
+    options: [
+      { id: 'sem_teto', label: 'Sem teto', quote: 'Não coloco teto em sonho. Trabalho para o próximo degrau.', delta: { torcida: 4, tecnico: -1 }, reputation: 2, headline: 'Ambição sem teto' },
+      { id: 'degrau', label: 'Degrau por degrau', quote: 'Um degrau de cada vez. Quem pula etapa tropeça.', delta: { tecnico: 3, elenco: 2, torcida: 1 }, headline: 'Degrau por degrau' },
+      { id: 'time', label: 'Teto do time', quote: 'Meu teto é o teto do time. Se o time sobe, eu subo junto.', delta: { elenco: 5, torcida: 2, diretoria: 1 }, headline: 'Coletivo acima do individual' },
+    ],
+  },
 ];
 
 /** Escolhe entrevista pelo contexto, sem repetir as últimas respondidas. */
@@ -628,9 +716,13 @@ export function selectInterview(
 ): InterviewEvent | null {
   const story = ensureCareerStory(state);
   if (story.pendingInterview) return null;
-  const recent = new Set(story.interviewHistory.slice(-4).map((h) => h.interviewId));
-  const pool = INTERVIEWS.filter((t) => t.contexts.includes(context) && !recent.has(t.id));
-  const template = pool[0] || INTERVIEWS.find((t) => t.contexts.includes(context));
+  // Menos recente primeiro: com 1 template por contexto a mesma coletiva
+  // voltava idêntica toda vez; agora gira pelas variantes do contexto.
+  const lastUsedAt = new Map<string, number>();
+  story.interviewHistory.forEach((h, i) => lastUsedAt.set(h.interviewId, i));
+  const pool = INTERVIEWS.filter((t) => t.contexts.includes(context))
+    .sort((a, b) => (lastUsedAt.get(a.id) ?? -1) - (lastUsedAt.get(b.id) ?? -1));
+  const template = pool[0];
   if (!template) return null;
   return {
     id: template.id,

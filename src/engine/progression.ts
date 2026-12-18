@@ -47,7 +47,7 @@ export function attributeCap(potential: number, focus: TrainingFocus, attr: Attr
       ? (['elasticity', 'positioning', 'defending'] as AttributeKey[])
       : TRAINING_FOCUS_ATTRIBUTES[focus];
   const idx = focusAttrs.indexOf(attr);
-  const bonus = idx === 0 ? 8 : idx > 0 ? 3 : -4;
+  const bonus = idx === 0 ? 4 : idx > 0 ? 2 : -4;
   return Math.max(30, Math.min(99, potential + bonus));
 }
 
@@ -143,6 +143,12 @@ export function progressPlayerAttributes(
   baseGrowth *= 1 + Math.max(0, Math.min(0.15, options?.legendCardBonus || 0));
   // Pacote da posição: treinar no foco recomendado rende 15% a mais.
   baseGrowth *= trainingFocusMultiplier(profile.position, focus);
+  // Retorno decrescente perto do potencial: carreira não satura aos 19.
+  const headroom = Math.max(0, profile.potential - profile.overall);
+  baseGrowth *= Math.max(0.12, Math.min(1, headroom / 25));
+  // Semana morta/lesionado treina bem menos que semana com jogo.
+  if (profile.isInjured) baseGrowth *= 0.2;
+  else if (options?.playedMatch === false) baseGrowth *= 0.45;
 
   const focusAttrs = focus === 'rest' ? [] : isGoalkeeper && focus === 'defending'
       ? (['elasticity', 'positioning', 'defending'] as AttributeKey[])

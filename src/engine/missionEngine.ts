@@ -21,8 +21,28 @@ export interface MissionEvaluationContext {
 export function generateFlashMissions(
   mode: 'player' | 'manager',
   position: Position = 'ATA',
-  isAwayMatch: boolean = false
+  isAwayMatch: boolean = false,
+  recentTypes: readonly string[] = [],
+  rng: () => number = Math.random
 ): FlashMission[] {
+  // Rotação anti-enjoo: tipo que saiu na rodada passada sai da frente da
+  // fila. Sem isso, pool pequeno (6-8) repetia a mesma dupla toda semana.
+  const pickTwo = (candidates: FlashMission[]): FlashMission[] => {
+    const recent = new Set(recentTypes.slice(-4));
+    const fresh = candidates.filter((c) => !recent.has(c.type));
+    const pool = fresh.length >= 2 ? fresh : candidates;
+    const shuffled = [...pool];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    // Nunca a mesma família duas vezes (gol + gol/assistência é redundante).
+    const first = shuffled[0];
+    const second = shuffled.find((c) => c !== first && c.type !== first.type
+      && !(first.type.startsWith('player_score') && c.type === 'player_goal_or_assist')
+      && !(first.type === 'player_goal_or_assist' && c.type.startsWith('player_score'))) || shuffled[1];
+    return [first, second].filter(Boolean);
+  };
   const missions: FlashMission[] = [];
 
   if (mode === 'player') {
@@ -106,6 +126,33 @@ export function generateFlashMissions(
       });
     }
 
+    candidates.push({
+      id: `mis-p-assist-${Date.now()}-9`,
+      type: 'player_provide_assist',
+      title: 'Garçom da Rodada',
+      description: 'Sirva um companheiro com 1 assistência nesta partida.',
+      icon: '🍽️',
+      rewardMoney: 3200,
+      rewardXP: 48,
+      rewardMorale: 6,
+      completed: false,
+      forMode: 'player',
+    });
+    if (!isAttacker) {
+      candidates.push({
+        id: `mis-p-rating-def-${Date.now()}-10`,
+        type: 'player_high_rating',
+        title: 'Xerife da Área',
+        description: 'Comande a defesa e termine com nota igual ou superior a 7.5.',
+        icon: '🧱',
+        rewardMoney: 3400,
+        rewardXP: 50,
+        rewardMorale: 6,
+        completed: false,
+        forMode: 'player',
+      });
+    }
+
     // Missões Universais de Jogador
     candidates.push({
       id: `mis-p-rating-${Date.now()}-7`,
@@ -132,9 +179,7 @@ export function generateFlashMissions(
       forMode: 'player',
     });
 
-    // Embaralha e seleciona 2
-    const shuffled = [...candidates].sort(() => 0.5 - Math.random());
-    missions.push(shuffled[0], shuffled[1]);
+    missions.push(...pickTwo(candidates));
   } else {
     // Modo Treinador
     const candidates: FlashMission[] = [
@@ -175,14 +220,38 @@ export function generateFlashMissions(
         forMode: 'manager',
       },
       {
-        id: `mis-m-speech-${Date.now()}-4`,
-        type: 'manager_speech_hit',
-        title: 'Discurso Inspirador',
-        description: 'Acerte o tom ideal na preleção aos atletas para incendiar o vestiário.',
-        icon: '🎙️',
-        rewardMoney: 12000,
-        rewardXP: 45,
-        rewardMorale: 7,
+        id: `mis-m-noloss-${Date.now()}-4`,
+        type: 'manager_no_loss',
+        title: 'Sem Cair',
+        description: 'Saia da rodada sem derrota: vitória ou empate mantém a sequência.',
+        icon: '🧗',
+        rewardMoney: 11000,
+        rewardXP: 42,
+        rewardMorale: 5,
+        completed: false,
+        forMode: 'manager',
+      },
+      {
+        id: `mis-m-margin-${Date.now()}-6`,
+        type: 'manager_win_by_two',
+        title: 'Vitória com Autoridade',
+        description: 'Vença por 2 ou mais gols de diferença.',
+        icon: '👑',
+        rewardMoney: 22000,
+        rewardXP: 70,
+        rewardMorale: 8,
+        completed: false,
+        forMode: 'manager',
+      },
+      {
+        id: `mis-m-score-${Date.now()}-7`,
+        type: 'manager_score_one',
+        title: 'Rede Balançada',
+        description: 'Seu time precisa marcar pelo menos 1 gol.',
+        icon: '⚽',
+        rewardMoney: 9000,
+        rewardXP: 36,
+        rewardMorale: 4,
         completed: false,
         forMode: 'manager',
       },
@@ -203,8 +272,7 @@ export function generateFlashMissions(
       });
     }
 
-    const shuffled = [...candidates].sort(() => 0.5 - Math.random());
-    missions.push(shuffled[0], shuffled[1]);
+    missions.push(...pickTwo(candidates));
   }
 
   return missions;
@@ -279,7 +347,17 @@ export function evaluateFlashMissions(
         done = !isHome && isWin;
         break;
       case 'manager_speech_hit':
-        done = ctx.speechSweetSpotHit === true || (isWin && Math.random() < 0.6);
+        // Sem sorteio: só completa se a preleção foi jogada e acertada.
+        done = ctx.speechSweetSpotHit === true;
+        break;
+      case 'manager_no_loss':
+        done = myGoals >= oppGoals;
+        break;
+      case 'manager_win_by_two':
+        done = myGoals - oppGoals >= 2;
+        break;
+      case 'manager_score_one':
+        done = myGoals >= 1;
         break;
       default:
         done = false;

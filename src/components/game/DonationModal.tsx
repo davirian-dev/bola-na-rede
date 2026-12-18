@@ -1,4 +1,5 @@
 'use client';
+import { salesContactUrl } from '@/lib/whatsappSales';
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
@@ -60,7 +61,7 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
   const whatsappMessage = encodeURIComponent(
     `Olá! Fiz uma doação de R$ ${selectedAmount.toFixed(2).replace('.', ',')} para apoiar o Bola na Rede: Carreira e vou enviar o comprovante. Se der direito ao PRO, pode ativar manualmente após conferir, por favor?`
   );
-  const whatsappUrl = `https://api.whatsapp.com/send?text=${whatsappMessage}`;
+  const whatsappUrl = salesContactUrl(decodeURIComponent(whatsappMessage), PIX_KEY);
 
   return createPortal(
     <div className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-5 bg-black/95 backdrop-blur-xl animate-in fade-in duration-200 overflow-y-auto">
@@ -103,7 +104,7 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
           <div className="space-y-1.5">
             <div>
               <div className="flex justify-between text-[11px] font-bold text-zinc-300">
-                <span className="flex items-center gap-1"><Server className="w-3 h-3 text-emerald-400" /> Servidores Supabase 24/7 (PvP)</span>
+                <span className="flex items-center gap-1"><Server className="w-3 h-3 text-emerald-400" /> Hospedagem do jogo 24/7</span>
                 <span className="text-emerald-400">85%</span>
               </div>
               <div className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden mt-0.5">

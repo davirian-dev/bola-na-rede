@@ -13,7 +13,7 @@ import {
   CELEBRATIONS, FREESTYLE_TRICKS, FreestyleMode, FreestyleResult, SkillDirection,
   SCENARIOS, ScenarioId, celebrationById, celebrationPose,
   chainMultiplier, cpuBattleScore, dribbleBook, duelBonusForTrick, duelShotChance,
-  finishDuel, finishFreestyle, generateTrack, judgeTrick, narrationLine,
+  cpuLevelForShells, finishDuel, finishFreestyle, generateTrack, judgeTrick, narrationLine,
   playerLook, scenarioById, styleRanking, trickForDirection, unlockedTricks,
   STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
   CUSTOM_OPTIONS, LIFESTYLE_ITEMS, PlayerCustomization, TOURNAMENT_ROUNDS,
@@ -50,7 +50,7 @@ interface Hud {
   judge?: ReturnType<typeof judgeFreestyleRun>;
 }
 
-export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', playerInitials = '10', shells = 0, bestScore = 0, celebrationId, playerName = 'Você', onSelectCelebration, customization, lifestyle = [], tournamentTitles = 0, trophyCount = 0, lifeReputation = 0, careerRisk = 0, onUpdateProfile, onResult, onClose }: Props) {
+export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10b981', playerInitials = '10', shells = 0, bestScore = 0, celebrationId, playerName = 'Você', onSelectCelebration, customization, lifestyle = [], tournamentTitles = 0, trophyCount = 0, lifeReputation = 0, careerRisk = 0, onUpdateProfile, onResult, onClose }: Props) {
   useModalDismiss(true, onClose);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const qualitySetting = useGameStore((s) => s.graphicsQuality ?? 'auto');
@@ -73,14 +73,17 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   const followers = fameFollowers({ shells, tournamentTitles, lifeReputation, bestScore });
   const contractStage = contractStageForShells(shells);
   const custom = sanitizeCustomization(customization);
-  const opponent = tournamentOpponent(seed, tournamentRound);
   const celebrateAt = useRef(0);
   const [run, setRun] = useState(0);
-  const lifeEvent = lifeEventForWeek(seed, run);
-  const temptation = temptationForWeek(seed, run + 3);
+  const [sessionSalt] = useState(() => Math.floor(Math.random() * 1_000_000));
+  // Pista/CPU/torneio novos a cada sessão (antes: mesma semana = mesma pista).
+  const seed = `${weekSeed}-${sessionSalt}-${run}`;
+  const opponent = tournamentOpponent(seed, tournamentRound);
+  const lifeEvent = lifeEventForWeek(weekSeed, run);
+  const temptation = temptationForWeek(weekSeed, run + 3);
   const [hud, setHud] = useState<Hud>({ score: 0, chain: 0, time: 75, progress: 0, message: 'Conduza driblando os cones e bonecos até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
   const dribbling = attributes?.dribbling ?? attributes?.overall ?? 65;
-  const cpuScore = cpuBattleScore(seed, 1);
+  const cpuScore = cpuBattleScore(seed, cpuLevelForShells(shells));
   const gameRef = useRef({
     x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
     lastTrickId: null as string | null, time: 75, hits: 0, invulnUntil: 0,
@@ -109,6 +112,8 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
     const g = gameRef.current;
     if (g.finished) return;
     const now = performance.now();
+    // Cooldown do truque: spam de botão não mantém invulnerabilidade eterna.
+    if (now < g.trickUntil) return;
     const track = generateTrack(seed, 1);
     const nearDefender = track.some((o) => o.kind === 'boneco' && Math.abs(o.z - g.z) < 0.09 && Math.abs(o.x - g.x) < 0.45);
     if (mode === 'embaixadinha' && direction === 'up') {
@@ -154,7 +159,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       g.goals = 3; g.time = Math.min(g.time, 0.01);
       g.message = pannaResult(true, g.goals, g.cpuGoals).label;
     }
-    g.invulnUntil = now + 900;
+    g.invulnUntil = now + 550;
     g.trickUntil = now + 550;
     if (haptics && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(judged.repeated ? 12 : 28);
     if (direction === 'left') g.x = Math.max(-1, g.x - 0.28);
@@ -165,9 +170,10 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   const doStylePass = useCallback(() => {
     const g = gameRef.current;
     if (g.finished || mode !== 'rua') return;
+    if (performance.now() < g.trickUntil) return;
     const pass = stylePassForChain(g.chain);
     const specialActive = performance.now() < g.specialUntil;
-    const points = specialActive ? pass.points * 2 : pass.points;
+    const points = Math.round((specialActive ? pass.points * 2 : pass.points) / (1 + g.passes * 0.25));
     g.score += points; g.passes += 1; g.chain += 1; g.bestChain = Math.max(g.bestChain, g.chain);
     g.x = Math.max(-1, Math.min(1, -g.x * 0.6));
     g.z = Math.min(0.97, g.z + 0.07);
@@ -176,7 +182,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       g.styleMeter = filled.meter;
       g.message = filled.ready ? '🔥 BARRA DE ESTILO CHEIA! Aperta ESPECIAL (E)!' : `${pass.name}! +${points} — parceiro devolveu redonda`;
     } else g.message = `${pass.name} no ESPECIAL! +${points}`;
-    g.invulnUntil = performance.now() + 700;
+    g.invulnUntil = performance.now() + 550; g.trickUntil = performance.now() + 550;
   }, [mode]);
 
   const activateSpecial = useCallback(() => {
@@ -265,7 +271,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
           if (isDuel && g.z >= 1 && !g.finished) {
             g.shots += 1;
             const chance = mode === 'rua' ? ruaShotChance({ dribbling, chain: g.chain, specialActive: now < g.specialUntil, styleScore: g.score }) : duelShotChance({ dribbling, chain: g.chain, lastTrickId: g.lastTrickId, mode });
-            const roll = ((g.shots * 37 + Math.round(g.score)) % 100) / 100;
+            const roll = Math.random();
             if (roll < chance) {
               g.goals += 1; g.score += 500;
               g.message = `${narrationLine('goal', seed, g.shots)} Você ${g.goals} x ${g.cpuGoals} CPU`;

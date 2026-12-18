@@ -156,7 +156,7 @@ export default function SuportePage() {
                 {submitted && (
                   <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/50 text-emerald-300 flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Chamado registrado com sucesso! Nosso time responderá em breve.</span>
+                    <span>Chamado salvo neste aparelho. Pra falar com a gente de verdade, manda e-mail — este formulário ainda não envia sozinho.</span>
                   </div>
                 )}
               </form>

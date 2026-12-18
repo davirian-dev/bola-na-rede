@@ -406,6 +406,8 @@ export function MomentPlayMinigame({
 
   const resetAttempt = useCallback(
     (nextMode?: MomentPlayMode) => {
+      // Clutch é lance único: depois de executar, nada reseta o momento.
+      if (mode === 'match_clutch' && stateRef.current.phase !== 'idle') return;
       if (nextMode) setPlayMode(nextMode);
       setAttempt((a) => a + 1);
       setStage(0);
@@ -427,7 +429,7 @@ export function MomentPlayMinigame({
           : 'Arraste pra mirar e solte pra executar — ou use os botões abaixo.',
       );
     },
-    [playMode],
+    [mode, playMode],
   );
 
   // Pressão da continuidade: estourar o tempo força a decisão (erro x1,8).
@@ -813,7 +815,7 @@ export function MomentPlayMinigame({
             type="button"
             role="tab"
             aria-selected={playMode === id}
-            disabled={mode === 'match_clutch' && id !== initialPlayMode}
+            disabled={(mode === 'match_clutch' && id !== initialPlayMode) || phase !== 'idle'}
             onClick={() => resetAttempt(id)}
             className={chipClass(playMode === id)}
           >
@@ -896,7 +898,7 @@ export function MomentPlayMinigame({
             <p className="text-[11px] font-black uppercase tracking-wide text-zinc-400 mb-1">Passes</p>
             <div className="flex flex-wrap gap-1.5">
               {orderedTypes(PASS_TYPES).map((t) => (
-                <button key={t.id} type="button" aria-pressed={typeId === t.id} title={t.hint} onClick={() => { setTypeId(t.id); resetAttempt(); }} className={chipClass(typeId === t.id)}>
+                <button key={t.id} type="button" disabled={phase !== 'idle'} aria-pressed={typeId === t.id} title={t.hint} onClick={() => { setTypeId(t.id); resetAttempt(); }} className={chipClass(typeId === t.id)}>
                   {recommendedMoments.includes(t.id) ? '★ ' : ''}{t.label}
                 </button>
               ))}
@@ -906,7 +908,7 @@ export function MomentPlayMinigame({
             <p className="text-[11px] font-black uppercase tracking-wide text-zinc-400 mb-1">Chutes</p>
             <div className="flex flex-wrap gap-1.5">
               {orderedTypes(SHOT_TYPES).map((t) => (
-                <button key={t.id} type="button" aria-pressed={typeId === t.id} title={t.hint} onClick={() => { setTypeId(t.id); resetAttempt(); }} className={chipClass(typeId === t.id)}>
+                <button key={t.id} type="button" disabled={phase !== 'idle'} aria-pressed={typeId === t.id} title={t.hint} onClick={() => { setTypeId(t.id); resetAttempt(); }} className={chipClass(typeId === t.id)}>
                   {recommendedMoments.includes(t.id) ? '★ ' : ''}{t.label}
                 </button>
               ))}

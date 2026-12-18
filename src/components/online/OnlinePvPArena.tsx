@@ -142,7 +142,6 @@ export function OnlinePvPArena() {
   type ArenaState = 'idle' | 'searching' | 'match_found' | 'in_match' | 'match_result';
   const [arenaState, setArenaState] = useState<ArenaState>('idle');
   const [matchType, setMatchType] = useState<'penalties' | 'tactical'>('penalties');
-  const [searchTimer, setSearchTimer] = useState<number>(0);
   const [currentOpponent, setCurrentOpponent] = useState<OpponentData | null>(null);
 
   // Estados do Duelo de Pênaltis Online (5 cobranças)
@@ -182,48 +181,22 @@ export function OnlinePvPArena() {
     setArenaState('in_match');
   };
 
-  // Timer de Matchmaking com cleanup robusto
-  useEffect(() => {
-    if (arenaState !== 'searching') {
-      return;
-    }
-
-    let seconds = 0;
-    let launchTimeout: ReturnType<typeof setTimeout> | null = null;
-    const interval = setInterval(() => {
-      seconds += 1;
-      setSearchTimer(seconds);
-
-      if (seconds >= 2 + Math.floor(Math.random() * 4)) {
-        clearInterval(interval);
-        const meuElo = onlineStats.elo || 1200;
-        const proximos = [...OPPONENT_POOL].sort((a, b) => Math.abs(a.elo - meuElo) - Math.abs(b.elo - meuElo)).slice(0, 4);
-        const randomOpp = proximos[Math.floor(Math.random() * proximos.length)];
-        setCurrentOpponent(randomOpp);
-        setArenaState('match_found');
-        sound.playWhistle();
-        launchTimeout = setTimeout(() => {
-          startMatch(randomOpp);
-        }, 2200);
-      }
-    }, 1000);
-
-    return () => {
-      clearInterval(interval);
-      if (launchTimeout) clearTimeout(launchTimeout);
-    };
-  }, [arenaState]);
+  const lastOpponentNameRef = React.useRef<string>('');
 
   const handleStartSearch = (type: 'penalties' | 'tactical') => {
-    setSearchTimer(0);
     setMatchType(type);
-    setArenaState('searching');
     sound.playWhistle();
-  };
-
-  const handleCancelSearch = () => {
-    setSearchTimer(0);
-    setArenaState('idle');
+    // Rival da CPU na hora, perto do Elo e sem repetir o anterior:
+    // nada de espera encenada fingindo pareamento online.
+    const meuElo = onlineStats.elo || 1200;
+    const proximos = [...OPPONENT_POOL]
+      .sort((a, b) => Math.abs(a.elo - meuElo) - Math.abs(b.elo - meuElo))
+      .slice(0, 4)
+      .filter((o) => o.name !== lastOpponentNameRef.current);
+    const pool = proximos.length ? proximos : OPPONENT_POOL;
+    const opponent = pool[Math.floor(Math.random() * pool.length)];
+    lastOpponentNameRef.current = opponent.name;
+    startMatch(opponent);
   };
 
   // 1. Quando o usuário chuta no minigame (sucesso)
@@ -265,7 +238,9 @@ export function OnlinePvPArena() {
 
     // O adversário chuta em um lado
     const oppSide = pickRandomOppSide();
-    const oppScores = oppSide !== side;
+    // Rival forte bate melhor: mesmo acertando o canto, nem sempre espalma.
+    const saveChance = Math.max(0.55, Math.min(0.9, 0.85 - ((currentOpponent?.overall ?? 75) - 70) * 0.02));
+    const oppScores = oppSide !== side || Math.random() > saveChance;
 
     setTimeout(() => {
       const updatedOpp = [...oppScoreBoard];
@@ -313,7 +288,7 @@ export function OnlinePvPArena() {
     const oppClubName = currentOpponent?.clubName || 'Clube Rival';
     const scoreStr = `${userGoals} x ${oppGoals}`;
 
-    const { eloChange, newElo } = recordOnlineMatchResult(result, oppName, oppClubName, scoreStr);
+    const { eloChange, newElo } = recordOnlineMatchResult(result, oppName, oppClubName, scoreStr, currentOpponent?.elo);
 
     if (result === 'win') {
       confetti({ particleCount: 120, spread: 80, origin: { y: 0.5 } });
@@ -343,7 +318,7 @@ export function OnlinePvPArena() {
               <div className="flex items-center justify-between">
                 <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                   <Zap className="w-3 h-3" />
-                  X1 Interativo • Tempo Real
+                  X1 contra a CPU
                 </span>
                 <span className="text-xs font-black text-amber-400 flex items-center gap-1">
                   <Trophy className="w-3.5 h-3.5" />
@@ -366,7 +341,7 @@ export function OnlinePvPArena() {
                 className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-emerald-400 hover:from-emerald-400 hover:to-emerald-300 text-zinc-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition-transform active:scale-95 cursor-pointer"
               >
                 <Swords className="w-4 h-4 fill-current" />
-                Buscar Partida Rápida Online
+                Jogar X1 contra a CPU
               </button>
             </div>
           </div>
@@ -380,7 +355,7 @@ export function OnlinePvPArena() {
                   Simulação Tática
                 </span>
                 <span className="text-xs font-bold text-muted-foreground">
-                  Seu Elenco vs Comunidade
+                  Seu elenco vs CPU
                 </span>
               </div>
 
@@ -388,7 +363,7 @@ export function OnlinePvPArena() {
                 Amistoso Tático de Clubes
               </h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Coloque sua escalação tática, entrosamento e os 11 titulares do seu clube para enfrentar elencos montados por outros treinadores da comunidade.
+                Coloque sua escalação tática, entrosamento e os 11 titulares do seu clube para enfrentar elencos da CPU montados pelo jogo.
               </p>
             </div>
 
@@ -399,46 +374,10 @@ export function OnlinePvPArena() {
                 className="w-full py-3.5 px-6 rounded-2xl bg-secondary hover:bg-secondary/80 text-foreground font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 border border-border transition-transform active:scale-95 cursor-pointer"
               >
                 <Users className="w-4 h-4" />
-                Desafiar Elenco da Comunidade
+                Desafiar elenco da CPU
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {/* 2. TELA DE BUSCA / MATCHMAKING */}
-      {arenaState === 'searching' && (
-        <div className="p-8 sm:p-12 rounded-3xl bg-card border-2 border-emerald-500/40 shadow-2xl text-center space-y-6 max-w-lg mx-auto relative overflow-hidden">
-          <div className="absolute inset-0 bg-emerald-500/5 animate-pulse pointer-events-none" />
-
-          {/* Radar Animado */}
-          <div className="relative w-28 h-28 mx-auto flex items-center justify-center">
-            <div className="absolute inset-0 rounded-full border-2 border-emerald-500/30 animate-ping duration-1000" />
-            <div className="absolute inset-2 rounded-full border border-emerald-500/40 animate-spin duration-700" />
-            <div className="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl shadow-lg shadow-emerald-500/30">
-              <Swords className="w-8 h-8 animate-bounce" />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400 block">
-              Arena X1 • rival da CPU pelo seu Elo local
-            </span>
-            <h3 className="font-display text-2xl font-black text-foreground">
-              Sorteando rival da CPU...
-            </h3>
-            <p className="text-xs text-muted-foreground">
-              Tempo de busca: <span className="font-mono text-emerald-400 font-bold">{searchTimer}s</span> • Pareando pelo seu ELO ({onlineStats.elo} Pts)
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleCancelSearch}
-            className="py-2.5 px-6 rounded-xl bg-secondary hover:bg-secondary/80 text-foreground font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
-          >
-            Cancelar Busca
-          </button>
         </div>
       )}
 
@@ -491,7 +430,7 @@ export function OnlinePvPArena() {
             <div className="flex items-center justify-between border-b border-border pb-2.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black uppercase text-emerald-400">
-                  Arena Online • Rodada {currentRound + 1} de 5
+                  Arena X1 (CPU) • Rodada {currentRound + 1} de 5
                 </span>
               </div>
               <span className="text-xs font-mono font-bold text-muted-foreground">

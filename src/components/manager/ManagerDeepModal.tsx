@@ -18,6 +18,7 @@ export function ManagerDeepModal({ isOpen, onClose }: { isOpen: boolean; onClose
   const currentWeek = useGameStore((s) => s.currentWeek);
   const seasonYear = useGameStore((s) => s.seasonYear);
   const updateManagerDeep = useGameStore((s) => s.updateManagerDeep);
+  const promoteYouthProspect = useGameStore((s) => s.promoteYouthProspect);
   const [tab, setTab] = useState<'treino' | 'coletiva' | 'base' | 'estadio'>('treino');
   const [msg, setMsg] = useState('');
   const club = manager ? clubs[manager.clubId] : undefined;
@@ -33,11 +34,14 @@ export function ManagerDeepModal({ isOpen, onClose }: { isOpen: boolean; onClose
   if (!isOpen || !manager) return null;
 
   const clamp = (v: number) => Math.max(0, Math.min(100, v));
+  const trainedThisWeek = manager.deepTrainingWeek === currentWeek && manager.deepTrainingSeasonYear === seasonYear;
+  const pressedThisWeek = manager.deepPressWeek === currentWeek && manager.deepPressSeasonYear === seasonYear;
   const doTraining = (focus: TrainingFocus) => {
+    if (trainedThisWeek) { setMsg('Treino da semana já feito — próximo foco só na semana que vem.'); return; }
     const repeat = manager.deepTrainingFocus === focus ? (manager.deepTrainingRepeat ?? 1) + 1 : 1;
     const out = weeklyTrainingOutcome(focus, repeat, manager.trainingUpgrades?.ctLevel ?? levels.ct);
     updateManagerDeep({
-      deepTrainingFocus: focus, deepTrainingWeek: currentWeek, deepTrainingRepeat: repeat,
+      deepTrainingFocus: focus, deepTrainingWeek: currentWeek, deepTrainingSeasonYear: seasonYear, deepTrainingRepeat: repeat,
       entrosamento: clamp((manager.entrosamento ?? 60) + out.entrosamento),
       squadMorale: clamp((manager.squadMorale ?? 65) + out.morale),
       setPieceLevel: Math.min(100, (manager.setPieceLevel ?? 40) + out.setPiece),
@@ -66,10 +70,10 @@ export function ManagerDeepModal({ isOpen, onClose }: { isOpen: boolean; onClose
 
         {tab === 'treino' && (
           <div className="space-y-2">
-            <p className="text-xs text-zinc-400">Um foco por semana, com consequência. Repetir o mesmo foco cansa o elenco. Foco atual: <b>{manager.deepTrainingFocus ?? 'nenhum'}</b>{manager.deepTrainingWeek === currentWeek ? ' (já treinou esta semana — trocar tem custo de moral no resultado)' : ''}</p>
+            <p className="text-xs text-zinc-400">Um foco por semana, com consequência. Repetir o mesmo foco cansa o elenco. Foco atual: <b>{manager.deepTrainingFocus ?? 'nenhum'}</b>{trainedThisWeek ? ' (já treinou esta semana — um foco por semana)' : ''}</p>
             <div className="grid sm:grid-cols-2 gap-2">
               {TRAINING_FOCUSES.map((f) => (
-                <button key={f.id} type="button" onClick={() => doTraining(f.id)}
+                <button key={f.id} type="button" disabled={trainedThisWeek} onClick={() => doTraining(f.id)}
                   className={`text-left rounded-2xl p-3 border cursor-pointer ${manager.deepTrainingFocus === f.id ? 'border-emerald-400 bg-emerald-500/15' : 'border-zinc-800 bg-zinc-900 hover:border-emerald-500/50'}`}>
                   <b>{f.icon} {f.name}</b>
                   <span className="block text-[11px] text-emerald-300 mt-1">▲ {f.gain}</span>
@@ -82,11 +86,13 @@ export function ManagerDeepModal({ isOpen, onClose }: { isOpen: boolean; onClose
 
         {tab === 'coletiva' && (
           <div className="space-y-2">
-            <p className="text-sm font-black">🎤 {press.question}</p>
+            <p className="text-sm font-black">🎤 {press.question}</p>{pressedThisWeek && <p className="text-xs text-amber-300">Coletiva da semana já respondida — próxima na semana que vem.</p>}
             {press.choices.map((choice) => (
-              <button key={choice.label} type="button"
+              <button key={choice.label} type="button" disabled={pressedThisWeek}
                 onClick={() => {
+                  if (pressedThisWeek) return;
                   updateManagerDeep({
+                    deepPressWeek: currentWeek, deepPressSeasonYear: seasonYear,
                     boardTrust: clamp((manager.boardTrust ?? manager.boardConfidence) + choice.board),
                     fanApproval: clamp((manager.fanApproval ?? manager.fansConfidence) + choice.fans),
                     squadMorale: clamp((manager.squadMorale ?? 65) + choice.morale),
@@ -104,7 +110,7 @@ export function ManagerDeepModal({ isOpen, onClose }: { isOpen: boolean; onClose
 
         {tab === 'base' && (
           <div className="space-y-2">
-            <p className="text-xs text-zinc-400">Relatório do olheiro (nível {manager.scoutingLevel}) — base/Sub-20 do teu clube. Promover entra no teu registro e sobe a moral da base.</p>
+            <p className="text-xs text-zinc-400">Relatório do olheiro (nível {manager.scoutingLevel}) — base/Sub-20 do teu clube. Promover coloca o jovem no elenco profissional de verdade.</p>
             {prospects.map((p) => {
               const promoted = (manager.promotedYouth ?? []).includes(p.id);
               return (
@@ -114,8 +120,8 @@ export function ManagerDeepModal({ isOpen, onClose }: { isOpen: boolean; onClose
                     <span className="text-zinc-400">OVR {p.overall} → potencial {p.potential}. {p.note}</span></span>
                   <button type="button" disabled={promoted}
                     onClick={() => {
-                      updateManagerDeep({ promotedYouth: [...(manager.promotedYouth ?? []), p.id], squadMorale: clamp((manager.squadMorale ?? 65) + 2) });
-                      setMsg(`${p.name} promovido da base! A molecada da comunidade comemorou.`);
+                      const res = promoteYouthProspect(p);
+                      setMsg(res.success ? `${res.message} A molecada da comunidade comemorou.` : res.message);
                     }}
                     className="px-3 py-2 rounded-xl bg-emerald-500 text-black text-xs font-black disabled:opacity-40 cursor-pointer">
                     {promoted ? 'Promovido ✓' : 'Promover'}

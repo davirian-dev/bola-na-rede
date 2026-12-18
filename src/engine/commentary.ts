@@ -222,19 +222,31 @@ export const COMMENTARY_BANK: Record<CommentaryCategory, CommentaryPhrase[]> = {
 /**
  * Retorna uma narração formatada com cooldown anti-repetição de 10 frases
  */
+// Memória da sessão: quem chama nunca alimentava recentPhraseIds, então a
+// mesma frase podia sair duas vezes seguidas. O motor lembra sozinho.
+const sessionRecentPhraseIds: string[] = [];
+
 export function getCommentary(
   category: CommentaryCategory,
   playerName: string = 'O Craque',
   oppClubName: string = 'Adversário',
-  recentPhraseIds: string[] = []
+  recentPhraseIds: string[] = sessionRecentPhraseIds,
+  rng: () => number = Math.random
 ): string {
   const list = COMMENTARY_BANK[category] || COMMENTARY_BANK.dribble_plastico;
-  const blockedIds = new Set(recentPhraseIds.slice(-10));
+  // Cooldown proporcional ao banco da categoria (2-4 frases): bloqueia as
+  // últimas usadas sem esvaziar o pool.
+  const blockCount = Math.max(0, Math.min(list.length - 1, 3));
+  const blockedIds = new Set(recentPhraseIds.slice(-Math.max(blockCount, 1)));
 
   let candidatePool = list.filter((p) => p.id && !blockedIds.has(p.id));
   if (candidatePool.length === 0) candidatePool = list;
 
-  const item = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+  const item = candidatePool[Math.floor(rng() * candidatePool.length)];
+  if (item.id) {
+    sessionRecentPhraseIds.push(item.id);
+    if (sessionRecentPhraseIds.length > 24) sessionRecentPhraseIds.splice(0, sessionRecentPhraseIds.length - 24);
+  }
   return item.text
     .replace(/{player}/g, playerName)
     .replace(/{opp}/g, oppClubName);

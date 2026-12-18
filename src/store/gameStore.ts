@@ -180,6 +180,7 @@ interface GameStoreActions {
   updateManagerTacticalFamiliarity: (delta: number) => void;
   updateManagerMorale: (delta: number) => void;
   updateManagerDeep: (patch: Partial<ManagerCareerProfile>, budgetDelta?: number) => { success: boolean; message: string };
+  promoteYouthProspect: (prospect: { id: string; name: string; age: number; position: string; overall: number; potential: number }) => { success: boolean; message: string };
   setManagerGoldPlayStyle: (styleId: ManagerPlayStyleGoldId) => void;
 
   // Planos e Configurações de Partida
@@ -270,7 +271,7 @@ interface GameStoreActions {
   loadSaveFromSupabase: (saveId: string) => Promise<{ success: boolean; message: string }>;
 
   // Modo Online (PvP X1, Leaderboard Global & Pacotes da Comunidade)
-  recordOnlineMatchResult: (result: 'win' | 'loss' | 'draw', opponentName: string, opponentClub: string, score: string) => { eloChange: number; newElo: number };
+  recordOnlineMatchResult: (result: 'win' | 'loss' | 'draw', opponentName: string, opponentClub: string, score: string, opponentElo?: number) => { eloChange: number; newElo: number; reward: number };
   syncCareerToLeaderboard: () => Promise<{ success: boolean; message: string; rank?: number; totalPoints?: number }>;
   fetchOnlineLeaderboard: (modeFilter?: 'player' | 'manager') => Promise<OnlineLeaderboardEntry[]>;
   applyCommunityPack: (packData: Record<string, Partial<Club>>) => { updatedCount: number };
@@ -1208,12 +1209,18 @@ export const useGameStore = create<GameStore>()(
         const safeChain = Math.max(0, Math.min(99, Math.floor(bestChain || 0)));
         const eligible = safeScore >= FREESTYLE_REWARD_SCORE || safeChain >= FREESTYLE_REWARD_CHAIN;
         const rewardedThisWeek = prev.lastRewardWeek === state.currentWeek && prev.lastRewardSeasonYear === state.seasonYear;
+        const sameShellWeek = prev.shellsWeek === state.currentWeek && prev.shellsWeekSeasonYear === state.seasonYear;
+        const shellsEarnedThisWeek = sameShellWeek ? (prev.shellsEarnedThisWeek || 0) : 0;
+        const shellGrant = Math.max(0, Math.min(3, Math.floor(shells || 0), 6 - shellsEarnedThisWeek));
         const freestyle = {
           bestScore: Math.max(prev.bestScore || 0, safeScore),
           bestChain: Math.max(prev.bestChain || 0, safeChain),
           sessions: (prev.sessions || 0) + 1,
           totalTricks: (prev.totalTricks || 0) + Math.max(0, Math.floor(tricks || 0)),
-          shells: (prev.shells || 0) + Math.max(0, Math.min(3, Math.floor(shells || 0))),
+          shells: (prev.shells || 0) + shellGrant,
+          shellsWeek: state.currentWeek,
+          shellsWeekSeasonYear: state.seasonYear,
+          shellsEarnedThisWeek: shellsEarnedThisWeek + shellGrant,
           battleWins: (prev.battleWins || 0) + (wonBattle ? 1 : 0),
           x1Wins: (prev.x1Wins || 0) + (mode === 'x1' && won ? 1 : 0),
           x2Wins: (prev.x2Wins || 0) + (mode === 'x2' && won ? 1 : 0),
@@ -1238,7 +1245,7 @@ export const useGameStore = create<GameStore>()(
           },
           lastSavedAt: new Date().toISOString(),
         });
-        let message = `Freestyle: ${safeScore} pts, sequência x${safeChain}, +${freestyle.shells - (prev.shells || 0)} concha(s). Recorde ${freestyle.bestScore}.`;
+        let message = `Freestyle: ${safeScore} pts, sequência x${safeChain}, +${shellGrant} concha(s)${shellGrant < Math.max(0, Math.floor(shells || 0)) ? ' (teto semanal de conchas)' : ''}. Recorde ${freestyle.bestScore}.`;
         if (eligible && !rewardedThisWeek) {
           const train = get().applyMinigameResult({ goalsScored: 0, ratingBonus: 0, trainingSkill: 'dribbling' });
           message += ` Reputação +1. ${train.message}`;
@@ -2222,6 +2229,7 @@ export const useGameStore = create<GameStore>()(
         const state = get();
         if (!state.managerProfile) return { success: false, message: 'Sem perfil de treinador.' };
         const club = state.clubs[state.managerProfile.clubId];
+        if (budgetDelta > 0) return { success: false, message: 'Orçamento não nasce de clique.' };
         if (budgetDelta < 0 && club && club.budget + budgetDelta < 0) return { success: false, message: 'Orçamento insuficiente pra essa obra.' };
         set({
           managerProfile: { ...state.managerProfile, ...patch },
@@ -2232,6 +2240,49 @@ export const useGameStore = create<GameStore>()(
         });
         if (!state.isGuest) get().syncWithSupabase();
         return { success: true, message: 'Salvo.' };
+      },
+
+      promoteYouthProspect: (prospect) => {
+        const state = get();
+        if (!state.managerProfile) return { success: false, message: 'Sem perfil de treinador.' };
+        const club = state.clubs[state.managerProfile.clubId];
+        if (!club) return { success: false, message: 'Clube não encontrado.' };
+        if ((state.managerProfile.promotedYouth || []).includes(prospect.id)
+          || club.roster.some((pl) => pl.id === prospect.id)) {
+          return { success: false, message: 'Esse jovem já foi promovido.' };
+        }
+        const ovr = Math.max(40, Math.min(90, Math.round(prospect.overall)));
+        const attr = (delta: number) => Math.max(30, Math.min(95, ovr + delta));
+        const player: Player = {
+          id: prospect.id,
+          name: prospect.name,
+          age: Math.max(15, Math.min(21, prospect.age)),
+          position: (['GOL','ZAG','LD','LE','VOL','MC','MEI','PD','PE','ATA'].includes(prospect.position) ? prospect.position : 'MC') as Position,
+          attributes: {
+            pace: attr(4), dribbling: attr(2), tackling: attr(-4), defending: attr(-4),
+            attacking: attr(0), finishing: attr(-2), passing: attr(0), positioning: attr(-2),
+            heading: attr(-4), crossing: attr(-2), shooting: attr(-2), jumping: attr(0),
+            playmaker: attr(-2), elasticity: attr(-6), physical: attr(-4), vision: attr(-2), composure: attr(-6),
+          },
+          overall: ovr,
+          potential: Math.max(ovr, Math.min(96, Math.round(prospect.potential))),
+          energy: 90, morale: 75,
+          marketValue: ovr * ovr * 120,
+          wage: 1500 + ovr * 40,
+          contractWeeks: 144,
+          isYouth: false,
+          stats: { goals: 0, assists: 0, matches: 0, averageRating: 0 },
+        };
+        set({
+          clubs: { ...state.clubs, [club.id]: { ...club, roster: [...club.roster, player] } },
+          managerProfile: {
+            ...state.managerProfile,
+            promotedYouth: [...(state.managerProfile.promotedYouth || []), prospect.id],
+            squadMorale: Math.min(100, (state.managerProfile.squadMorale ?? 65) + 2),
+          },
+          lastSavedAt: new Date().toISOString(),
+        });
+        return { success: true, message: `${prospect.name} promovido e já está no elenco profissional!` };
       },
 
       setManagerGoldPlayStyle: (styleId: ManagerPlayStyleGoldId) => {
@@ -3330,7 +3381,8 @@ export const useGameStore = create<GameStore>()(
         const nextFlashMissions = generateFlashMissions(
           state.mode,
           updatedPlayerProfile?.position || 'ATA',
-          false
+          false,
+          activeMissions.map((m) => m.type)
         );
 
         // 8. SISTEMA DE SEQUÊNCIA ("EM CHAMAS 🔥")
@@ -3411,7 +3463,7 @@ export const useGameStore = create<GameStore>()(
           const oppClub = oppClubId ? state.clubs[oppClubId] : myClub;
           if (myClub && oppClub) {
             const isDerbyNext = Boolean(myClub.rivalClubIds?.includes(oppClub.id));
-            nextSpecialMatchEvent = generateSpecialMatchEvent(nextWeek, state.mode, myClub, oppClub, isDerbyNext);
+            nextSpecialMatchEvent = generateSpecialMatchEvent(nextWeek, state.mode, myClub, oppClub, isDerbyNext, state.specialMatchEvent?.type);
           }
         }
 
@@ -3512,7 +3564,10 @@ export const useGameStore = create<GameStore>()(
         // No pulo de temporada, decisões interativas não nascem no meio do
         // caminho: a confirmação avisa que elas são puladas neste ano.
         let nextPendingControversy = silent ? undefined : state.pendingControversy;
-        if (!silent && (userMatch || !nextPendingControversy)) {
+        // Ritmo narrativo: polêmica era TODA rodada (22/temporada, pool de
+        // 9 = repetição + pilha de modal). Agora é tempero: ~1 em 4 jogos
+        // e nunca na mesma semana de um dilema novo.
+        if (!silent && userMatch && !nextPendingControversy && !state.pendingDilemma && Math.random() < 0.25) {
           const answeredIds = (state.controversyHistory || []).map((h) => h.event.id);
           const unvisited = HISTORICAL_CONTROVERSIES.filter((c) => !answeredIds.includes(c.id));
           const pool = unvisited.length > 0 ? unvisited : HISTORICAL_CONTROVERSIES;
@@ -3645,7 +3700,7 @@ export const useGameStore = create<GameStore>()(
               firstCallUp,
               hasTransferOffer: Boolean(newTransferOffer),
             });
-            if (context && (important || firstCallUp || Math.random() < 0.5)) {
+            if (context && (important || firstCallUp || Math.random() < 0.35)) {
               const interview = selectInterview(
                 { ...storyState, careerStory, playerProfile: updatedPlayerProfile, managerProfile: updatedManagerProfile },
                 context,
@@ -3908,7 +3963,7 @@ export const useGameStore = create<GameStore>()(
         return { success: true, message: 'Save carregado com sucesso da nuvem!' };
       },
 
-      recordOnlineMatchResult: (result, opponentName, opponentClub, score) => {
+      recordOnlineMatchResult: (result, opponentName, opponentClub, score, opponentElo) => {
         const state = get();
         const currentStats = state.onlineStats || {
           elo: 1200,
@@ -3919,7 +3974,10 @@ export const useGameStore = create<GameStore>()(
           matchHistory: [],
         };
 
-        const eloChange = result === 'win' ? 35 : result === 'loss' ? -18 : 5;
+        // Elo clássico: ganhar de rival fraco rende pouco, perder pra forte custa pouco.
+        const expected = 1 / (1 + Math.pow(10, ((opponentElo ?? currentStats.elo) - currentStats.elo) / 400));
+        const actual = result === 'win' ? 1 : result === 'draw' ? 0.5 : 0;
+        const eloChange = Math.round(32 * (actual - expected));
         const newElo = Math.max(100, currentStats.elo + eloChange);
 
         let division: OnlineStats['division'] = 'Bronze';
@@ -3941,13 +3999,16 @@ export const useGameStore = create<GameStore>()(
           ...(currentStats.matchHistory || []),
         ].slice(0, 20);
 
-        // Se vitória, bônus financeiro e moral
+        // Vitória paga, mas com teto semanal (Arena não é caixa eletrônico).
+        const sameRewardWeek = currentStats.rewardWeek === state.currentWeek && currentStats.rewardSeasonYear === state.seasonYear;
+        const rewardsThisWeek = sameRewardWeek ? (currentStats.rewardsThisWeek || 0) : 0;
+        const reward = result === 'win' && rewardsThisWeek < 3 ? 2500 : 0;
         if (result === 'win' && state.mode === 'player' && state.playerProfile) {
           set({
             playerProfile: {
               ...state.playerProfile,
-              bankBalance: (state.playerProfile.bankBalance || 0) + 2500,
-              morale: Math.min(100, state.playerProfile.morale + 10),
+              bankBalance: (state.playerProfile.bankBalance || 0) + reward,
+              morale: Math.min(100, state.playerProfile.morale + (reward > 0 ? 10 : 3)),
             },
           });
         }
@@ -3959,11 +4020,14 @@ export const useGameStore = create<GameStore>()(
             wins: currentStats.wins + (result === 'win' ? 1 : 0),
             losses: currentStats.losses + (result === 'loss' ? 1 : 0),
             draws: currentStats.draws + (result === 'draw' ? 1 : 0),
+            rewardWeek: state.currentWeek,
+            rewardSeasonYear: state.seasonYear,
+            rewardsThisWeek: rewardsThisWeek + (reward > 0 ? 1 : 0),
             matchHistory: newHistory,
           },
         });
 
-        return { eloChange, newElo };
+        return { eloChange, newElo, reward };
       },
 
       syncCareerToLeaderboard: async () => {
@@ -4006,10 +4070,9 @@ export const useGameStore = create<GameStore>()(
           }
         }
 
-        // Fallback local caso offline ou sem sessão
-        return { 
-          success: true, 
-          message: `Carreira sincronizada com a Comunidade Online! ${totalPoints} pontos computados.`,
+        return {
+          success: false,
+          message: `Ranking na nuvem indisponível agora — sua carreira segue salva neste aparelho (${totalPoints} pontos locais).`,
           totalPoints,
         };
       },
@@ -4046,73 +4109,7 @@ export const useGameStore = create<GameStore>()(
           ? (state.playerProfile?.clubId ? (state.clubs[state.playerProfile.clubId]?.name || 'Clube') : 'Flamengo')
           : (state.managerProfile?.clubId ? (state.clubs[state.managerProfile.clubId]?.name || 'Palmeiras') : 'Palmeiras');
 
-        const communitySeed: OnlineLeaderboardEntry[] = [
-          {
-            id: 'lead-1',
-            user_id: 'user-vinijr',
-            username: 'Vinícius Paquetá',
-            mode: selectedMode,
-            trophies_count: 7,
-            points: 1480,
-            club_name: 'Real Madrid / Flamengo',
-            season_year: 2026,
-            is_pro: true,
-            overall: 92,
-            updated_at: new Date().toISOString(),
-          },
-          {
-            id: 'lead-2',
-            user_id: 'user-rodrygo',
-            username: 'Rodrigo Santoro (Craque)',
-            mode: selectedMode,
-            trophies_count: 5,
-            points: 1250,
-            club_name: 'Santos / Man City',
-            season_year: 2026,
-            is_pro: true,
-            overall: 89,
-            updated_at: new Date().toISOString(),
-          },
-          {
-            id: 'lead-3',
-            user_id: 'user-endrick',
-            username: 'Gabriel "Fenômeno" Silva',
-            mode: selectedMode,
-            trophies_count: 4,
-            points: 980,
-            club_name: 'Palmeiras / Chelsea',
-            season_year: 2026,
-            is_pro: false,
-            overall: 85,
-            updated_at: new Date().toISOString(),
-          },
-          {
-            id: 'lead-4',
-            user_id: 'user-arthur',
-            username: 'Arthur Antunes Jr',
-            mode: selectedMode,
-            trophies_count: 3,
-            points: 820,
-            club_name: 'Flamengo',
-            season_year: 2026,
-            is_pro: false,
-            overall: 81,
-            updated_at: new Date().toISOString(),
-          },
-          {
-            id: 'lead-5',
-            user_id: 'user-matheus',
-            username: 'Matheus Carioca',
-            mode: selectedMode,
-            trophies_count: 2,
-            points: 640,
-            club_name: 'Vasco da Gama',
-            season_year: 2026,
-            is_pro: false,
-            overall: 78,
-            updated_at: new Date().toISOString(),
-          },
-        ];
+        // Sem gente inventada: ranking = entradas reais da nuvem + você.
 
         // Adiciona o usuário na lista
         const userEntry: OnlineLeaderboardEntry = {
@@ -4129,7 +4126,7 @@ export const useGameStore = create<GameStore>()(
           updated_at: new Date().toISOString(),
         };
 
-        const combined = [...realEntries, ...communitySeed, userEntry];
+        const combined = [...realEntries, userEntry];
         const map = new Map<string, OnlineLeaderboardEntry>();
         for (const item of combined) {
           map.set(item.username, item);
