@@ -6,7 +6,7 @@ import {
   SCENARIOS, duelBonusForTrick, duelShotChance, finishDuel, narrationLine,
   playerLook, scenarioById, unlockedCelebrations, unlockedTricks,
   STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
-  ALTINHA_TOUCHES, HOUSE_TIERS, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, trickCardsForShells, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
+  ALTINHA_TOUCHES, HOUSE_TIERS, TRICK_CATEGORIES, ballTouchPhysics, flowGain, judgeFreestyleRun, pannaResult, trickCategory, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, trickCardsForShells, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '../freestyle';
 
 describe('freestyle Circuito da Praia', () => {
@@ -169,6 +169,13 @@ describe('freestyle Circuito da Praia', () => {
     expect(retirementFarewell('Craque', 3, 120).nextChapter).toContain('lenda');
     expect(managerRetirement(71, 25, 6).shouldRetire).toBe(true);
     expect(regenerationProspect('s', 2027).potential).toBeGreaterThan(70);
+    expect(TRICK_CATEGORIES.map((c) => c.id)).toEqual(['lower', 'upper', 'sit-down', 'ground', 'transicao']);
+    expect(trickCategory('sentada-bola')).toBe('sit-down');
+    expect(trickCategory('lambreta')).toBe('transicao');
+    expect(ballTouchPhysics({ timingError: 0.02, spin: 0.5, power: 0.7 }).stallQuality).toBeGreaterThan(90);
+    expect(flowGain({ repeated: false, newCategory: true, onBeat: true })).toBeGreaterThan(flowGain({ repeated: true, newCategory: false, onBeat: false }));
+    expect(judgeFreestyleRun({ tricks: 14, distinct: 8, categories: 5, bestChain: 8, drops: 0 }).total).toBeGreaterThan(70);
+    expect(pannaResult(true, 0, 2).won).toBe(true);
   });
 
   it('ranking de estilo é local contra CPU nomeada', () => {

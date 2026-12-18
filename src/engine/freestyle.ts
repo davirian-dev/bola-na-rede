@@ -8,7 +8,7 @@
 
 import { seededRng } from './momentPhysics';
 
-export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha' | 'x1' | 'x2' | 'rua' | 'torneio' | 'altinha';
+export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha' | 'x1' | 'x2' | 'rua' | 'torneio' | 'altinha' | 'panna';
 export type SkillDirection = 'left' | 'right' | 'up' | 'down';
 
 export interface FreestyleTrick {
@@ -198,7 +198,7 @@ export function finishFreestyle(params: {
     ...params,
     shells,
     wonBattle: params.mode === 'batalha' ? params.score > (params.cpuScore ?? Infinity) : undefined,
-    rewardEligible: params.score >= FREESTYLE_REWARD_SCORE || params.bestChain >= FREESTYLE_REWARD_CHAIN || ((params.mode === 'x1' || params.mode === 'x2' || params.mode === 'rua' || params.mode === 'torneio' || params.mode === 'altinha') && params.finished),
+    rewardEligible: params.score >= FREESTYLE_REWARD_SCORE || params.bestChain >= FREESTYLE_REWARD_CHAIN || ((params.mode === 'x1' || params.mode === 'x2' || params.mode === 'rua' || params.mode === 'torneio' || params.mode === 'altinha' || params.mode === 'panna') && params.finished),
   };
 }
 
@@ -327,7 +327,7 @@ export function playerLook(seed: string, index = 0) {
 // ==============================================================================
 export const DUEL_GOALS_TO_WIN = 3;
 export interface DuelState { goals: number; cpuGoals: number; bonus: number; finished: boolean; won: boolean; }
-export function duelShotChance(params: { dribbling: number; chain: number; lastTrickId: string | null; mode: 'x1' | 'x2' }): number {
+export function duelShotChance(params: { dribbling: number; chain: number; lastTrickId: string | null; mode: 'x1' | 'x2' | 'panna' }): number {
   const special = params.lastTrickId === 'caneta' || params.lastTrickId === 'lambreta' || params.lastTrickId === 'arco-iris';
   const base = 0.38 + Math.max(0, Math.min(40, params.dribbling - 50)) / 160 + Math.min(0.22, params.chain * 0.035);
   return Math.max(0.12, Math.min(0.92, base + (special ? 0.16 : 0) + (params.mode === 'x2' ? 0.05 : 0)));
@@ -747,4 +747,67 @@ export function regenerationProspect(seed: string, seasonYear: number) {
     potential: Math.round(72 + rng() * 22),
     note: 'Novo talento surge da comunidade pra ocupar o lugar da lenda.',
   };
+}
+
+
+// ==============================================================================
+// FREESTYLE FIEL/VICIANTE — categorias, física semi-realista, ritmo+equilíbrio,
+// combo criatividade, nota do juiz, barra Flow, batalha/Panna/carreira.
+// Trilha funk/hip-hop apenas sintetizada original; sem copiar música/arte.
+// ==============================================================================
+export type TrickCategory = 'lower' | 'upper' | 'sit-down' | 'ground' | 'transicao';
+export const TRICK_CATEGORIES: { id: TrickCategory; name: string; icon: string; examples: string }[] = [
+  { id: 'lower', name: 'Lower (pernas)', icon: '🦵', examples: 'volta ao mundo, pedalada, embaixadinha' },
+  { id: 'upper', name: 'Upper (tronco/cabeça)', icon: '🗣️', examples: 'cabeça, peito, nuca, ombro' },
+  { id: 'sit-down', name: 'Sit-down (sentado)', icon: '🧎', examples: 'sentada na bola, controle no chão sentado' },
+  { id: 'ground', name: 'Ground (chão)', icon: '🛹', examples: 'soleira, corte, caneta, elástico' },
+  { id: 'transicao', name: 'Transições', icon: '🔀', examples: 'lower→upper, chapéu, lambreta, arco-íris' },
+];
+export function trickCategory(trickId: string): TrickCategory {
+  if (['sentada-bola'].includes(trickId)) return 'sit-down';
+  if (['cabeca-altinha', 'peito-domina', 'toque-nuca', 'embaixada-ombro', 'joelho-peito'].includes(trickId)) return 'upper';
+  if (['chapeu', 'lambreta', 'arco-iris', 'chapeu-costas', 'lambreta-dupla', 'arco-iris-duplo', 'caneta-lambreta', 'finalizacao-bicicleta'].includes(trickId)) return 'transicao';
+  if (['pedalada', 'corte-seco', 'soleira', 'caneta', 'elastico', 'roleta'].some((k) => trickId.includes(k))) return 'ground';
+  return 'lower';
+}
+/** Física semi-realista: peso/rotação/altura do toque por timing. */
+export function ballTouchPhysics(params: { timingError: number; spin: number; power: number }): { heightM: number; rotationRps: number; stallQuality: number; label: string } {
+  const heightM = Math.round((0.4 + params.power * 1.6 - params.timingError) * 100) / 100;
+  const rotationRps = Math.round(Math.abs(params.spin) * 6 * 10) / 10;
+  const stallQuality = Math.max(0, Math.min(100, Math.round(100 - params.timingError * 180)));
+  return { heightM: Math.max(0.1, heightM), rotationRps, stallQuality, label: stallQuality >= 85 ? 'Stall perfeito: bola colada!' : stallQuality >= 60 ? 'Controle firme' : 'Bola escapando — equilibra!' };
+}
+export interface FreestyleJudge { dificuldade: number; controle: number; originalidade: number; execucao: number; total: number; }
+export function judgeFreestyleRun(params: { tricks: number; distinct: number; categories: number; bestChain: number; drops: number }): FreestyleJudge {
+  const dificuldade = Math.min(30, params.tricks * 2 + params.bestChain);
+  const controle = Math.max(0, 30 - params.drops * 8);
+  const originalidade = Math.min(25, params.distinct * 3 + params.categories * 3);
+  const execucao = Math.min(15, params.bestChain * 2);
+  return { dificuldade, controle, originalidade, execucao, total: dificuldade + controle + originalidade + execucao };
+}
+/** Barra Flow: enche com variedade/categoria nova; especial = câmera lenta + bônus. */
+export function flowGain(params: { repeated: boolean; newCategory: boolean; onBeat: boolean }): number {
+  return Math.round((params.repeated ? 3 : 10) + (params.newCategory ? 8 : 0) + (params.onBeat ? 6 : 0));
+}
+export const FLOW_SPECIAL = { seconds: 6, slowMotion: 0.45, pointsMultiplier: 2 } as const;
+export const BATTLE_FORMATS = [
+  { id: 'round-30s', name: 'Round relâmpago 30s', seconds: 30, rounds: 1 },
+  { id: 'batalha-3min', name: 'Batalha 3min (3 rounds)', seconds: 60, rounds: 3 },
+  { id: 'panna', name: 'Panna 1x1 — caneta é KO', seconds: 90, rounds: 1 },
+] as const;
+export const FREESTYLE_CAREER_STAGES = [
+  { id: 'quadra-bairro', name: 'Quadra do bairro', icon: '🏘️', unlockShells: 0 },
+  { id: 'praca-cidade', name: 'Praça da cidade', icon: '🌆', unlockShells: 6 },
+  { id: 'galpao', name: 'Galpão underground', icon: '🏭', unlockShells: 12 },
+  { id: 'arena-nacional', name: 'Arena nacional', icon: '🏟️', unlockShells: 20 },
+  { id: 'mundial', name: 'Mundial de freestyle', icon: '🌍', unlockShells: 32 },
+] as const;
+export const FREESTYLE_SCENES = ['Quadra da comunidade', 'Laje da favela', 'Praia de Itapuã', 'Praça da cidade', 'Galpão', 'Arena'] as const;
+export function pannaResult(canetaScored: boolean, goals: number, cpuGoals: number): { finished: boolean; won: boolean; label: string } {
+  if (canetaScored) return { finished: true, won: true, label: 'PANNA! Caneta = KO imediato 😱' };
+  if (goals >= 3 || cpuGoals >= 3) return { finished: true, won: goals > cpuGoals, label: goals > cpuGoals ? 'Vitória no Panna 1x1' : 'CPU levou o Panna' };
+  return { finished: false, won: false, label: 'Panna rolando: caneta encerra na hora' };
+}
+export function replayShareText(nickname: string, score: number, judgeTotal: number): string {
+  return `🎬 Replay em câmera lenta: ${nickname} fez ${score} pts no freestyle do Bola na Rede (juiz ${judgeTotal}/100). Da favela pro mundo! bolanarede.davirian.live/jogar`;
 }
