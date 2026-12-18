@@ -6,7 +6,7 @@ import {
   SCENARIOS, duelBonusForTrick, duelShotChance, finishDuel, narrationLine,
   playerLook, scenarioById, unlockedCelebrations, unlockedTricks,
   STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
-  ALTINHA_TOUCHES, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
+  ALTINHA_TOUCHES, HOUSE_TIERS, TRICK_CARDS, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, trickCardsForShells, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '../freestyle';
 
 describe('freestyle Circuito da Praia', () => {
@@ -151,6 +151,17 @@ describe('freestyle Circuito da Praia', () => {
       .toBeGreaterThan(altinhaJudge({ touchId: 'pe', lastTouchId: 'pe', chain: 3, timingError: 0.05 }).points);
     expect(altinhaJudge({ touchId: 'pe', lastTouchId: null, chain: 0, timingError: 0.9 }).dropped).toBe(true);
     expect(Math.abs(altinhaWind('praia', 5))).toBeLessThanOrEqual(1);
+    expect(HOUSE_TIERS.map((h) => h.id)).toEqual(['quarto-favela', 'kitnet', 'casa-familia', 'casa-sonhos', 'mansao']);
+    expect(houseTierForShells(0).rooms).not.toContain('piscina');
+    expect(houseTierForShells(99).rooms).toContain('academia');
+    expect(nearestHouseSpot(0.16, 0.3, houseTierForShells(99).rooms)?.id).toBe('quarto');
+    expect(nearestHouseSpot(0.86, 0.78, houseTierForShells(0).rooms)).toBeNull();
+    expect(fameFollowers({ shells: 30, tournamentTitles: 2, lifeReputation: 5, bestScore: 5000 })).toBeGreaterThan(50000);
+    expect(contractStageForShells(0).id).toBe('peneira');
+    expect(contractStageForShells(99).id).toBe('estreia');
+    expect(TRICK_CARDS).toHaveLength(6);
+    expect(trickCardsForShells(0)).toHaveLength(1);
+    expect(trickCardsForShells(99)).toHaveLength(6);
   });
 
   it('ranking de estilo é local contra CPU nomeada', () => {

@@ -15,7 +15,7 @@ import {
   playerLook, scenarioById, styleRanking, trickForDirection, unlockedTricks,
   STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
   CUSTOM_OPTIONS, LIFESTYLE_ITEMS, PlayerCustomization, TOURNAMENT_ROUNDS,
-  ALTINHA_PARTNERS, ORIGIN_PHASES, ageScaleForPhase, altinhaJudge, altinhaTouchForDirection, altinhaWind, careerRiskOutcome, judgeTournamentRun, originPhaseForShells, temptationAllowedForPhase, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
+  ALTINHA_PARTNERS, CONTRACT_STAGES, TRICK_CARDS, trickCardsForShells, FAME_POSTS, HOUSE_SPOTS, HOUSE_TIERS, ORIGIN_PHASES, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, ageScaleForPhase, altinhaJudge, altinhaTouchForDirection, altinhaWind, careerRiskOutcome, judgeTournamentRun, originPhaseForShells, temptationAllowedForPhase, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '@/engine/freestyle';
 import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 
@@ -53,10 +53,16 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   const [percussion, setPercussion] = useState(false);
   const [showBook, setShowBook] = useState(false);
   const [showCelebrations, setShowCelebrations] = useState(false);
-  const [panel, setPanel] = useState<'none' | 'torneio' | 'personalizar' | 'vida' | 'jornada'>('none');
+  const [panel, setPanel] = useState<'none' | 'torneio' | 'personalizar' | 'vida' | 'jornada' | 'casa'>('none');
   const [tournamentRound, setTournamentRound] = useState(0);
   const [tournamentMsg, setTournamentMsg] = useState('');
   const [lifeMsg, setLifeMsg] = useState('');
+  const [housePos, setHousePos] = useState({ x: 0.5, y: 0.55 });
+  const [houseMsg, setHouseMsg] = useState('Anda pela casa com os botões e interage nos cômodos.');
+  const houseCanvasRef = useRef<HTMLCanvasElement>(null);
+  const houseTier = houseTierForShells(shells);
+  const followers = fameFollowers({ shells, tournamentTitles, lifeReputation, bestScore });
+  const contractStage = contractStageForShells(shells);
   const custom = sanitizeCustomization(customization);
   const opponent = tournamentOpponent(seed, tournamentRound);
   const celebrateAt = useRef(0);
@@ -317,6 +323,40 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
     return () => { window.clearInterval(id); void ctx.close(); };
   }, [percussion]);
 
+  useEffect(() => {
+    if (panel !== 'casa') return;
+    const canvas = houseCanvasRef.current; const ctx = canvas?.getContext('2d');
+    if (!canvas || !ctx) return;
+    const w = canvas.width; const h = canvas.height;
+    ctx.fillStyle = '#fef3c7'; ctx.fillRect(0, 0, w, h);
+    for (let row = 0; row < 7; row++) for (let col = 0; col < 10; col++) {
+      const cx = 40 + col * 52 + (row % 2) * 26; const cy = 52 + row * 34;
+      ctx.fillStyle = (row + col) % 2 ? '#fde68a' : '#fcd34d';
+      ctx.beginPath(); ctx.moveTo(cx, cy - 16); ctx.lineTo(cx + 26, cy); ctx.lineTo(cx, cy + 16); ctx.lineTo(cx - 26, cy); ctx.closePath(); ctx.fill();
+    }
+    ctx.fillStyle = '#92400e'; ctx.fillRect(0, 0, w, 34);
+    ctx.fillStyle = '#fff'; ctx.font = '900 15px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(`${houseTier.icon} ${houseTier.name} — anda e interage`, w / 2, 22);
+    for (const spot of HOUSE_SPOTS) {
+      const open = houseTier.rooms.includes(spot.id);
+      const px = spot.x * w; const py = 40 + spot.y * (h - 60);
+      ctx.globalAlpha = open ? 1 : 0.35;
+      ctx.fillStyle = open ? '#fff' : '#d6d3d1';
+      ctx.beginPath(); ctx.ellipse(px, py + 16, 34, 12, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.font = '26px sans-serif'; ctx.fillText(open ? spot.icon : '🔒', px, py + 8);
+      ctx.fillStyle = '#451a03'; ctx.font = '700 10px sans-serif'; ctx.fillText(spot.name, px, py + 30);
+      ctx.globalAlpha = 1;
+    }
+    const ax = housePos.x * w; const ay = 40 + housePos.y * (h - 60);
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(ax, ay + 26, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = custom.shirtColor; ctx.fillRect(ax - 14, ay - 18, 28, 30);
+    ctx.fillStyle = '#fff'; ctx.font = '900 13px sans-serif'; ctx.fillText(String(custom.number), ax, ay + 3);
+    ctx.fillStyle = custom.skin; ctx.beginPath(); ctx.arc(ax, ay - 28, 11, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = custom.hairColor; ctx.beginPath(); ctx.arc(ax, ay - 34, 11, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#111827'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(ax - 6, ay + 12); ctx.lineTo(ax - 10, ay + 26); ctx.moveTo(ax + 6, ay + 12); ctx.lineTo(ax + 10, ay + 26); ctx.stroke();
+  }, [panel, housePos, houseTier, custom]);
+
   const ranking = styleRanking(Math.max(bestScore, hud.score), seed);
   const unlocked = unlockedTricks(shells);
 
@@ -327,7 +367,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}
             className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
-        {([['torneio', `🏆 Torneio${tournamentTitles ? ` (${tournamentTitles} título${tournamentTitles > 1 ? 's' : ''})` : ''}`], ['personalizar', '🎨 Personalizar'], ['vida', '🏠 Vida do jogador'], ['jornada', '🌱 Jornada: da rua ao contrato']] as const).map(([id, label]) => (
+        {([['torneio', `🏆 Torneio${tournamentTitles ? ` (${tournamentTitles} título${tournamentTitles > 1 ? 's' : ''})` : ''}`], ['personalizar', '🎨 Personalizar'], ['vida', '🏠 Vida do jogador'], ['jornada', '🌱 Jornada'], ['casa', '🏡 Casa dos sonhos']] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setPanel((v) => v === id ? 'none' : id)}
             className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${panel === id ? 'bg-fuchsia-500 text-white' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
@@ -438,6 +478,49 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
               <button type="button" onClick={() => { setTournamentRound(0); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-fuchsia-500 text-white text-xs font-black cursor-pointer">Novo campeonato (oitavas)</button>
             )}
             <a href={`https://wa.me/?text=${encodeURIComponent(celebrationShareText(playerName, celebrationById(celebrationId, shells), hud.score))}`} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-black">Compartilhar no WhatsApp</a>
+          </div>
+        </div>
+      )}
+
+      {panel === 'casa' && (
+        <div className="rounded-2xl border border-amber-500/40 p-3 space-y-3 text-[11px]">
+          <p className="text-xs font-black">🏡 Casa dos sonhos jogável — favela → mansão</p>
+          <div className="flex flex-wrap gap-1">{HOUSE_TIERS.map((tier) => (
+            <span key={tier.id} className={`px-2 py-1 rounded-lg font-bold ${tier.id === houseTier.id ? 'bg-amber-400 text-zinc-950' : shells >= tier.unlockShells ? 'bg-emerald-500/30' : 'bg-secondary opacity-60'}`}>{shells >= tier.unlockShells ? tier.icon : '🔒'} {tier.name}{shells >= tier.unlockShells ? '' : ` 🐚${tier.unlockShells}`}</span>))}
+          </div>
+          <canvas ref={houseCanvasRef} width={560} height={320} className="w-full rounded-2xl border border-amber-400/40 touch-none" aria-label="Casa isométrica jogável com cômodos" />
+          <div className="flex items-center gap-2">
+            <div className="grid grid-cols-3 gap-1 w-32" aria-label="Mover avatar na casa">
+              <span />
+              <button type="button" aria-label="Andar pra cima" onClick={() => setHousePos((p) => ({ ...p, y: Math.max(0.05, p.y - 0.09) }))} className="py-2 rounded-lg bg-secondary font-black cursor-pointer">▲</button>
+              <span />
+              <button type="button" aria-label="Andar pra esquerda" onClick={() => setHousePos((p) => ({ ...p, x: Math.max(0.04, p.x - 0.08) }))} className="py-2 rounded-lg bg-secondary font-black cursor-pointer">◀</button>
+              <button type="button" aria-label="Andar pra baixo" onClick={() => setHousePos((p) => ({ ...p, y: Math.min(0.95, p.y + 0.09) }))} className="py-2 rounded-lg bg-secondary font-black cursor-pointer">▼</button>
+              <button type="button" aria-label="Andar pra direita" onClick={() => setHousePos((p) => ({ ...p, x: Math.min(0.96, p.x + 0.08) }))} className="py-2 rounded-lg bg-secondary font-black cursor-pointer">▶</button>
+            </div>
+            <div className="flex-1 space-y-1.5">
+              <p aria-live="polite" className="font-bold text-amber-300">{houseMsg}</p>
+              <button type="button" className="px-3 py-2.5 rounded-xl bg-amber-400 text-zinc-950 font-black cursor-pointer"
+                onClick={() => {
+                  const spot = nearestHouseSpot(housePos.x, housePos.y, houseTier.rooms);
+                  if (!spot) { setHouseMsg('Chega perto de um cômodo liberado pra interagir.'); return; }
+                  if (spot.id === 'tv') setHouseMsg(`📺 Entrevista: "${custom.nickname}, da rua pro mundo!" Fama: ${followers.toLocaleString('pt-BR')} seguidores fictícios.`);
+                  else if (spot.id === 'celular') setHouseMsg(`📱 Post fictício: "${FAME_POSTS[Math.floor(housePos.x * 10) % FAME_POSTS.length]}" • ${followers.toLocaleString('pt-BR')} seguidores`);
+                  else if (spot.id === 'trofeus') setHouseMsg(`🏆 ${tournamentTitles} título(s) de campeonato, recorde ${bestScore} pts. A estante tá enchendo!`);
+                  else setHouseMsg(`${spot.icon} ${spot.action}: ${spot.effect}.`);
+                  if (spot.id === 'tv' || spot.id === 'celular') onUpdateProfile?.({ lifeReputation: lifeReputation + 1 });
+                }}>
+                ✨ Interagir{nearestHouseSpot(housePos.x, housePos.y, houseTier.rooms) ? `: ${nearestHouseSpot(housePos.x, housePos.y, houseTier.rooms)?.name}` : ''}
+              </button>
+            </div>
+          </div>
+          <div className="rounded-xl bg-secondary p-2.5 space-y-1.5">
+            <p className="font-black">{contractStage.icon} Contrato: {contractStage.name}</p>
+            <p className="text-muted-foreground">{contractStage.text}</p>
+            <div className="flex flex-wrap gap-1">{CONTRACT_STAGES.map((stage) => (
+              <span key={stage.id} className={`px-2 py-1 rounded-lg font-bold ${stage.id === contractStage.id ? 'bg-fuchsia-500 text-white' : 'bg-background/40'}`}>{stage.icon} {stage.name}</span>))}
+            </div>
+            <p>⭐ Fama: <b>{followers.toLocaleString('pt-BR')}</b> seguidores fictícios • entrevista e posts sobem com conchas, títulos e moral.</p>
           </div>
         </div>
       )}
@@ -599,6 +682,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       {showBook && (
         <div className="rounded-2xl border border-cyan-500/30 p-3 space-y-2 max-h-80 overflow-y-auto">
           <p className="text-xs font-black">📖 Livro de Dribles — desbloqueia com conchas jogando 🐚</p>
+          <p className="text-[11px] font-bold">🃏 Cartas de truque da altinha ({trickCardsForShells(shells).length}/{TRICK_CARDS.length}): {TRICK_CARDS.map((c) => `${shells >= c.unlockShells ? c.icon : '🔒'} ${c.name} (${c.rarity}, master x${c.masterChain})`).join(' • ')}</p>
           {dribbleBook().map((group) => (
             <div key={group.level} className="space-y-1.5">
               <p className="text-[11px] font-black text-cyan-300">{group.label}</p>

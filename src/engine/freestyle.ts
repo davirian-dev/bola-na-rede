@@ -634,3 +634,77 @@ export function altinhaJudge(params: { touchId: string; lastTouchId: string | nu
   return { points, chain, dropped: false, label: `${touch.icon} ${touch.name}${perfect ? ' perfeito!' : ''}${repeated ? ' repetido — varia!' : ''} +${points}` };
 }
 export const ALTINHA_PARTNERS = ['Parceiro da areia (CPU)', 'Mina da altinha (CPU)', 'Veterano da roda (CPU)'] as const;
+
+
+// ==============================================================================
+// CASA DOS SONHOS JOGÁVEL + FAMA + CONTRATO — apresentação no clube novo,
+// viagem de transferência, casa evolutiva favela→mansão com cômodos/troféus/
+// academia, entrevista e celular com rede social fictícia. Mecânica adaptada
+// de jogos de carreira/vida, sem copiar arte, nome ou UI de nenhum jogo.
+// ==============================================================================
+export interface HouseTier { id: string; name: string; icon: string; unlockShells: number; rooms: string[]; }
+export const HOUSE_TIERS: HouseTier[] = [
+  { id: 'quarto-favela', name: 'Quarto na favela', icon: '🏠', unlockShells: 0, rooms: ['quarto', 'porta'] },
+  { id: 'kitnet', name: 'Kitnet do bairro', icon: '🏢', unlockShells: 8, rooms: ['quarto', 'tv', 'porta'] },
+  { id: 'casa-familia', name: 'Casa da família', icon: '🏡', unlockShells: 16, rooms: ['quarto', 'tv', 'trofeus', 'porta'] },
+  { id: 'casa-sonhos', name: 'Casa dos sonhos', icon: '🏰', unlockShells: 26, rooms: ['quarto', 'tv', 'trofeus', 'academia', 'piscina', 'celular', 'porta'] },
+  { id: 'mansao', name: 'Mansão do craque', icon: '👑', unlockShells: 40, rooms: ['quarto', 'tv', 'trofeus', 'academia', 'piscina', 'celular', 'porta'] },
+];
+export function houseTierForShells(shells: number): HouseTier {
+  return [...HOUSE_TIERS].reverse().find((h) => shells >= h.unlockShells) ?? HOUSE_TIERS[0];
+}
+export interface HouseSpot { id: string; name: string; icon: string; x: number; y: number; action: string; effect: string; }
+export const HOUSE_SPOTS: HouseSpot[] = [
+  { id: 'quarto', name: 'Cama', icon: '🛏️', x: 0.16, y: 0.3, action: 'Descansar', effect: 'Energia recuperada pra próxima rodada' },
+  { id: 'academia', name: 'Academia', icon: '🏋️', x: 0.82, y: 0.28, action: 'Treinar', effect: 'Força e fôlego sobem no treino da semana' },
+  { id: 'trofeus', name: 'Sala de troféus', icon: '🏆', x: 0.5, y: 0.2, action: 'Ver troféus', effect: 'Relembrar conquistas e moral lá em cima' },
+  { id: 'tv', name: 'TV / entrevista', icon: '📺', x: 0.3, y: 0.62, action: 'Dar entrevista', effect: 'Fama sobe com resposta boa pra torcida' },
+  { id: 'celular', name: 'Celular', icon: '📱', x: 0.66, y: 0.62, action: 'Postar na rede fictícia', effect: 'Seguidores fictícios e moral no bairro' },
+  { id: 'piscina', name: 'Piscina', icon: '🏊', x: 0.86, y: 0.78, action: 'Recuperar na piscina', effect: 'Corpo leve, cabeça fresca' },
+  { id: 'porta', name: 'Porta', icon: '🚪', x: 0.12, y: 0.82, action: 'Sair pro bairro', effect: 'Pelada, resenha e escolinha te esperam' },
+];
+export function nearestHouseSpot(x: number, y: number, unlockedRooms: string[]): HouseSpot | null {
+  let best: HouseSpot | null = null; let bestDist = 0.22;
+  for (const spot of HOUSE_SPOTS) {
+    if (!unlockedRooms.includes(spot.id)) continue;
+    const d = Math.hypot(spot.x - x, spot.y - y);
+    if (d < bestDist) { bestDist = d; best = spot; }
+  }
+  return best;
+}
+export function fameFollowers(params: { shells: number; tournamentTitles: number; lifeReputation: number; bestScore: number }): number {
+  return Math.max(120, Math.round(120 + params.shells * 850 + params.tournamentTitles * 25000 + Math.max(0, params.lifeReputation) * 1400 + params.bestScore * 2));
+}
+export const CONTRACT_STAGES = [
+  { id: 'peneira', name: 'Peneira aprovada', icon: '📋', text: 'O olheiro anotou teu nome. Contrato de base na mesa!' },
+  { id: 'apresentacao', name: 'Apresentação no clube novo', icon: '🎤', text: 'Camisa erguida, foto oficial genérica e torcida gritando teu apelido.' },
+  { id: 'viagem', name: 'Voo pro novo clube', icon: '✈️', text: 'Avião decolando: da favela pro mundo, família acenando.' },
+  { id: 'estreia', name: 'Estreia e fama', icon: '⭐', text: 'Entrevista na TV, celular bombando e seguidores fictícios subindo.' },
+] as const;
+export function contractStageForShells(shells: number) {
+  if (shells >= 26) return CONTRACT_STAGES[3];
+  if (shells >= 16) return CONTRACT_STAGES[2];
+  if (shells >= 8) return CONTRACT_STAGES[1];
+  return CONTRACT_STAGES[0];
+}
+export const FAME_POSTS = [
+  'Treino feito, sonho vivo. Da rua pro mundo! ⚽',
+  'Obrigado bairro! Cada concha é de vocês também 🐚',
+  'Altinha na praia pra recarregar. Quem vem? 🏖️',
+  'Família primeiro. Casa nova é pra vocês 🏡',
+] as const;
+
+
+/** Cartas de truque colecionáveis da altinha (aprender/masterizar jogando). */
+export interface TrickCard { id: string; name: string; icon: string; rarity: 'comum' | 'rara' | 'lendaria'; unlockShells: number; masterChain: number; description: string; }
+export const TRICK_CARDS: TrickCard[] = [
+  { id: 'carta-pe', name: 'Carta do Pé Firme', icon: '🦶', rarity: 'comum', unlockShells: 0, masterChain: 5, description: 'Toque de pé no ritmo sem deixar cair.' },
+  { id: 'carta-cabeca', name: 'Carta da Cabeça', icon: '🗣️', rarity: 'comum', unlockShells: 2, masterChain: 6, description: 'Cabeçada macia na roda da favela.' },
+  { id: 'carta-peito', name: 'Carta do Peito', icon: '🫁', rarity: 'rara', unlockShells: 5, masterChain: 8, description: 'Domina no peito e devolve redonda.' },
+  { id: 'carta-calcanhar', name: 'Carta do Calcanhar', icon: '✨', rarity: 'rara', unlockShells: 9, masterChain: 10, description: 'Calcanhar surpresa que levanta a roda.' },
+  { id: 'carta-volta-mundo', name: 'Carta Volta ao Mundo', icon: '🌍', rarity: 'lendaria', unlockShells: 18, masterChain: 14, description: 'Master skill: perna gira ao redor da bola no ar.' },
+  { id: 'carta-bicicleta', name: 'Carta da Bicicleta', icon: '🤸', rarity: 'lendaria', unlockShells: 28, masterChain: 18, description: 'Master skill final da altinha brasileira.' },
+];
+export function trickCardsForShells(shells: number): TrickCard[] {
+  return TRICK_CARDS.filter((c) => shells >= c.unlockShells);
+}
