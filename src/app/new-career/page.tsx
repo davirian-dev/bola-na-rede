@@ -708,7 +708,7 @@ export default function NewCareerPage() {
                   </div>
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500">
-                      Futebol Real & New Star Soccer
+                      Futebol Real & Momentos Decisivos
                     </span>
                     <h3 className="font-display text-2xl font-black text-foreground mt-0.5">
                       Modo Jogador
@@ -739,7 +739,7 @@ export default function NewCareerPage() {
                   </div>
                   <div>
                     <span className="text-[10px] font-black uppercase tracking-widest text-sky-400">
-                      Estilo Brasfoot & Football Manager
+                      Gestão Completa de Treinador
                     </span>
                     <h3 className="font-display text-2xl font-black text-foreground mt-0.5">
                       Modo Treinador

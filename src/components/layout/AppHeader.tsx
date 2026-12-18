@@ -52,7 +52,7 @@ export function AppHeader() {
   const currentClub = activeClubId ? clubs[activeClubId] : null;
 
   return (
-    <header className="sticky top-0 z-40 w-full max-w-full border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/75 px-3 sm:px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+    <header className="sticky top-0 z-40 w-full max-w-full border-b border-border bg-card/90 backdrop-blur-xl supports-[backdrop-filter]:bg-card/75 px-3 sm:px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 shadow-[0_8px_30px_rgba(0,0,0,.12)]">
       {/* Esquerda: Logo e Clube Atual */}
       <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 basis-40">
         <Link href="/dashboard" className="flex items-center gap-2 group">
@@ -111,14 +111,14 @@ export function AppHeader() {
 
         {/* Saldo / Finanças */}
         {mode === 'player' && playerProfile && (
-          <div className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+          <div className="flex items-center gap-1 px-2.5 min-h-9 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
             <Coins className="w-3.5 h-3.5" />
             <span>{formatCurrency(playerProfile.bankBalance)}</span>
           </div>
         )}
 
         {mode === 'manager' && currentClub && (
-          <div className="hidden sm:flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+          <div className="hidden sm:flex items-center gap-1 px-2.5 min-h-9 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
             <Coins className="w-3.5 h-3.5" />
             <span>{formatCurrency(currentClub.budget)}</span>
           </div>
@@ -128,7 +128,7 @@ export function AppHeader() {
         <Link
           href="/ranking"
           className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/20 hover:border-amber-500/40 text-amber-500 text-xs font-bold transition-all cursor-pointer"
-          title="Ver The Best, Melhor Técnico e Ranking Nacional de Clubes"
+          title="Ver rankings e premiações"
         >
           <Trophy className="w-3.5 h-3.5" />
           <span>Rankings & The Best</span>
@@ -143,29 +143,28 @@ export function AppHeader() {
         <button
           type="button"
           onClick={() => setIsDonationModalOpen(true)}
-          className="flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 text-[11px] sm:text-xs font-black transition-all cursor-pointer shadow-sm active:scale-95 shrink-0"
+          aria-label="Apoiar o projeto" className="flex items-center justify-center gap-1 min-w-11 min-h-11 sm:min-h-9 px-2 sm:px-2.5 py-1 rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 hover:bg-rose-500/25 text-[11px] sm:text-xs font-black transition-all cursor-pointer shadow-sm active:scale-95 shrink-0"
           title="Apoiar o projeto do jogo com uma doação via Pix 💖"
         >
           <Heart className="w-3.5 h-3.5 text-rose-500 fill-current animate-pulse" />
-          <span className="hidden xs:inline sm:inline">Apoiar</span>
+          <span className="hidden sm:inline">Apoiar</span>
         </button>
 
         {/* Botão Baixar para Celular / PC */}
         <button
           type="button"
           onClick={() => setIsInstallModalOpen(true)}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 text-xs font-black transition-all cursor-pointer shadow-sm active:scale-95 shrink-0"
+          aria-label="Baixar aplicativo" className="flex items-center justify-center gap-1.5 min-w-11 min-h-11 sm:min-h-9 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/25 text-xs font-black transition-all cursor-pointer shadow-sm active:scale-95 shrink-0"
           title="Baixar aplicativo para Celular (Android/iOS) ou PC"
         >
           <Smartphone className="w-3.5 h-3.5 text-emerald-400 animate-pulse" />
-          <span className="hidden xs:inline sm:inline">Baixar App</span>
-          <span className="xs:hidden sm:hidden">App</span>
+<span className="hidden sm:inline">Baixar App</span>
         </button>
 
         {/* Badge Free/Pro Clicável */}
         <button
           onClick={() => setIsProModalOpen(true)}
-          className={`px-2.5 py-1 rounded-lg text-[10px] font-black uppercase tracking-wider transition-transform active:scale-95 cursor-pointer flex items-center gap-1 shrink-0 ${
+          aria-label="Ver vantagens Bola na Rede PRO" className={`min-h-11 sm:min-h-9 px-2.5 py-1 rounded-full text-[11px] font-black uppercase tracking-wider transition-transform active:scale-95 cursor-pointer flex items-center gap-1 shrink-0 ${
             planTier === 'pro'
               ? 'bg-amber-500 text-zinc-950 shadow-sm shadow-amber-500/20'
               : 'bg-zinc-200 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border border-border hover:border-amber-500/40'
@@ -189,7 +188,7 @@ export function AppHeader() {
         <button
           type="button"
           onClick={handleToggleSound}
-          className="p-1.5 rounded-lg bg-secondary text-muted-foreground hover:text-foreground border border-border transition-colors cursor-pointer shrink-0"
+          aria-label={isMuted ? 'Ativar efeitos sonoros' : 'Mutar efeitos sonoros'} className="grid place-items-center min-w-11 min-h-11 sm:min-w-9 sm:min-h-9 p-1.5 rounded-full bg-secondary text-muted-foreground hover:text-foreground border border-border transition-colors cursor-pointer shrink-0"
           title={isMuted ? 'Ativar Efeitos Sonoros 🔊' : 'Mutar Efeitos Sonoros 🔇'}
         >
           {isMuted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}

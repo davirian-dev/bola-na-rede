@@ -78,12 +78,12 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
   const step = STEPS[currentStep];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md bg-gradient-to-b from-zinc-900 to-zinc-950 border border-emerald-500/40 rounded-2xl p-6 shadow-2xl flex flex-col items-center text-center space-y-4">
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bnr-card relative w-full max-w-md border-emerald-500/40 rounded-[1.75rem] p-5 sm:p-6 shadow-2xl flex flex-col items-center text-center space-y-4">
         {/* Botão fechar */}
         <button
           onClick={handleDismiss}
-          className="absolute top-3 right-3 p-2.5 min-w-[44px] min-h-[44px] rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition"
+          className="absolute top-3 right-3 p-2.5 min-w-[44px] min-h-[44px] rounded-full text-muted-foreground hover:text-foreground hover:bg-secondary transition"
           aria-label="Fechar tutorial"
         >
           <X className="w-5 h-5" />
@@ -95,27 +95,27 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
             <div
               key={i}
               className={`h-1.5 rounded-full transition-all ${
-                i === currentStep ? 'w-6 bg-emerald-400' : 'w-2 bg-zinc-700'
+                i === currentStep ? 'w-6 bg-emerald-400' : 'w-2 bg-secondary'
               }`}
             />
           ))}
         </div>
 
         {/* Ícone */}
-        <div className="w-16 h-16 rounded-2xl bg-emerald-950/60 border border-emerald-500/30 flex items-center justify-center text-3xl shadow-lg">
+        <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-3xl shadow-lg">
           {step.icon}
         </div>
 
         {/* Textos */}
         <div className="space-y-1.5">
-          <span className="text-[10px] uppercase font-black tracking-widest text-emerald-400">
+          <span className="bnr-eyebrow">
             Passo {currentStep + 1} de {STEPS.length}
           </span>
-          <h2 className="text-lg md:text-xl font-bold text-zinc-100">{step.title}</h2>
-          <p className="text-xs text-zinc-400 font-medium">{step.subtitle}</p>
+          <h2 className="font-display text-xl md:text-2xl font-black text-foreground">{step.title}</h2>
+          <p className="text-sm text-muted-foreground font-semibold">{step.subtitle}</p>
         </div>
 
-        <p className="text-xs md:text-sm text-zinc-300 leading-relaxed bg-zinc-900/60 p-4 rounded-xl border border-zinc-800">
+        <p className="text-sm text-foreground/90 leading-relaxed bg-secondary/60 p-4 rounded-2xl border border-border">
           {step.text}
         </p>
 
@@ -124,18 +124,18 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
           {currentStep > 0 ? (
             <button
               onClick={handlePrev}
-              className="px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition flex items-center gap-1"
+              className="px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground transition flex items-center gap-1"
             >
               <ChevronLeft className="w-4 h-4" />
               Anterior
             </button>
           ) : (
-            <button onClick={handleDismiss} className="px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition">Pular</button>
+            <button onClick={handleDismiss} className="px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-muted-foreground hover:text-foreground transition">Pular</button>
           )}
 
           <button
             onClick={handleNext}
-            className="px-5 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs shadow-md transition flex items-center gap-1.5 active:scale-95"
+            className="px-5 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-sm shadow-md transition flex items-center gap-1.5 active:scale-95"
           >
             {currentStep === STEPS.length - 1 ? 'Começar a Jogar!' : 'Próximo'}
             <ChevronRight className="w-4 h-4" />

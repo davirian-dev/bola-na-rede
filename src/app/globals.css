@@ -276,3 +276,36 @@ select option {
 .cta-shine:hover::after {
   transform: translateX(100%);
 }
+
+/* Identidade Bola na Rede — verde campo + dourado, mobile primeiro.
+   Utilitários compartilhados pra landing, jogar, dashboard e freestyle
+   falarem a mesma língua visual sem custo de runtime. */
+@layer components {
+  .bnr-card {
+    border: 1px solid var(--border);
+    background: var(--card);
+    border-radius: 1.25rem;
+    box-shadow: 0 1px 0 rgba(255,255,255,.03) inset, 0 12px 32px rgba(0,0,0,.14);
+  }
+  .bnr-eyebrow {
+    font-size: .6875rem; font-weight: 900; letter-spacing: .18em;
+    text-transform: uppercase; color: var(--gold);
+  }
+  .bnr-chip {
+    display: inline-flex; align-items: center; gap: .375rem;
+    min-height: 2rem; padding: .375rem .625rem; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--secondary);
+    font-size: .75rem; font-weight: 800; line-height: 1;
+  }
+  .bnr-scroll-row {
+    display: flex; gap: .5rem; overflow-x: auto; overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity; padding-bottom: .375rem;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .bnr-scroll-row::-webkit-scrollbar { display: none; }
+  .bnr-scroll-row > * { scroll-snap-align: start; flex-shrink: 0; }
+}
+:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

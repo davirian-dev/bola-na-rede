@@ -509,7 +509,7 @@ export default function LandingAuthPage() {
               Motor Híbrido 2D
             </h4>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Minigames de pênalti, passes teleguiados e fintas de drible 1v1 estilo New Star Soccer, integrados a um radar de gramado em tempo real e narração plástica.
+              Minigames de pênalti, passes teleguiados e fintas de drible 1v1, integrados a um radar de gramado em tempo real e narração plástica.
             </p>
           </div>
 
@@ -651,7 +651,7 @@ export default function LandingAuthPage() {
           </Link>
         </div>
         <p className="text-[11px] text-muted-foreground">
-          Bola na Rede: Carreira © 2026 • Inspirado no clássico futebol brasileiro (Brasfoot, Elifoot & New Star Soccer).
+          Bola na Rede: Carreira © 2026 • Feito no Brasil, da rua pra Europa.
         </p>
       </footer>
 

@@ -6,6 +6,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import { Play, UserRound, ClipboardList, Flame, Download, ChevronRight, Save } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
 import { decideQuickStart } from '@/lib/quickStart';
@@ -119,11 +121,15 @@ export function QuickStartClient() {
     emptySlot > 0 ? startNew(emptySlot, mode) : setConfirmNew({ slot: activeSlot, mode });
 
   return (
-    <main className="min-h-screen bg-background text-foreground px-4 py-10">
+    <main className="min-h-dvh bg-background text-foreground px-4 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="max-w-md mx-auto space-y-5">
-        <header className="text-center space-y-1">
-          <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-400">Bola na Rede: Carreira</p>
-          <h1 className="font-display text-3xl font-black">Como você quer jogar?</h1>
+        <header className="text-center space-y-2">
+          <div className="relative w-14 h-14 mx-auto rounded-2xl overflow-hidden border border-emerald-500/40 shadow-lg shadow-emerald-950/40">
+            <Image src="/images/logo-icon.svg" alt="" fill className="object-cover" />
+          </div>
+          <p className="bnr-eyebrow">Bola na Rede: Carreira</p>
+          <h1 className="font-display text-[2rem] leading-none font-black">Como você quer jogar?</h1>
+          <p className="text-sm text-muted-foreground font-semibold">Da rua pra Europa, direto no celular. Sem cadastro pra começar.</p>
         </header>
 
         {error && (
@@ -132,31 +138,39 @@ export function QuickStartClient() {
 
         {hasCareer && (
           <button type="button" onClick={() => router.push('/dashboard')}
-            className="w-full rounded-2xl bg-emerald-500 text-emerald-950 p-4 text-left font-black min-h-[56px]">
-            ▶ Continuar carreira
-            <span className="block text-xs font-bold opacity-80">{summaryLabel}</span>
+            className="w-full rounded-3xl bg-emerald-500 text-emerald-950 p-4 text-left font-black min-h-16 flex items-center gap-3 shadow-lg shadow-emerald-500/25">
+            <span className="grid place-items-center w-11 h-11 shrink-0 rounded-2xl bg-emerald-950/15"><Play className="w-6 h-6 fill-current" /></span>
+            <span className="flex-1 min-w-0">Continuar carreira
+            <span className="block text-xs font-bold opacity-80 truncate">{summaryLabel}</span></span>
+            <ChevronRight className="w-5 h-5 shrink-0" />
           </button>
         )}
 
         <div className="grid grid-cols-2 gap-3">
           <button type="button" onClick={() => newCareer('player')}
-            className="rounded-2xl bg-card border border-border p-4 font-black min-h-[56px]">⚽ Nova carreira<br /><span className="text-xs text-muted-foreground">Modo Jogador</span></button>
+            className="bnr-card p-4 text-left font-black min-h-24">
+            <UserRound className="w-6 h-6 text-emerald-500 mb-2" />Nova carreira
+            <span className="block text-xs font-semibold text-muted-foreground mt-1">Modo Jogador: rua, base e profissional</span></button>
           <button type="button" onClick={() => newCareer('manager')}
-            className="rounded-2xl bg-card border border-border p-4 font-black min-h-[56px]">📋 Novo treinador<br /><span className="text-xs text-muted-foreground">Modo Treinador</span></button>
+            className="bnr-card p-4 text-left font-black min-h-24">
+            <ClipboardList className="w-6 h-6 text-amber-500 mb-2" />Novo treinador
+            <span className="block text-xs font-semibold text-muted-foreground mt-1">Elenco, tática, diretoria e estádio</span></button>
         </div>
 
         <button type="button" onClick={quickFreestyle}
-          className="w-full rounded-2xl bg-card border border-amber-500/40 p-4 font-black min-h-[56px]">
-          🔥 Jornada / Freestyle rápido
-          <span className="block text-xs font-bold text-muted-foreground">Circuito, X1, altinha e campeonato de skills</span>
+          className="bnr-card w-full border-amber-500/40 p-4 text-left font-black min-h-16 flex items-center gap-3">
+          <span className="grid place-items-center w-11 h-11 shrink-0 rounded-2xl bg-amber-500/15 text-amber-500"><Flame className="w-6 h-6" /></span>
+          <span className="flex-1">Jornada / Freestyle rápido
+          <span className="block text-xs font-semibold text-muted-foreground">Circuito, X1, altinha e campeonato de skills</span></span>
+          <ChevronRight className="w-5 h-5 shrink-0 text-muted-foreground" />
         </button>
 
         <section aria-label="Slots de carreira" className="space-y-2">
-          <h2 className="text-xs font-black uppercase tracking-wider text-muted-foreground">Suas carreiras neste aparelho</h2>
+          <h2 className="bnr-eyebrow flex items-center gap-1.5"><Save className="w-3.5 h-3.5" /> Suas carreiras neste aparelho</h2>
           {slots.map((meta, i) => {
             const slot = i + 1;
             return (
-              <div key={slot} className="flex items-center gap-3 rounded-2xl bg-card border border-border p-3">
+              <div key={slot} className="bnr-card flex items-center gap-3 p-3">
                 <div className="flex-1 min-w-0">
                   <p className="font-black text-sm truncate">Slot {slot}{slot === activeSlot && hasCareer ? ' • atual' : ''}</p>
                   <p className="text-xs text-muted-foreground truncate">
@@ -181,7 +195,7 @@ export function QuickStartClient() {
             <p className="font-black text-sm">Sobrescrever o slot {confirmNew.slot}?</p>
             <p className="text-xs text-muted-foreground font-semibold">A carreira desse slot sai do aparelho. Exporta o backup antes se quiser guardar.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => exportBackup(confirmNew.slot)} className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Exportar backup</button>
+              <button type="button" onClick={() => exportBackup(confirmNew.slot)} className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]"><Download className="w-4 h-4 inline mr-1" />Exportar backup</button>
               <button type="button" onClick={() => startNew(confirmNew.slot, confirmNew.mode)}
                 className="rounded-xl bg-amber-500 text-amber-950 font-black text-xs px-3 min-h-[44px]">Sobrescrever e criar</button>
               <button type="button" onClick={() => setConfirmNew(null)} className="rounded-xl font-black text-xs px-3 min-h-[44px]">Cancelar</button>

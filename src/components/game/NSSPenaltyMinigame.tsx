@@ -548,7 +548,7 @@ export function NSSPenaltyMinigame({
           </div>
           <div>
             <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 block">
-              {mode === 'match_clutch' ? 'Momento Decisivo da Partida' : 'Minigame New Star Soccer'}
+              {mode === 'match_clutch' ? 'Momento Decisivo da Partida' : 'Minigame de Pênalti'}
             </span>
             <h3 className="font-display text-base sm:text-lg font-black text-foreground">
               {mode === 'match_clutch' 

@@ -361,7 +361,7 @@ export default function DashboardPage() {
       <div className="flex-1 flex overflow-hidden min-w-0 w-full max-w-full">
         <DesktopSidebar />
 
-        <main className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 py-6 pb-24 md:pb-8 max-w-6xl mx-auto w-full space-y-6">
+        <main className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 pt-4 pb-28 md:py-8 md:pb-8 max-w-6xl mx-auto w-full space-y-5">
           {mode === 'manager' && managerProfile?.dismissed && (
             <div className="p-4 rounded-2xl bg-red-500/10 border-2 border-red-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -385,7 +385,7 @@ export default function DashboardPage() {
             </div>
           )}
           {/* CTA JOGAR no topo (mobile): próximo confronto sem rolar a tela */}
-          <div className="md:hidden rounded-2xl bg-card border-2 border-emerald-500/50 p-4 space-y-3 shadow-lg shadow-emerald-950/30">
+          <div className="md:hidden bnr-card border-emerald-500/50 p-4 space-y-3 shadow-lg shadow-emerald-950/30">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
                 {currentWeek > 48 ? 'Fim da temporada' : `Semana ${currentWeek} de 48 • ${seasonYear}`}
@@ -394,11 +394,14 @@ export default function DashboardPage() {
                 Próximo jogo
               </span>
             </div>
-            <p className="font-display text-base font-black text-foreground leading-tight">
+            <p className="font-display text-lg font-black text-foreground leading-tight">
               {homeClub?.name || currentClub?.name || 'Seu clube'}
               <span className="text-emerald-400 mx-1.5">×</span>
               {awayClub?.name || 'Adversário'}
             </p>
+            <div className="h-1.5 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-label="Progresso da temporada" aria-valuemin={0} aria-valuemax={48} aria-valuenow={Math.min(48, currentWeek)}>
+              <div className="h-full rounded-full bg-gradient-to-r from-emerald-500 to-amber-400" style={{ width: `${Math.min(100, (currentWeek / 48) * 100)}%` }} />
+            </div>
             {currentWeek > 48 ? (
               <button
                 type="button"
@@ -416,12 +419,12 @@ export default function DashboardPage() {
                 onClick={handlePlayMatch}
                 className="w-full min-h-14 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 text-zinc-950 font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 transition-transform active:scale-95 cursor-pointer"
               >
-                <span className="text-lg" aria-hidden>⚽</span>
+                <Play className="w-5 h-5 fill-current" aria-hidden />
                 {matchPlayPreference === 'simulate' ? 'SIMULAR PARTIDA' : matchPlayPreference === 'moments' ? 'JOGAR MOMENTOS' : 'JOGAR PARTIDA INTEIRA'}
                 <ChevronRight className="w-5 h-5 stroke-[3]" />
               </button>
               <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Como jogar a partida">
-                {([['full', '▶ Inteira'], ['moments', '⚡ Momentos'], ['simulate', '⏩ Simular']] as const).map(([pref, label]) => (
+                {([['full', 'Inteira'], ['moments', 'Momentos'], ['simulate', 'Simular']] as const).map(([pref, label]) => (
                   <button
                     key={pref}
                     type="button"
@@ -441,10 +444,10 @@ export default function DashboardPage() {
           </div>
 
           {/* Navegação Rápida de Abas do Dashboard */}
-          <div className="flex items-center gap-2 overflow-x-auto overscroll-x-contain snap-x pb-2 border-b border-border text-xs font-bold max-w-full" aria-label="Abas do painel (deslize para ver mais)">
+          <div className="bnr-scroll-row items-center border-b border-border text-[13px] font-bold max-w-full" aria-label="Abas do painel (deslize para ver mais)">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`py-2 px-3.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+              className={`min-h-11 py-2 px-3.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
                 activeTab === 'overview'
                   ? 'bg-emerald-500/15 text-emerald-500 font-extrabold border border-emerald-500/30'
                   : 'text-muted-foreground hover:text-foreground'
@@ -455,7 +458,7 @@ export default function DashboardPage() {
             </button>
             <button
               onClick={() => setActiveTab('roster')}
-              className={`py-2 px-3.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+              className={`min-h-11 py-2 px-3.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
                 activeTab === 'roster'
                   ? 'bg-emerald-500/15 text-emerald-500 font-extrabold border border-emerald-500/30'
                   : 'text-muted-foreground hover:text-foreground'
@@ -466,7 +469,7 @@ export default function DashboardPage() {
             </button>
             <Link
               href="/competicoes"
-              className="py-2 px-3.5 rounded-xl text-muted-foreground hover:text-foreground flex items-center gap-1.5 shrink-0"
+              className="min-h-11 py-2 px-3.5 rounded-full text-muted-foreground hover:text-foreground flex items-center gap-1.5 shrink-0"
             >
               <TrendingUp className="w-3.5 h-3.5" />
               Tabelas & Ligas
@@ -474,7 +477,7 @@ export default function DashboardPage() {
             </Link>
             <Link
               href="/ranking"
-              className="py-2 px-3.5 rounded-xl text-amber-500 hover:text-amber-400 font-bold flex items-center gap-1.5 shrink-0"
+              className="min-h-11 py-2 px-3.5 rounded-full text-amber-500 hover:text-amber-400 font-bold flex items-center gap-1.5 shrink-0"
             >
               <Award className="w-3.5 h-3.5" />
               Rankings & Premiações
@@ -482,7 +485,7 @@ export default function DashboardPage() {
             </Link>
             <button
               onClick={() => setActiveTab('life')}
-              className={`py-2 px-3.5 rounded-xl transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+              className={`min-h-11 py-2 px-3.5 rounded-full transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
                 activeTab === 'life'
                   ? 'bg-emerald-500/15 text-emerald-500 font-extrabold border border-emerald-500/30'
                   : 'text-muted-foreground hover:text-foreground'
@@ -1163,7 +1166,7 @@ export default function DashboardPage() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
-                            Vida de Atleta • Estilo New Star Soccer
+                            Vida de Atleta • Fora de Campo
                           </span>
                           <span className="text-xs text-amber-400 flex items-center">
                             {'★'.repeat(Math.min(5, Math.max(1, Math.round(playerProfile.overall / 18))))}
@@ -1931,7 +1934,7 @@ export default function DashboardPage() {
                     >
                       <span className="flex items-center gap-2">
                         <Award className="w-4 h-4 text-amber-500" />
-                        Rankings & Brasfoot
+                        Rankings & Premiações
                       </span>
                       <ChevronRight className="w-3.5 h-3.5 text-amber-500" />
                     </Link>

@@ -182,7 +182,7 @@ export default function RankingPage() {
   return (
     <div className="w-full max-w-7xl mx-auto min-w-0 overflow-x-clip px-4 lg:px-8 py-6 space-y-6 pb-24 md:pb-20">
       {/* Top Banner de Apresentação */}
-      <div className="p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-card via-card/90 to-amber-950/20 border border-border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+      <div className="p-4 sm:p-8 rounded-3xl bg-gradient-to-br from-card via-card/90 to-amber-950/20 border border-border shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <Link 
@@ -194,7 +194,7 @@ export default function RankingPage() {
             </Link>
             <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500 dark:text-amber-400 text-xs font-bold uppercase tracking-wider flex items-center gap-1">
               <Crown className="w-3 h-3" />
-              Gala do Futebol & Brasfoot
+              Gala do Futebol
             </span>
           </div>
 
@@ -509,7 +509,7 @@ export default function RankingPage() {
                   Ranking de Clubes e Seleções ({defaultClubRankings.length})
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Pontuação oficial acumulada a cada temporada no estilo clássico do Brasfoot: títulos e vices somam pontos para a glória histórica.
+                  Pontuação oficial acumulada a cada temporada no estilo clássico dos managers: títulos e vices somam pontos para a glória histórica.
                 </p>
               </div>
 
@@ -651,7 +651,7 @@ export default function RankingPage() {
           <div className="p-5 rounded-3xl bg-secondary/60 border border-border space-y-3">
             <h4 className="font-display text-sm font-black text-foreground flex items-center gap-2">
               <Zap className="w-4 h-4 text-amber-400" />
-              Tabela de Pontos por Conquista (Estilo Brasfoot / CBF)
+              Tabela de Pontos por Conquista
             </h4>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
               <div className="p-3 rounded-xl bg-card border border-border">

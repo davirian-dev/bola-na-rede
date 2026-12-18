@@ -32,7 +32,7 @@ export function LgpdBanner() {
   if (!visible) return null;
 
   return (
-    <div className="fixed bottom-2 left-2 right-2 sm:bottom-4 sm:left-6 sm:right-auto sm:max-w-md z-40 bg-slate-900/95 border border-white/15 rounded-2xl p-2.5 shadow-2xl backdrop-blur-md text-[11px] text-slate-300 flex items-center gap-3">
+    <div className="fixed bottom-2 left-2 right-2 sm:bottom-4 sm:left-6 sm:right-auto sm:max-w-md z-40 bg-card/95 border border-border rounded-3xl p-3 shadow-2xl backdrop-blur-xl text-xs text-muted-foreground flex flex-col gap-2.5">
       <p className="flex-1 leading-snug">
         Usamos cookies essenciais e métricas para melhorar sua experiência no Bola na Rede. Veja nossa{' '}
         <a href="/privacidade" className="text-emerald-400 underline font-semibold">
@@ -40,16 +40,16 @@ export function LgpdBanner() {
         </a>
         .
       </p>
-      <div className="flex flex-col gap-1.5 shrink-0">
+      <div className="grid grid-cols-2 gap-2">
         <button
           onClick={decline}
-          className="px-3.5 min-h-[44px] rounded-lg border border-white/15 text-slate-300 hover:bg-white/10 transition-colors"
+          className="px-3.5 min-h-11 rounded-full border border-border text-foreground font-bold active:bg-secondary transition-colors"
         >
           Recusar
         </button>
         <button
           onClick={accept}
-          className="px-3.5 min-h-[44px] rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black font-semibold transition-colors"
+          className="px-3.5 min-h-11 rounded-full bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black transition-colors"
         >
           Aceitar
         </button>

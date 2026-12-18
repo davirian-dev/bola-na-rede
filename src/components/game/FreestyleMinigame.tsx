@@ -415,19 +415,21 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="bnr-scroll-row" aria-label="Modos freestyle (deslize para ver mais)">
         {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}
             className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
+      </div>
+      <div className="bnr-scroll-row" aria-label="Painéis e ajustes do freestyle">
         {([['torneio', `🏆 Torneio${tournamentTitles ? ` (${tournamentTitles} título${tournamentTitles > 1 ? 's' : ''})` : ''}`], ['personalizar', '🎨 Personalizar'], ['vida', '🏠 Vida do jogador'], ['jornada', '🌱 Jornada'], ['casa', '🏡 Casa dos sonhos']] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setPanel((v) => v === id ? 'none' : id)}
-            className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${panel === id ? 'bg-fuchsia-500 text-white' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
+            className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${panel === id ? 'bg-emerald-500 text-emerald-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
-        <button type="button" onClick={() => setShowBook((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 cursor-pointer">
+        <button type="button" onClick={() => setShowBook((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-pointer">
           📖 Livro de Dribles ({unlocked.length}/{FREESTYLE_TRICKS.length})
         </button>
-        <button type="button" onClick={() => setShowCelebrations((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30 cursor-pointer">
+        <button type="button" onClick={() => setShowCelebrations((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 cursor-pointer">
           🎉 Comemoração: {celebrationById(celebrationId, shells).icon} {celebrationById(celebrationId, shells).name}
         </button>
         <select aria-label="Cenário" value={scenarioId} onChange={(e) => setScenarioId(e.target.value as ScenarioId)}
@@ -441,11 +443,11 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         </select>
       </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold">
-        <span>🏆 {playerName}: {hud.score} pts</span>
-        <span>🔥 Sequência {hud.chain} (x{chainMultiplier(hud.chain).toFixed(2).replace('.', ',')})</span>
-        <span>⏱️ {Math.ceil(hud.time)}s</span>
-        <span>🐚 {shells} conchas</span>
+      <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+        <span className="bnr-chip">🏆 {playerName}: {hud.score} pts</span>
+        <span className="bnr-chip">🔥 Sequência {hud.chain} (x{chainMultiplier(hud.chain).toFixed(2).replace('.', ',')})</span>
+        <span className="bnr-chip">⏱️ {Math.ceil(hud.time)}s</span>
+        <span className="bnr-chip">🐚 {shells} conchas</span>
         {mode === 'batalha' && <span>CPU: {cpuScore} pts</span>}
         {(mode === 'x1' || mode === 'x2' || mode === 'panna') && <span>⚽ Você {hud.goals} x {hud.cpuGoals} CPU (primeiro a 3)</span>}
         {mode === 'rua' && <span>🏙️ Rua 4x4: você {hud.goals} x {hud.cpuGoals} CPU • 90s</span>}
@@ -461,33 +463,33 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
             <span>{hud.special ? '⚡ MOMENTO ESPECIAL!' : '🔥 Barra de Estilo'}</span>
             <span>{Math.round(hud.styleMeter)}%</span>
             <button type="button" onClick={activateSpecial} disabled={hud.styleMeter < STYLE_METER_MAX || hud.special}
-              className="ml-auto px-3 py-2 rounded-xl bg-fuchsia-500 text-white disabled:opacity-40 cursor-pointer" aria-label="Ativar momento especial de estilo">
+              className="ml-auto px-3 py-2 rounded-xl bg-amber-400 text-zinc-950 disabled:opacity-40 cursor-pointer" aria-label="Ativar momento especial de estilo">
               ⚡ ESPECIAL (E)
             </button>
-            <button type="button" onClick={doStylePass} className="px-3 py-2 rounded-xl bg-cyan-500 text-white cursor-pointer" aria-label="Passe bonito pro parceiro">
+            <button type="button" onClick={doStylePass} className="px-3 py-2 rounded-xl bg-emerald-500 text-emerald-950 font-black cursor-pointer" aria-label="Passe bonito pro parceiro">
               🤝 Passe bonito (Q)
             </button>
           </div>
           <div className="h-3 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={Math.round(hud.styleMeter)} aria-valuemin={0} aria-valuemax={100} aria-label="Barra de estilo">
-            <div className={`h-full transition-all ${hud.special ? 'bg-fuchsia-400' : 'bg-gradient-to-r from-amber-400 to-fuchsia-500'}`} style={{ width: `${hud.styleMeter}%` }} />
+            <div className={`h-full transition-all ${hud.special ? 'bg-amber-300' : 'bg-gradient-to-r from-emerald-500 to-amber-400'}`} style={{ width: `${hud.styleMeter}%` }} />
           </div>
           <p className="text-[10px] text-muted-foreground">Drible variado e passe bonito enchem a barra. Cheia, ativa 8s turbinados: pontos x2, mais velocidade e chute forte. Repetir truque e ser desarmado esfria.</p>
         </div>
       )}
       <p className="text-xs font-semibold text-amber-300 min-h-4" aria-live="polite">{hud.message}</p>
       {showTutorial && (
-        <div className="rounded-2xl border border-cyan-500/40 bg-cyan-500/10 p-3 text-[11px] space-y-1.5">
+        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-[11px] space-y-1.5">
           <p className="font-black">🎓 Tutorial rápido (10s)</p>
           <p>⏸️ O tempo só corre depois do tutorial. ◀ MOVE conduz • ✨ SKILL desliza truque • varia o truque pra subir combo • na Rua, enche a barra e aperta ESPECIAL • Altinha: toca no ritmo sem deixar cair.</p>
           <div className="flex gap-1.5">
-            <button type="button" onClick={() => { setShowTutorial(false); try { window.localStorage.setItem('bnr_freestyle_tutorial_seen', '1'); } catch { /* segue */ } }} className="px-3 py-2.5 min-h-[44px] rounded-xl bg-cyan-500 text-white font-black cursor-pointer">Entendi, bora jogar</button>
+            <button type="button" onClick={() => { setShowTutorial(false); try { window.localStorage.setItem('bnr_freestyle_tutorial_seen', '1'); } catch { /* segue */ } }} className="px-3 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 text-emerald-950 font-black cursor-pointer">Entendi, bora jogar</button>
             <button type="button" onClick={() => setHaptics((v) => !v)} className="px-3 py-2 rounded-xl bg-secondary font-black cursor-pointer">{haptics ? '📳 Vibração ON' : '📴 Vibração OFF'}</button>
           </div>
         </div>
       )}
 
       <div className="relative select-none">
-        <canvas ref={canvasRef} width={560} height={400} role="img" style={{ aspectRatio: '560/400' }} className="w-full h-auto rounded-2xl border border-amber-400/40 touch-none" aria-label="Pista freestyle com cones e bonecos" />
+        <canvas ref={canvasRef} width={560} height={400} role="img" style={{ aspectRatio: '560/400' }} className="w-full h-auto rounded-3xl border border-amber-400/40 shadow-[0_18px_50px_rgba(0,0,0,.35)] touch-none" aria-label="Pista freestyle com cones e bonecos" />
         {/* MOVE: joystick esquerdo */}
         <div
           aria-label="Joystick mover"
@@ -518,7 +520,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         {((mode === 'altinha'
           ? [['left', '◀ Peito'], ['up', '▲ Pé'], ['down', '▼ Cabeça/Calcanhar'], ['right', '▶ Coxa']]
           : [['left', '◀ Pedalada'], ['up', '▲ Chapéu'], ['down', mode === 'x2' ? '▼ Tabela c/ parceiro' : '▼ Lambreta'], ['right', '▶ Corte']]) as [SkillDirection, string][]).map(([dir, label]) => (
-          <button key={dir} type="button" onClick={() => doSkill(dir, true)} className="py-2.5 rounded-xl bg-secondary text-[11px] font-bold cursor-pointer active:bg-amber-400 active:text-zinc-950">{label}</button>
+          <button key={dir} type="button" onClick={() => doSkill(dir, true)} className="min-h-12 py-2.5 px-1 rounded-2xl bg-secondary text-xs font-bold cursor-pointer active:bg-amber-400 active:text-zinc-950">{label}</button>
         ))}
       </div>
       <p className="text-[10px] text-muted-foreground">Esquerda conduz, direita faz o truque. Variar o truque sobe a Sequência da Resenha; repetir esfria. Teclado: setas movem, A/W/S/D fazem truque.</p>
@@ -536,10 +538,10 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           <div className="flex flex-wrap gap-1.5">
             <button type="button" onClick={() => { const next = run + 1; setRun(next); reset(mode, next); }} className="px-3 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-black cursor-pointer">Jogar de novo</button>
             {mode === 'torneio' && hud.score > opponent.targetScore && tournamentRound < 3 && (
-              <button type="button" onClick={() => { setTournamentRound(tournamentRound + 1); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-fuchsia-500 text-white text-xs font-black cursor-pointer">Próxima fase: {TOURNAMENT_ROUNDS[tournamentRound + 1]} →</button>
+              <button type="button" onClick={() => { setTournamentRound(tournamentRound + 1); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-black cursor-pointer">Próxima fase: {TOURNAMENT_ROUNDS[tournamentRound + 1]} →</button>
             )}
             {mode === 'torneio' && (hud.score <= opponent.targetScore || tournamentRound >= 3) && (
-              <button type="button" onClick={() => { setTournamentRound(0); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-fuchsia-500 text-white text-xs font-black cursor-pointer">Novo campeonato (oitavas)</button>
+              <button type="button" onClick={() => { setTournamentRound(0); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-black cursor-pointer">Novo campeonato (oitavas)</button>
             )}
             <a href={`https://wa.me/?text=${encodeURIComponent(replayShareText(custom.nickname, hud.score, hud.judge?.total ?? 0))}`} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-black">Compartilhar no WhatsApp</a>
           </div>
