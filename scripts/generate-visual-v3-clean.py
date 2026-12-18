@@ -125,7 +125,20 @@ def draw_body(frame, layer='body'):
         return im.resize((FW, FH), Image.LANCZOS)
     if layer.startswith('beard:'):
         style = layer.split(':')[1]; my = neck_y - 20
-        if style == 'cavanhaque':
+        if style == 'bigode':
+            line(d, [(cx - 15, my + 3), (cx, my - 2)], 7, fill=BEARD)
+            line(d, [(cx, my - 2), (cx + 15, my + 3)], 7, fill=BEARD)
+        elif style == 'costeletas':
+            for sgn in (-1, 1):
+                capsule(d, (cx + sgn * (HEADW / 2 - 6), neck_y - HEADH * .46), (cx + sgn * (HEADW / 2 - 8), neck_y - 16), 8, 7, BEARD)
+            d.arc([(cx - HEADW / 2 + 3) * S, (neck_y - HEADH + 14) * S, (cx + HEADW / 2 - 3) * S, (neck_y + 9) * S],
+                  30, 150, fill=BEARD, width=int(5 * S))
+        elif style == 'sombreada':
+            d.arc([(cx - HEADW / 2 + 3) * S, (neck_y - HEADH + 14) * S, (cx + HEADW / 2 - 3) * S, (neck_y + 9) * S],
+                  18, 162, fill=BEARD + (115,), width=int(13 * S))
+            line(d, [(cx - 13, my + 2), (cx, my - 1)], 4, fill=BEARD + (140,))
+            line(d, [(cx, my - 1), (cx + 13, my + 2)], 4, fill=BEARD + (140,))
+        elif style == 'cavanhaque':
             ell(d, [cx - 13, neck_y - 16, cx + 13, neck_y + 10], fill=BEARD)
             line(d, [(cx - 13, my + 2), (cx, my - 1)], 5, fill=BEARD)
             line(d, [(cx, my - 1), (cx + 13, my + 2)], 5, fill=BEARD)
@@ -239,32 +252,35 @@ def draw_hair(d, style, cx, neck_y):
         # recorta testa redesenhando arco inferior com pele? overlay: usa máscara via polígono de cabelo só no topo
         return
     if style == 'moicano':
-        poly(d, [(cx - 13, top + 16), (cx - 9, top - 26), (cx + 2, top - 34), (cx + 12, top - 24), (cx + 13, top + 16)], fill=HAIR)
+        poly(d, [(cx - 16, top + 12), (cx - 11, top - 24), (cx + 1, top - 34), (cx + 13, top - 22), (cx + 16, top + 12)], fill=HAIR)
         line(d, [(cx - 4, top - 28), (cx + 3, top + 8)], 4, fill=HAIR_HL)
         return
     if style == 'coque':
-        ell(d, [cx - HEADW / 2 - 2, top - 4, cx + HEADW / 2 + 2, top + HEADH * .4], fill=HAIR)
+        ell(d, [cx - HEADW / 2 - 2, top - 4, cx + HEADW / 2 + 2, top + HEADH * .33], fill=HAIR)
         ell(d, [cx - 14, top - 30, cx + 14, top - 2], fill=HAIR)
         d.arc([(cx - 10) * S, (top - 27) * S, (cx + 8) * S, (top - 8) * S], 200, 330, fill=HAIR_HL, width=3 * S)
         return
     if style == 'tranca':
-        ell(d, [cx - HEADW / 2 - 2, top - 5, cx + HEADW / 2 + 2, top + HEADH * .42], fill=HAIR)
+        ell(d, [cx - HEADW / 2 - 2, top - 5, cx + HEADW / 2 + 2, top + HEADH * .33], fill=HAIR)
         for i in range(5):  # trança lateral segmentada
             y = top + 22 + i * 17; x = cx + HEADW / 2 + 4 - (i % 2) * 5
             ell(d, [x - 8, y - 9, x + 8, y + 9], fill=HAIR)
         line(d, [(cx - 20, top + 2), (cx + 18, top - 2)], 3, fill=HAIR_HL)
         return
     if style == 'longo':
-        ell(d, [cx - HEADW / 2 - 8, top - 6, cx + HEADW / 2 + 8, neck_y + 34], fill=HAIR)
-        ell(d, [cx - HEADW / 2 + 3, top + HEADH * .3, cx + HEADW / 2 - 3, neck_y + 16], fill=(0, 0, 0, 0))
+        # Topo + painéis laterais caindo nos ombros; rosto e barba livres
+        # (elipse única virava capuz sobre o rosto — bug corrigido).
+        for sgn in (-1, 1):
+            capsule(d, (cx + sgn * (HEADW / 2 + 3), top + 14), (cx + sgn * (HEADW / 2 + 8), neck_y + 44), 19, 13, HAIR)
+            line(d, [(cx + sgn * (HEADW / 2 + 6), top + 22), (cx + sgn * (HEADW / 2 + 10), neck_y + 34)], 3, fill=HAIR_HL)
+        ell(d, [cx - HEADW / 2 - 4, top - 7, cx + HEADW / 2 + 4, top + HEADH * .34], fill=HAIR)
+        line(d, [(cx, top - 5), (cx, top + 12)], 3, fill=HAIR_HL)  # repartido no meio
         return
     if style == 'fade':
         ell(d, [cx - HEADW / 2 - 2, top - 8, cx + HEADW / 2 + 2, top + HEADH * .4], fill=HAIR)
         ell(d, [cx - HEADW / 2 + 5, top + HEADH * .2, cx + HEADW / 2 - 5, top + HEADH * .52], fill=(0, 0, 0, 0))
-        for sgn in (-1, 1):  # degradê lateral em faixas limpas
-            for i, a in enumerate((150, 100, 55)):
-                x0 = cx + sgn * (HEADW / 2 - 2 - i * 5)
-                line(d, [(x0, top + 16), (x0, top + 34)], 4, fill=HAIR + (a,))
+        d.arc([(cx - HEADW * .36) * S, (top - 5) * S, (cx + HEADW * .3) * S, (top + HEADH * .32) * S],
+              205, 325, fill=HAIR_HL, width=3 * S)
         return
     if style == 'platinado':
         draw_hair(d, 'cacheado', cx, neck_y)
@@ -297,6 +313,31 @@ def draw_hair(d, style, cx, neck_y):
         # risco na sobrancelha: falha limpa (pele) sobre a sobrancelha direita
         ey = neck_y - HEADH * .58
         line(d, [(cx + 12, ey - 14), (cx + 17, ey - 6)], 4, fill=SKIN)
+        return
+    if style == 'black power':
+        # Anel de cachos ao redor da cabeça; centro do rosto livre.
+        for i in range(13):
+            a = math.pi + i * math.pi / 12
+            x = cx + math.cos(a) * HEADW * .66; y = top + HEADH * .34 + math.sin(a) * HEADH * .58
+            r = 15 if i % 2 else 18
+            ell(d, [x - r, y - r * .85, x + r, y + r * .85], fill=HAIR)
+        d.arc([(cx - HEADW * .5) * S, (top - 16) * S, (cx + HEADW * .42) * S, (top + HEADH * .3) * S],
+              205, 325, fill=HAIR_HL, width=3 * S)
+        return
+    if style == 'topete':
+        ell(d, [cx - HEADW / 2 - 2, top - 4, cx + HEADW / 2 + 2, top + HEADH * .38], fill=HAIR)
+        poly(d, [(cx - 28, top + 14), (cx - 27, top - 2), (cx - 10, top - 15), (cx + 16, top - 14), (cx + 29, top - 2), (cx + 26, top + 12), (cx + 8, top + 6), (cx - 12, top + 8)], fill=HAIR)
+        line(d, [(cx - 18, top - 6), (cx + 16, top - 9)], 4, fill=HAIR_HL)
+        return
+    if style == 'raspado':
+        ell(d, [cx - HEADW / 2 - 1, top - 3, cx + HEADW / 2 + 1, top + HEADH * .3], fill=HAIR + (175,))
+        return
+    if style == 'franja':
+        ell(d, [cx - HEADW / 2 - 3, top - 6, cx + HEADW / 2 + 3, top + HEADH * .36], fill=HAIR)
+        rrect(d, [cx - HEADW / 2 + 1, top + 6, cx + HEADW / 2 - 1, top + 20], 7, fill=HAIR)
+        for i in range(5):
+            x = cx - 24 + i * 12
+            ell(d, [x - 7, top + 14, x + 7, top + 26], fill=HAIR)
         return
     # cacheado (padrão aprovado): cachos limpos, testa visível
     curls = [(-.42, .16, .30), (-.24, .02, .34), (-.02, -.04, .38), (.22, .02, .34),
@@ -438,15 +479,15 @@ def main():
     assets = {}
     assets['PLAYER_ATLAS_V3'] = atlas('body')
     assets['PLAYER_SHIRT_MASK_V3'] = atlas('shirtmask')
-    for bstyle in ['cheia', 'aparada', 'cavanhaque']:
+    for bstyle in ['cheia', 'aparada', 'cavanhaque', 'bigode', 'costeletas', 'sombreada']:
         assets[f'PLAYER_BEARD_{bstyle.upper()}_V3'] = atlas(f'beard:{bstyle}')
     for place in ['braco', 'pescoco', 'perna']:
         assets[f'PLAYER_TATTOO_{place.upper()}_V3'] = atlas(f'tattoo:{place}')
     assets['PLAYER_SHADE3D_V3'] = atlas('shade3d')
     for brow in ['1-esquerda', '1-direita', '2-esquerda', '2-direita', '1-cada-lado']:
         assets[f"PLAYER_BROW_{brow.upper().replace('-', '_')}_V3"] = atlas(f'brow:{brow}')
-    for style in ['curto', 'fade', 'cacheado', 'platinado', 'moicano', 'coque', 'tranca', 'tranca-nago', 'dread', 'mullet', 'risco', 'longo', 'careca']:
-        assets[f"PLAYER_HAIR_{style.upper().replace('-', '_')}_V3"] = atlas(f'hair:{style}')
+    for style in ['curto', 'fade', 'cacheado', 'platinado', 'moicano', 'coque', 'tranca', 'tranca-nago', 'dread', 'mullet', 'risco', 'longo', 'careca', 'black power', 'topete', 'raspado', 'franja']:
+        assets[f"PLAYER_HAIR_{style.upper().replace('-', '_').replace(' ', '_')}_V3"] = atlas(f'hair:{style}')
     for name, im in scenarios().items():
         assets['SCENARIO_' + name.upper().replace('-', '_') + '_V3'] = im
     lines = ['// Assets visuais v3 limpos (arte original, scripts/generate-visual-v3-clean.py).',

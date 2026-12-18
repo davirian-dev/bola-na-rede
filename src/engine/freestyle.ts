@@ -462,7 +462,7 @@ export function tournamentAdvance(round: number, playerScore: number, opponent: 
 export interface PlayerCustomization {
   skin: string; hairColor: string; hairStyle: string; beard: boolean; tattoo: string;
   tattooColor: string; tattooSize: 'pequena' | 'media' | 'grande'; tattooPlace: 'braco' | 'pescoco' | 'perna';
-  beardStyle: 'sem' | 'aparada' | 'cheia' | 'cavanhaque';
+  beardStyle: 'sem' | 'aparada' | 'cheia' | 'cavanhaque' | 'bigode' | 'costeletas' | 'sombreada';
   browSlit: 'sem' | '1-esquerda' | '1-direita' | '2-esquerda' | '2-direita' | '1-cada-lado';
   heightCm: number; body: 'leve' | 'atletico' | 'forte';
   shirtColor: string; shirtPattern: 'lisa' | 'listras' | 'faixa' | 'metade';
@@ -480,8 +480,8 @@ export const DEFAULT_CUSTOMIZATION: PlayerCustomization = {
 export const CUSTOM_OPTIONS = {
   skins: ['#5c3836', '#8d5524', '#c68642', '#e0ac69', '#f1c27d', '#ffdbac'],
   hairColors: ['#000000', '#3b2314', '#78350f', '#b45309', '#e5e7eb', '#2563eb', '#dc2626'],
-  hairStyles: ['curto', 'fade', 'cacheado', 'platinado', 'moicano', 'coque', 'tranca', 'tranca nagô', 'dread', 'mullet', 'risco na sobrancelha', 'longo', 'careca'],
-  beardStyles: ['sem', 'aparada', 'cheia', 'cavanhaque'] as const,
+  hairStyles: ['curto', 'fade', 'cacheado', 'platinado', 'moicano', 'coque', 'tranca', 'tranca nagô', 'dread', 'mullet', 'risco na sobrancelha', 'longo', 'careca', 'black power', 'topete', 'raspado', 'franja'],
+  beardStyles: ['sem', 'aparada', 'cheia', 'cavanhaque', 'bigode', 'costeletas', 'sombreada'] as const,
   browSlits: ['sem', '1-esquerda', '1-direita', '2-esquerda', '2-direita', '1-cada-lado'] as const,
   tattoos: ['nenhuma', 'tribal original', 'estrela', 'bola', 'faixa', 'raio', 'onda'],
   tattooColors: ['#1f2937', '#111827', '#2563eb', '#dc2626', '#7c3aed', '#059669'],

@@ -126,7 +126,7 @@ export function spriteScale(custom: PlayerCustomization): { x: number; y: number
   return { x: bodyX, y: heightY };
 }
 
-export const HAIR_STYLES_V3 = ['curto', 'fade', 'cacheado', 'platinado', 'moicano', 'coque', 'tranca', 'tranca nagô', 'dread', 'mullet', 'risco na sobrancelha', 'longo', 'careca'] as const;
+export const HAIR_STYLES_V3 = ['curto', 'fade', 'cacheado', 'platinado', 'moicano', 'coque', 'tranca', 'tranca nagô', 'dread', 'mullet', 'risco na sobrancelha', 'longo', 'careca', 'black power', 'topete', 'raspado', 'franja'] as const;
 export function hairStyleV3(style: string): string {
   return (HAIR_STYLES_V3 as readonly string[]).includes(style) ? style : 'cacheado';
 }
@@ -136,9 +136,11 @@ export function hairAssetKey(style: string): string {
     curto: 'CURTO', fade: 'FADE', cacheado: 'CACHEADO', platinado: 'PLATINADO', moicano: 'MOICANO',
     coque: 'COQUE', tranca: 'TRANCA', 'tranca nagô': 'TRANCA_NAGO', dread: 'DREAD', mullet: 'MULLET',
     'risco na sobrancelha': 'RISCO', longo: 'LONGO', careca: 'CARECA',
+    'black power': 'BLACK_POWER', topete: 'TOPETE', raspado: 'RASPADO', franja: 'FRANJA',
   };
   return map[hairStyleV3(style)] ?? 'CACHEADO';
 }
 export function beardAssetKey(style: string): string | null {
-  return style === 'cheia' ? 'CHEIA' : style === 'aparada' ? 'APARADA' : style === 'cavanhaque' ? 'CAVANHAQUE' : null;
+  const map: Record<string, string> = { cheia: 'CHEIA', aparada: 'APARADA', cavanhaque: 'CAVANHAQUE', bigode: 'BIGODE', costeletas: 'COSTELETAS', sombreada: 'SOMBREADA' };
+  return map[style] ?? null;
 }

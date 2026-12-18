@@ -49,6 +49,16 @@ describe('personagem v3 — frames/contato/hitbox', () => {
     expect(hairAssetKey('inexistente')).toBe('CACHEADO');
     expect(beardAssetKey('cavanhaque')).toBe('CAVANHAQUE');
     expect(beardAssetKey('sem')).toBeNull();
+    expect(hairAssetKey('longo')).toBe('LONGO');
+    expect(hairAssetKey('black power')).toBe('BLACK_POWER');
+    expect(hairAssetKey('topete')).toBe('TOPETE');
+    expect(hairAssetKey('raspado')).toBe('RASPADO');
+    expect(hairAssetKey('franja')).toBe('FRANJA');
+    expect(beardAssetKey('bigode')).toBe('BIGODE');
+    expect(beardAssetKey('costeletas')).toBe('COSTELETAS');
+    expect(beardAssetKey('sombreada')).toBe('SOMBREADA');
+    expect(sanitizeCustomization({ hairStyle: 'black power', beardStyle: 'bigode' } as never).hairStyle).toBe('black power');
+    expect(sanitizeCustomization({ hairStyle: 'franja', beardStyle: 'costeletas' } as never).beardStyle).toBe('costeletas');
   });
   it('save antigo de personalização migra sem quebrar', () => {
     const old = sanitizeCustomization({ beard: true, tattoo: 'braço tribal genérico' } as never);

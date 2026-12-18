@@ -731,7 +731,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
               </select></label>
             <label className="font-bold">Barba
               <select value={custom.beardStyle} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, beardStyle: e.target.value as PlayerCustomization['beardStyle'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
-                {CUSTOM_OPTIONS.beardStyles.map((t) => <option key={t} value={t}>{t === 'sem' ? 'Sem barba' : t === 'aparada' ? 'Barba aparada' : t === 'cheia' ? 'Barba cheia' : 'Cavanhaque'}</option>)}
+                {CUSTOM_OPTIONS.beardStyles.map((t) => <option key={t} value={t}>{({ sem: 'Sem barba', aparada: 'Barba aparada', cheia: 'Barba cheia', cavanhaque: 'Cavanhaque', bigode: 'Bigode', costeletas: 'Costeletas', sombreada: 'Barba sombreada' } as Record<string, string>)[t] ?? t}</option>)}
               </select></label>
             <label className="font-bold">Risco na sobrancelha
               <select value={custom.browSlit} onChange={(e) => onUpdateProfile?.({ customization: sanitizeCustomization({ ...custom, browSlit: e.target.value as PlayerCustomization['browSlit'] }) })} className="block w-full mt-1 bg-secondary rounded-lg px-2 py-2">
