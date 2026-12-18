@@ -21,3 +21,18 @@ CC0 = domínio público, uso comercial sem crédito obrigatório. Ao aplicar no 
 | Fonte display Anton nos títulos | Google Fonts (Anton) | OFL |
 
 Não aplicado nesta etapa (segue na biblioteca, sem renderizador 3D no jogo hoje): estádio/campo 3D, cidade/carro/casa RP, palmeiras, HDRI. Entram quando houver cena 3D (etapa C).
+
+## Etapa C (18/12/2026) — cena 3D /altinha-3d
+
+| Asset aplicado | Origem | Licença |
+|---|---|---|
+| Jogador 3D (embutido lazy em `src/lib/etapaCAssets.ts`, animações Idle/Kick/Wave/Run) | Quaternius Ultimate Modular Men (CasualCharacter) via Poly Pizza | CC0 |
+| Embaixadinha mocap (stall soccerball, FBX sem skin) | Mixamo (conta do Davi, Soccer Game Pack) | Termos Adobe/Mixamo: uso em projeto comercial permitido, sem redistribuir o asset bruto |
+| Bola, gol mini | 3DAssets.dev Football Soccer Club Grounds | CC0 |
+| Palmeira | Kenney Pirate Kit | CC0 |
+| Cone de treino | Kenney City Kit Roads | CC0 |
+| Renderizador 3D | three.js | MIT |
+
+Não aplicado ainda (segue na biblioteca): pack Anderson Rohr (21 FBX), restante do
+Soccer Game Pack Mixamo (54), estádio/cidade/casa 3D completos, HDRI. Entram nas
+próximas cenas 3D (retarget dedicado no Blender quando houver personagem final).

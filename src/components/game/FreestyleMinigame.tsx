@@ -477,6 +477,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         </select>
         <button type="button" onClick={() => setPercussion((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-secondary cursor-pointer">{percussion ? '🥁 Percussão ON' : '🥁 Percussão'}</button>
         <button type="button" aria-label="Estilo do personagem: chibi 3D, cartoon, v3 limpo ou boneco 3D Ultra" onClick={() => { const next = visualStyle === 'chibi' ? 'cartoon' : visualStyle === 'cartoon' ? 'v3' : visualStyle === 'v3' ? '3d' : 'chibi'; setVisualStyle(next); try { window.localStorage.setItem('bnr_visual_style', next); } catch { /* segue */ } }} className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${visualStyle !== 'v3' ? 'bg-amber-400 text-zinc-950' : 'bg-secondary'}`}>{visualStyle === 'chibi' ? '🧒 Chibi 3D ON' : visualStyle === 'cartoon' ? '🎨 Cartoon ON' : visualStyle === '3d' ? '🧊 Boneco 3D ON' : '🎨 Estilo: v3 limpo'}</button>
+        <a href="/altinha-3d" className="px-3 py-2.5 min-h-[44px] flex items-center rounded-xl text-[11px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">⚽ Altinha 3D</a>
         <select aria-label="Qualidade gráfica" value={qualitySetting} onChange={(e) => setGraphicsQuality(e.target.value as typeof qualitySetting)}
           className="ml-auto bg-secondary rounded-xl px-2 py-2.5 min-h-[44px] text-[11px] font-bold">
           {QUALITY_OPTIONS.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
