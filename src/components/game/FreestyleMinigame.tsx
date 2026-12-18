@@ -9,7 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import {
   CELEBRATIONS, FREESTYLE_TRICKS, FreestyleMode, FreestyleResult, SkillDirection,
-  SCENARIOS, ScenarioId, celebrationById, celebrationPose, celebrationShareText,
+  SCENARIOS, ScenarioId, celebrationById, celebrationPose,
   chainMultiplier, cpuBattleScore, dribbleBook, duelBonusForTrick, duelShotChance,
   finishDuel, finishFreestyle, generateTrack, judgeTrick, narrationLine,
   playerLook, scenarioById, styleRanking, trickForDirection, unlockedTricks,
@@ -43,6 +43,7 @@ interface Props {
 interface Hud {
   score: number; chain: number; time: number; progress: number;
   message: string; finished: boolean; shells: number; styleMeter: number; special: boolean; goals: number; cpuGoals: number;
+  judge?: ReturnType<typeof judgeFreestyleRun>;
 }
 
 export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', playerInitials = '10', shells = 0, bestScore = 0, celebrationId, playerName = 'Você', onSelectCelebration, customization, lifestyle = [], tournamentTitles = 0, lifeReputation = 0, careerRisk = 0, onUpdateProfile, onResult, onClose }: Props) {
@@ -81,8 +82,12 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
     trickUntil: 0, message: '', finished: false, reported: false,
     passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(),
   });
-  const skillStart = useRef<{ x: number; y: number; t: number } | null>(null);
-  const joyStart = useRef<{ x: number } | null>(null);
+  const skillStart = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
+  const joyStart = useRef<{ x: number; id: number } | null>(null);
+  const [joyKnob, setJoyKnob] = useState(0);
+  const paused = showTutorial || panel !== 'none' || showBook || showCelebrations;
+  const pausedRef = useRef(paused);
+  useEffect(() => { pausedRef.current = paused; }, [paused]);
 
   const reset = useCallback((nextMode: FreestyleMode, nextRun: number) => {
     gameRef.current = {
@@ -181,19 +186,40 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
+    let lastFrame = 0;
     let hudAt = 0;
+    let drawnOnce = false;
     const track = generateTrack(seed, 1);
+    const quality = resolveQuality(qualitySetting, {
+      hardwareConcurrency: navigator.hardwareConcurrency, deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+      devicePixelRatio: window.devicePixelRatio, screenWidth: window.innerWidth,
+    });
+    const scenario = scenarioById(scenarioId);
+    const celebration = celebrationById(celebrationId, shells);
+    // Backing pelo tamanho CSS real x qualidade (Básico leve, Ultra nítido).
+    const resize = () => {
+      const canvas = canvasRef.current; if (!canvas) return;
+      const cssW = canvas.clientWidth || 560;
+      const scale = Math.min(quality.dpr, window.devicePixelRatio || 1);
+      const bw = Math.max(280, Math.round(cssW * scale));
+      if (canvas.width !== bw) { canvas.width = bw; canvas.height = Math.round(bw * 400 / 560); }
+    };
+    resize();
+    const ro = typeof ResizeObserver !== 'undefined' && canvasRef.current ? new ResizeObserver(resize) : null;
+    if (ro && canvasRef.current) ro.observe(canvasRef.current);
     const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
       const canvas = canvasRef.current;
-      const ctx = canvas?.getContext('2d');
+      const ctx = canvas?.getContext('2d', { alpha: false });
       const g = gameRef.current;
+      // Pausa de verdade: tutorial/painel aberto ou aba oculta não gasta tempo nem bateria.
+      if ((pausedRef.current && drawnOnce) || document.hidden) { last = now; return; }
+      const interval = 1000 / (g.finished ? Math.min(quality.fpsCap, 15) : quality.fpsCap);
+      if (now - lastFrame < interval - 1) return;
+      lastFrame = now - ((now - lastFrame) % interval);
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (canvas && ctx) {
-        const quality = resolveQuality(qualitySetting, {
-          hardwareConcurrency: navigator.hardwareConcurrency, deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
-          screenWidth: window.innerWidth,
-        });
         if (!g.finished) {
           g.time -= dt;
           if (mode === 'rua') g.styleMeter = decayStyleMeter(g.styleMeter, dt, now < g.specialUntil);
@@ -203,7 +229,6 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
             if (g.ballY <= 0) { g.ballY = 0.4; g.ballVy = 0; g.chain = 0; g.message = 'A bola caiu — recomeça a sequência!'; }
             g.z = Math.min(1, g.tricks / 30);
           } else {
-            const scenario = scenarioById(scenarioId);
             g.x = Math.max(-1, Math.min(1, g.x + g.move * dt * 1.7 * scenario.grip));
             g.z += dt * (0.016 + Math.min(0.01, g.chain * 0.0012)) * scenario.speed * (mode === 'rua' && now < g.specialUntil ? 1.45 : 1);
             if (mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') {
@@ -277,29 +302,33 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
               : mode === 'batalha'
               ? result.wonBattle ? `Você venceu a batalha! ${g.score} x ${cpuScore} da CPU` : `CPU levou: ${cpuScore} x ${g.score}. Tenta variar os truques!`
               : finishedTrack ? 'Chegou no gol! +500 de chegada' : 'Fim da sessão — veja suas conchas';
-            setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message, finished: true, shells: result.shells, styleMeter: g.styleMeter, special: now < g.specialUntil, goals: g.goals, cpuGoals: g.cpuGoals });
+            setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message, finished: true, shells: result.shells, styleMeter: g.styleMeter, special: now < g.specialUntil, goals: g.goals, cpuGoals: g.cpuGoals, judge: judgeFreestyleRun({ tricks: g.tricks, distinct: g.distinct.size, categories: new Set([...g.distinct].map(trickCategory)).size, bestChain: g.bestChain, drops: g.hits }) });
             if (finishedTrack || result.wonBattle) celebrateAt.current = now;
             if (!g.reported) { g.reported = true; onResult(result); }
           }
         }
-        drawScene(ctx, canvas.width, canvas.height, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebrationById(celebrationId, shells), celebrateAt.current, quality.id, scenarioById(scenarioId), seed);
-        if (now - hudAt > 120 && !g.finished) {
+        ctx.setTransform(canvas.width / 560, 0, 0, canvas.width / 560, 0, 0);
+        drawScene(ctx, 560, 400, g, track, mode, custom.shirtColor || homeColor, String(custom.number || playerInitials), Math.round(quality.crowd * 24), now, celebration, celebrateAt.current, quality.id, scenario, seed);
+        drawnOnce = true;
+        if (now - hudAt > 200 && !g.finished) {
           hudAt = now;
           setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message || hud.message, finished: false, shells: 0, styleMeter: g.styleMeter, special: now < g.specialUntil, goals: g.goals, cpuGoals: g.cpuGoals });
         }
       }
-      raf = requestAnimationFrame(loop);
     };
     raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, run, seed, qualitySetting, homeColor, playerInitials, scenarioId]);
+  }, [mode, run, seed, qualitySetting, homeColor, playerInitials, scenarioId, celebrationId, shells, custom.shirtColor, custom.number]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      if (e.repeat && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const g = gameRef.current;
-      if (e.key === 'ArrowLeft') g.move = -1;
-      if (e.key === 'ArrowRight') g.move = 1;
+      if (e.key === 'ArrowLeft') { e.preventDefault(); g.move = -1; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); g.move = 1; }
       if (e.key === 'a' || e.key === 'A') doSkill('left');
       if (e.key === 'd' || e.key === 'D') doSkill('right');
       if (e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); doSkill('up'); }
@@ -376,31 +405,31 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       <div className="flex flex-wrap items-center gap-1.5">
         {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
+            className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
         {([['torneio', `🏆 Torneio${tournamentTitles ? ` (${tournamentTitles} título${tournamentTitles > 1 ? 's' : ''})` : ''}`], ['personalizar', '🎨 Personalizar'], ['vida', '🏠 Vida do jogador'], ['jornada', '🌱 Jornada'], ['casa', '🏡 Casa dos sonhos']] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setPanel((v) => v === id ? 'none' : id)}
-            className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${panel === id ? 'bg-fuchsia-500 text-white' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
+            className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${panel === id ? 'bg-fuchsia-500 text-white' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
-        <button type="button" onClick={() => setShowBook((v) => !v)} className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 cursor-pointer">
+        <button type="button" onClick={() => setShowBook((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 cursor-pointer">
           📖 Livro de Dribles ({unlocked.length}/{FREESTYLE_TRICKS.length})
         </button>
-        <button type="button" onClick={() => setShowCelebrations((v) => !v)} className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30 cursor-pointer">
+        <button type="button" onClick={() => setShowCelebrations((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-pink-500/15 text-pink-300 border border-pink-500/30 cursor-pointer">
           🎉 Comemoração: {celebrationById(celebrationId, shells).icon} {celebrationById(celebrationId, shells).name}
         </button>
         <select aria-label="Cenário" value={scenarioId} onChange={(e) => setScenarioId(e.target.value as ScenarioId)}
-          className="bg-emerald-500/15 text-emerald-200 border border-emerald-500/30 rounded-xl px-2 py-1.5 text-[11px] font-bold">
+          className="bg-emerald-500/15 text-emerald-200 border border-emerald-500/30 rounded-xl px-2 py-2.5 min-h-[44px] text-[11px] font-bold">
           {SCENARIOS.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
         </select>
-        <button type="button" onClick={() => setPercussion((v) => !v)} className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-secondary cursor-pointer">{percussion ? '🥁 Percussão ON' : '🥁 Percussão'}</button>
+        <button type="button" onClick={() => setPercussion((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-secondary cursor-pointer">{percussion ? '🥁 Percussão ON' : '🥁 Percussão'}</button>
         <select aria-label="Qualidade gráfica" value={qualitySetting} onChange={(e) => setGraphicsQuality(e.target.value as typeof qualitySetting)}
-          className="ml-auto bg-secondary rounded-xl px-2 py-1.5 text-[11px] font-bold">
+          className="ml-auto bg-secondary rounded-xl px-2 py-2.5 min-h-[44px] text-[11px] font-bold">
           {QUALITY_OPTIONS.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
         </select>
       </div>
 
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold" aria-live="polite">
-        <span>🏆 {hud.score} pts</span>
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold">
+        <span>🏆 {playerName}: {hud.score} pts</span>
         <span>🔥 Sequência {hud.chain} (x{chainMultiplier(hud.chain).toFixed(2).replace('.', ',')})</span>
         <span>⏱️ {Math.ceil(hud.time)}s</span>
         <span>🐚 {shells} conchas</span>
@@ -436,7 +465,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       {showTutorial && (
         <div className="rounded-2xl border border-cyan-500/40 bg-cyan-500/10 p-3 text-[11px] space-y-1.5">
           <p className="font-black">🎓 Tutorial rápido (10s)</p>
-          <p>◀ MOVE conduz • ✨ SKILL desliza truque • varia o truque pra subir combo • na Rua, enche a barra e aperta ESPECIAL • Altinha: toca no ritmo sem deixar cair.</p>
+          <p>⏸️ O tempo só corre depois do tutorial. ◀ MOVE conduz • ✨ SKILL desliza truque • varia o truque pra subir combo • na Rua, enche a barra e aperta ESPECIAL • Altinha: toca no ritmo sem deixar cair.</p>
           <div className="flex gap-1.5">
             <button type="button" onClick={() => setShowTutorial(false)} className="px-3 py-2 rounded-xl bg-cyan-500 text-white font-black cursor-pointer">Entendi, bora jogar</button>
             <button type="button" onClick={() => setHaptics((v) => !v)} className="px-3 py-2 rounded-xl bg-secondary font-black cursor-pointer">{haptics ? '📳 Vibração ON' : '📴 Vibração OFF'}</button>
@@ -445,27 +474,27 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
       )}
 
       <div className="relative select-none">
-        <canvas ref={canvasRef} width={560} height={400} className="w-full rounded-2xl border border-amber-400/40 touch-none" aria-label="Pista freestyle na praia com cones e bonecos" />
+        <canvas ref={canvasRef} width={560} height={400} role="img" style={{ aspectRatio: '560/400' }} className="w-full h-auto rounded-2xl border border-amber-400/40 touch-none" aria-label="Pista freestyle com cones e bonecos" />
         {/* MOVE: joystick esquerdo */}
         <div
           aria-label="Joystick mover"
           className="absolute bottom-3 left-3 w-24 h-24 rounded-full bg-black/35 border border-white/40 backdrop-blur-sm touch-none flex items-center justify-center text-white text-[10px] font-black"
-          onPointerDown={(e) => { joyStart.current = { x: e.clientX }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
-          onPointerMove={(e) => { if (joyStart.current) gameRef.current.move = Math.max(-1, Math.min(1, (e.clientX - joyStart.current.x) / 36)); }}
-          onPointerUp={() => { joyStart.current = null; gameRef.current.move = 0; }}
-          onPointerCancel={() => { joyStart.current = null; gameRef.current.move = 0; }}
-        >◀ MOVE ▶</div>
+          onPointerDown={(e) => { if (joyStart.current) return; joyStart.current = { x: e.clientX, id: e.pointerId }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
+          onPointerMove={(e) => { if (joyStart.current?.id !== e.pointerId) return; const raw = Math.max(-1, Math.min(1, (e.clientX - joyStart.current.x) / 36)); const v = Math.abs(raw) < 0.12 ? 0 : raw; gameRef.current.move = v; setJoyKnob(v); }}
+          onPointerUp={(e) => { if (joyStart.current?.id !== e.pointerId) return; joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); }}
+          onPointerCancel={() => { joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); }}
+        ><span className="relative block w-14 h-14 rounded-full border border-white/50"><span className="absolute top-1/2 left-1/2 w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/85 text-zinc-900 flex items-center justify-center" style={{ transform: `translate(calc(-50% + ${joyKnob * 20}px), -50%)` }}>◀▶</span></span><span className="absolute bottom-1">MOVE</span></div>
         {/* SKILL: gesto à direita */}
         <div
           aria-label="Área de gesto skill: deslize numa direção"
           className="absolute bottom-3 right-3 w-24 h-24 rounded-full bg-amber-400/25 border border-amber-300/70 backdrop-blur-sm touch-none flex items-center justify-center text-amber-100 text-[10px] font-black"
-          onPointerDown={(e) => { skillStart.current = { x: e.clientX, y: e.clientY, t: performance.now() }; }}
+          onPointerDown={(e) => { if (skillStart.current) return; skillStart.current = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
+          onPointerCancel={() => { skillStart.current = null; }}
           onPointerUp={(e) => {
-            const s = skillStart.current; skillStart.current = null;
-            if (!s) return;
+            const s = skillStart.current; if (!s || s.id !== e.pointerId) return; skillStart.current = null;
             const dx = e.clientX - s.x; const dy = e.clientY - s.y;
             const dist = Math.hypot(dx, dy);
-            if (dist < 9) { doSkill('up'); return; }
+            if (dist < 14) { if (mode === 'embaixadinha' || mode === 'altinha') doSkill('up'); return; }
             const fast = dist / Math.max(1, performance.now() - s.t) > 0.55;
             doSkill(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'), fast);
           }}
@@ -485,9 +514,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
         <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 space-y-2">
           <p className="text-sm font-black">Fim: {hud.score} pts • +{hud.shells} concha(s) 🐚</p>
           {mode === 'torneio' && <p className="text-xs font-bold">{tournamentMsg}</p>}
-          {(() => { const judge = judgeFreestyleRun({ tricks: gameRef.current.tricks, distinct: gameRef.current.distinct.size, categories: new Set([...gameRef.current.distinct].map(trickCategory)).size, bestChain: gameRef.current.bestChain, drops: gameRef.current.hits }); return (
-            <p className="text-[11px]">🧑‍⚖️ Juiz IA: dificuldade {judge.dificuldade} • controle {judge.controle} • originalidade {judge.originalidade} • execução {judge.execucao} = <b>{judge.total}/100</b> • 🎬 Replay câmera lenta pronto pra compartilhar</p>
-          ); })()}
+          {hud.judge && (<p className="text-[11px]">🧑‍⚖️ Juiz IA: dificuldade {hud.judge.dificuldade} • controle {hud.judge.controle} • originalidade {hud.judge.originalidade} • execução {hud.judge.execucao} = <b>{hud.judge.total}/100</b> • 🎬 Replay câmera lenta pronto pra compartilhar</p>)}
           <div className="text-[11px] space-y-0.5">
             <p className="font-bold">Ranking de estilo (CPU, não é online):</p>
             {ranking.map((r, i) => <p key={r.name} className={r.you ? 'text-amber-300 font-black' : ''}>{i + 1}. {r.name} — {r.score}</p>)}
@@ -501,7 +528,7 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
             {mode === 'torneio' && (hud.score <= opponent.targetScore || tournamentRound >= 3) && (
               <button type="button" onClick={() => { setTournamentRound(0); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-fuchsia-500 text-white text-xs font-black cursor-pointer">Novo campeonato (oitavas)</button>
             )}
-            <a href={`https://wa.me/?text=${encodeURIComponent(replayShareText(custom.nickname, hud.score, judgeFreestyleRun({ tricks: gameRef.current.tricks, distinct: gameRef.current.distinct.size, categories: new Set([...gameRef.current.distinct].map(trickCategory)).size, bestChain: gameRef.current.bestChain, drops: gameRef.current.hits }).total))}`} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-black">Compartilhar no WhatsApp</a>
+            <a href={`https://wa.me/?text=${encodeURIComponent(replayShareText(custom.nickname, hud.score, hud.judge?.total ?? 0))}`} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-black">Compartilhar no WhatsApp</a>
           </div>
         </div>
       )}
@@ -778,6 +805,15 @@ function drawScene(
   sky.addColorStop(0, scenario.sky); sky.addColorStop(1, '#fef3c7');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, w, h * 0.45);
   ctx.fillStyle = '#0ea5e9'; ctx.fillRect(0, h * 0.3, w, h * 0.15);
+  if (qualityId !== 'basico') {
+    ctx.fillStyle = 'rgba(255,255,255,.85)';
+    for (let i = 0; i < 5; i++) { const cx = ((i * 137 + now / 90) % (w + 90)) - 45; const cy = 26 + (i % 3) * 22;
+      ctx.beginPath(); ctx.ellipse(cx, cy, 34, 11, 0, 0, Math.PI * 2); ctx.ellipse(cx + 24, cy + 3, 24, 9, 0, 0, Math.PI * 2); ctx.fill(); }
+    // Casinhas da comunidade no morro (silhueta própria, janelas acesas)
+    for (let i = 0; i < 14; i++) { const bx = i * 42 + (i % 3) * 6; const bh = 26 + ((i * 29) % 34);
+      ctx.fillStyle = i % 2 ? 'rgba(120,53,15,.55)' : 'rgba(87,83,78,.55)'; ctx.fillRect(bx, h * 0.45 - bh, 34, bh);
+      ctx.fillStyle = 'rgba(253,224,71,.9)'; ctx.fillRect(bx + 6, h * 0.45 - bh + 8, 5, 6); ctx.fillRect(bx + 20, h * 0.45 - bh + 16, 5, 6); }
+  }
   ctx.fillStyle = 'rgba(255,255,255,.75)';
   for (let i = 0; i < Math.min(24, particles); i++) ctx.fillRect((i * 67 + now / 60) % w, h * 0.32 + (i % 4) * 7, 22, 2);
   // Farol listrado desenhado por nós
@@ -786,7 +822,7 @@ function drawScene(
   for (let i = 0; i < 3; i++) ctx.fillRect(w * 0.84, h * 0.08 + 14 + i * 28, 20, 12);
   ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(w * 0.84 + 10, h * 0.08 - 4, 7, 0, Math.PI * 2); ctx.fill();
   // Bandeirinhas verde-amarelas genéricas + torcida da comunidade
-  for (let row = 0; row < 2; row++) {
+  for (let row = 0; row < (qualityId === 'basico' ? 1 : 2); row++) {
     for (let i = 0; i < 18; i++) {
       ctx.fillStyle = i % 2 ? '#facc15' : '#16a34a';
       const bx = (i / 18) * w + (row ? 14 : 0); const by = 14 + row * 20 + Math.sin(i) * 3;
@@ -806,6 +842,10 @@ function drawScene(
   ctx.fillStyle = 'rgba(0,0,0,.14)';
   ctx.beginPath();
   ctx.moveTo(w * 0.38, h * 0.45); ctx.lineTo(w * 0.62, h * 0.45); ctx.lineTo(w * 0.96, h); ctx.lineTo(w * 0.04, h); ctx.closePath(); ctx.fill();
+  if (qualityId !== 'basico') { ctx.fillStyle = 'rgba(255,255,255,.07)';
+    for (let i = 0; i < 6; i++) { const y0 = h * (0.47 + i * 0.085); ctx.beginPath();
+      ctx.moveTo(w * (0.37 - i * 0.055), y0); ctx.lineTo(w * (0.63 + i * 0.055), y0);
+      ctx.lineTo(w * (0.66 + i * 0.055), y0 + h * 0.04); ctx.lineTo(w * (0.34 - i * 0.055), y0 + h * 0.04); ctx.closePath(); ctx.fill(); } }
   ctx.strokeStyle = scenario.line; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(w * 0.38, h * 0.45); ctx.lineTo(w * 0.04, h); ctx.moveTo(w * 0.62, h * 0.45); ctx.lineTo(w * 0.96, h); ctx.stroke();
 
@@ -818,6 +858,9 @@ function drawScene(
   const goal = project(0, 1);
   ctx.strokeStyle = '#fff'; ctx.lineWidth = Math.max(2, 5 * goal.scale + 1);
   ctx.strokeRect(goal.px - 70 * goal.scale - 18, goal.py - 52 * goal.scale - 12, 140 * goal.scale + 36, 52 * goal.scale + 12);
+  if (qualityId !== 'basico') { ctx.strokeStyle = 'rgba(255,255,255,.45)'; ctx.lineWidth = 1;
+    for (let i = 1; i < 8; i++) { const gx = goal.px - 70 * goal.scale - 18 + i * (140 * goal.scale + 36) / 8;
+      ctx.beginPath(); ctx.moveTo(gx, goal.py - 52 * goal.scale - 12); ctx.lineTo(gx, goal.py); ctx.stroke(); } }
   // Obstáculos
   for (const o of [...track].sort((a, b) => b.z - a.z)) {
     if (o.z < g.z - 0.02) continue;
@@ -871,16 +914,19 @@ function drawScene(
   const bob = Math.sin(now / 130) * 3 - (pose ? pose.jump : 0);
   // Sprite original gerado no PC do Davi (RX 6600): Ultra/Alto usa animação
   // em 8 frames; Básico mantém desenho leve em código.
+  let spriteDrawn = false;
   if ((qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
     const holder = window as unknown as { __bolaSprite?: HTMLImageElement };
     if (!holder.__bolaSprite) { holder.__bolaSprite = new Image(); holder.__bolaSprite.src = PLAYER_SPRITE_DATA_URI; }
     const sprite = holder.__bolaSprite;
     if (sprite.complete && sprite.naturalWidth > 0 && !celebrating) {
-      const frame = Math.floor(now / 110) % 8;
-      ctx.drawImage(sprite, frame * 128, 0, 128, 160, px - 52, py - 92 + bob, 104, 130);
+      const frame = Math.floor(now / 85) % 12;
+      ctx.drawImage(sprite, frame * 160, 0, 160, 200, px - 52, py - 96 + bob, 104, 130);
+      spriteDrawn = true;
     }
   }
   ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(px, py + 34, 34, 8, 0, 0, Math.PI * 2); ctx.fill();
+  if (!spriteDrawn) {
   ctx.strokeStyle = '#111827'; ctx.lineWidth = 9; ctx.lineCap = 'round';
   ctx.beginPath();
   ctx.moveTo(px - 8, py + 8); ctx.lineTo(px - 16, py + 34);
@@ -901,18 +947,33 @@ function drawScene(
     if (celebration) { ctx.font = '900 26px sans-serif'; ctx.textAlign = 'center'; ctx.fillText(celebration.icon, px, py - 96 + bob); }
   }
   ctx.restore();
+  }
   ctx.fillStyle = '#fff'; ctx.font = '900 22px sans-serif'; ctx.textAlign = 'center';
+  ctx.strokeStyle = 'rgba(0,0,0,.55)'; ctx.lineWidth = 4; ctx.strokeText(initials, px, py - 8 + bob);
   ctx.fillText(initials, px, py - 8 + bob);
-  const myLook = playerLook(seed, 0);
-  ctx.fillStyle = myLook.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = myLook.hair; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
+  if (!spriteDrawn) {
+    const myLook = playerLook(seed, 0);
+    ctx.fillStyle = myLook.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = myLook.hair; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
+    // Braços balançando na corrida
+    const swing = Math.sin(now / 130) * 10;
+    ctx.strokeStyle = homeColor; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(px - 22, py - 34 + bob); ctx.lineTo(px - 34, py - 6 + bob + swing);
+    ctx.moveTo(px + 22, py - 34 + bob); ctx.lineTo(px + 34, py - 6 + bob - swing); ctx.stroke();
+  }
   const ballLift = (mode === 'embaixadinha' || mode === 'altinha' ? g.ballY * 90 : tricking ? 26 : 0) * scenario.bounce;
   const bx = px + 30; const by = py + 30 - ballLift;
+  ctx.fillStyle = `rgba(0,0,0,${Math.max(0.08, 0.3 - ballLift / 300)})`;
+  ctx.beginPath(); ctx.ellipse(bx, py + 42, Math.max(6, 15 - ballLift / 9), 4, 0, 0, Math.PI * 2); ctx.fill();
+  if (g.chain >= 2 && qualityId !== 'basico') { for (let i = 1; i <= 4; i++) {
+    ctx.fillStyle = `rgba(245,158,11,${0.32 - i * 0.07})`;
+    ctx.beginPath(); ctx.arc(bx - i * 13, by + Math.sin(now / 90 - i) * 5, 9 - i, 0, Math.PI * 2); ctx.fill(); } }
   ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(bx, by, 13, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#111827';
   ctx.beginPath(); ctx.arc(bx, by, 5, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(bx - 8, by - 6, 3, 0, Math.PI * 2); ctx.arc(bx + 8, by + 5, 3, 0, Math.PI * 2); ctx.fill();
   // Iluminação/profundidade: brilho do sol, faixas do piso e vinheta suave
+  if (qualityId !== 'basico') {
   const glow = ctx.createRadialGradient(w * 0.82, h * 0.08, 8, w * 0.82, h * 0.08, 190);
   glow.addColorStop(0, 'rgba(255,240,180,.55)'); glow.addColorStop(1, 'rgba(255,240,180,0)');
   ctx.fillStyle = glow; ctx.fillRect(0, 0, w, h * 0.55);
@@ -921,6 +982,7 @@ function drawScene(
   const vignette = ctx.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, h * 0.95);
   vignette.addColorStop(0, 'rgba(0,0,0,0)'); vignette.addColorStop(1, 'rgba(0,0,0,.28)');
   ctx.fillStyle = vignette; ctx.fillRect(0, 0, w, h);
+  }
   if (g.chain >= 3) {
     ctx.fillStyle = '#f59e0b'; ctx.font = '900 20px sans-serif';
     ctx.fillText(`🔥 x${chainMultiplier(g.chain).toFixed(2).replace('.', ',')}`, w / 2, 30);

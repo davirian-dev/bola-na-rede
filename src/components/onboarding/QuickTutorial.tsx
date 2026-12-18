@@ -1,16 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { 
-  Sparkles, 
-  ChevronRight, 
-  ChevronLeft, 
-  X, 
-  Target, 
-  Dumbbell, 
-  ShieldCheck, 
-  Flame 
-} from 'lucide-react';
+import { ChevronRight, ChevronLeft, X } from 'lucide-react';
 
 interface QuickTutorialProps {
   forceOpen?: boolean;
@@ -19,28 +10,28 @@ interface QuickTutorialProps {
 
 const STEPS = [
   {
-    title: 'Bem-vindo ao Bola na Rede: Carreira!',
-    subtitle: 'Simulador autêntico do futebol brasileiro',
-    icon: '⚽',
-    text: 'Escolha entre Modo Jogador (do Sub-20 até se tornar lenda) ou Modo Treinador (da Série D até a glória na elite nacional).',
+    title: 'Da rua pra Europa!',
+    subtitle: 'Sua jornada começa criança, com um sonho',
+    icon: '🌱',
+    text: 'Você começa na rua, na quadra e no campo de terra. Passa na peneira, entra na base (Copinha/Sub-20), vira profissional e pode chegar à Europa e à seleção. Ou comanda o time como treinador, da Série D à elite.',
   },
   {
-    title: 'Treinos, Moral e Disputa pela Vaga',
-    subtitle: 'Sua rotina semanal define sua vaga de titular',
-    icon: '🏃‍♂️',
-    text: 'Todo jogador recém-chegado começa no banco de reservas. Treine forte, cuide da sua energia e aproveite as oportunidades nos minutos finais para virar titular e capitão!',
+    title: 'Um dedo decide o lance',
+    subtitle: 'Gesto simples, feito pro celular',
+    icon: '👆',
+    text: 'Arraste pra mirar e solte pra chutar ou passar. Deslize sem soltar pra tabelar com os companheiros até o gol. Toque sozinho não executa — e sempre tem botão alternativo se preferir.',
   },
   {
-    title: 'Minigames com Efeito Curva Realista',
-    subtitle: 'Você decide os lances cruciais da partida',
-    icon: '🎯',
-    text: 'Nos momentos de clímax, você assume o controle direto: escolha onde chutar na bola para dar efeito curva no New Star Soccer, desarmar atacantes ou fechar o gol como arqueiro!',
+    title: 'Freestyle, X1 e altinha',
+    subtitle: 'Criatividade vale mais que repetição',
+    icon: '🔥',
+    text: 'No Centro de Treinamento tem Circuito da Praia, X1, X2, Rua 4x4, campeonato de freestyle e altinha. Varie os truques pra subir o combo, desbloqueie dribles e comemorações com conchas.',
   },
   {
-    title: 'Dicas de Ouro para a Glória',
-    subtitle: 'Equipamentos e gestão de carreira',
-    icon: '👑',
-    text: 'Compre energéticos (NRG) no vestiário, equipe chuteiras de alta tração e cumpra as Missões Relâmpago para entrar no Modo On-Fire e subir no Ranking Geral!',
+    title: 'Do celular básico ao top',
+    subtitle: 'Qualidade você escolhe',
+    icon: '📱',
+    text: 'Em Qualidade, deixe Automático ou escolha Básico pra economizar bateria e Ultra pra ver tudo no máximo. Seu save fica guardado no aparelho — exporte no painel pra não perder a carreira.',
   },
 ];
 
@@ -89,7 +80,7 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
         {/* Botão fechar */}
         <button
           onClick={handleDismiss}
-          className="absolute top-4 right-4 p-1 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition"
+          className="absolute top-3 right-3 p-2.5 min-w-[44px] min-h-[44px] rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 transition"
           aria-label="Fechar tutorial"
         >
           <X className="w-5 h-5" />
@@ -130,18 +121,18 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
           {currentStep > 0 ? (
             <button
               onClick={handlePrev}
-              className="px-3 py-2 rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition flex items-center gap-1"
+              className="px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition flex items-center gap-1"
             >
               <ChevronLeft className="w-4 h-4" />
               Anterior
             </button>
           ) : (
-            <div />
+            <button onClick={handleDismiss} className="px-3 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-zinc-400 hover:text-zinc-200 transition">Pular</button>
           )}
 
           <button
             onClick={handleNext}
-            className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs shadow-md transition flex items-center gap-1.5 active:scale-95"
+            className="px-5 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs shadow-md transition flex items-center gap-1.5 active:scale-95"
           >
             {currentStep === STEPS.length - 1 ? 'Começar a Jogar!' : 'Próximo'}
             <ChevronRight className="w-4 h-4" />

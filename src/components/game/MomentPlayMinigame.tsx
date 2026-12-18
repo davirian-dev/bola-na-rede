@@ -428,16 +428,24 @@ export function MomentPlayMinigame({
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
     let raf = 0;
     let lastFrame = 0;
     let frames = 0;
     let fpsWindowStart = performance.now();
     const preset = resolveQuality(effectivePreset, {});
-    const dpr = Math.min(preset.dpr, window.devicePixelRatio || 1);
-    canvas.width = W * dpr;
-    canvas.height = H * dpr;
+    // Backing pelo tamanho CSS real: Ultra nítido sem renderizar 15x pixels à toa.
+    let scale = 1;
+    const resize = () => {
+      const cssW = canvas.clientWidth || W;
+      scale = (cssW / W) * Math.min(preset.dpr, window.devicePixelRatio || 1);
+      const bw = Math.max(280, Math.round(W * scale));
+      if (canvas.width !== bw) { canvas.width = bw; canvas.height = Math.round(bw * H / W); }
+    };
+    resize();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+    ro?.observe(canvas);
 
     const project = (x: number, y: number, z: number, distance: number) => {
       const progress = Math.min(1.15, z / Math.max(1, distance));
@@ -455,8 +463,9 @@ export function MomentPlayMinigame({
 
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
-      if (now - lastFrame < 1000 / preset.fpsCap) return;
-      lastFrame = now;
+      const interval = 1000 / preset.fpsCap;
+      if (now - lastFrame < interval - 1) return;
+      lastFrame = now - ((now - lastFrame) % interval);
       frames++;
       if (graphicsQuality === 'auto' && now - fpsWindowStart >= 2000) {
         const fps = (frames * 1000) / (now - fpsWindowStart);
@@ -466,16 +475,17 @@ export function MomentPlayMinigame({
           setEffectivePreset((cur) => downgradeQuality(cur));
         }
       }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
       const t = now / 1000;
       // Arquibancada + torcida (densidade pela qualidade)
       ctx.fillStyle = '#0b1220';
       ctx.fillRect(0, 0, W, 92);
       const crowdCount = Math.round(260 * preset.crowd);
+      const crowdColors = ['#f8fafc', homeColor, '#fbbf24', '#38bdf8'];
       for (let i = 0; i < crowdCount; i++) {
         const cx = (i * 37) % W;
         const cy = 8 + ((i * 53) % 76);
-        ctx.fillStyle = ['#f8fafc', homeColor, '#fbbf24', '#38bdf8'][i % 4];
+        ctx.fillStyle = crowdColors[i % 4];
         ctx.globalAlpha = 0.5;
         ctx.fillRect(cx, cy, 3, 3);
       }
@@ -669,14 +679,15 @@ export function MomentPlayMinigame({
       });
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
   }, [activeTypeId, def, effectivePreset, graphicsQuality, homeColor, awayColor, playMode, playerInitials, reducedMotion, swipe]);
 
   // -------------------------------------------------------------------------
   // Gestos
   // -------------------------------------------------------------------------
+  const dragRef = useRef<{ id: number; rect: DOMRect; moved: number; x: number; y: number } | null>(null);
   const canvasPoint = (e: React.PointerEvent) => {
-    const rect = canvasRef.current!.getBoundingClientRect();
+    const rect = dragRef.current?.rect ?? canvasRef.current!.getBoundingClientRect();
     return {
       x: ((e.clientX - rect.left) / rect.width) * W,
       y: ((e.clientY - rect.top) / rect.height) * H,
@@ -688,19 +699,21 @@ export function MomentPlayMinigame({
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (phase !== 'idle') return;
+    if (phase !== 'idle' || dragRef.current) return;
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
+    dragRef.current = { id: e.pointerId, rect: canvasRef.current!.getBoundingClientRect(), moved: 0, x: e.clientX, y: e.clientY };
     if (playMode === 'swipe') {
       stateRef.current.swipeActive = true;
       stateRef.current.swipePath = [{ x: 0, z: 0 }, swipeFieldPoint(e)];
       return;
     }
     const p = canvasPoint(e);
-    setAimX(Math.max(-1, Math.min(1, (p.x - W / 2) / 150)));
-    setAimY(Math.max(0, Math.min(1, (330 - p.y) / 260)));
+    stateRef.current.aimX = Math.max(-1, Math.min(1, (p.x - W / 2) / 150));
+    stateRef.current.aimY = Math.max(0, Math.min(1, (330 - p.y) / 260));
   };
   const onPointerMove = (e: React.PointerEvent) => {
-    if (phase !== 'idle') return;
+    if (phase !== 'idle' || dragRef.current?.id !== e.pointerId) return;
+    dragRef.current.moved = Math.max(dragRef.current.moved, Math.hypot(e.clientX - dragRef.current.x, e.clientY - dragRef.current.y));
     if (playMode === 'swipe') {
       if (!stateRef.current.swipeActive) return;
       const pt = swipeFieldPoint(e);
@@ -711,17 +724,26 @@ export function MomentPlayMinigame({
     }
     if (e.buttons !== 1) return;
     const p = canvasPoint(e);
-    setAimX(Math.max(-1, Math.min(1, (p.x - W / 2) / 150)));
-    setAimY(Math.max(0, Math.min(1, (330 - p.y) / 260)));
+    stateRef.current.aimX = Math.max(-1, Math.min(1, (p.x - W / 2) / 150));
+    stateRef.current.aimY = Math.max(0, Math.min(1, (330 - p.y) / 260));
   };
-  const onPointerUp = () => {
-    if (phase !== 'idle') return;
+  const onPointerCancel = () => {
+    dragRef.current = null;
+    stateRef.current.swipeActive = false;
+  };
+  const onPointerUp = (e: React.PointerEvent) => {
+    if (phase !== 'idle' || dragRef.current?.id !== e.pointerId) return;
+    const moved = dragRef.current.moved;
+    dragRef.current = null;
     if (playMode === 'swipe') {
       if (!stateRef.current.swipeActive) return;
       stateRef.current.swipeActive = false;
       finishSwipe(true);
       return;
     }
+    // Toque acidental não executa: precisa arrastar pra mirar (botão/teclado seguem valendo).
+    if (moved < 10) { setFeedback('Arraste pra mirar e solte pra executar — toque sozinho não chuta.'); return; }
+    setAimX(stateRef.current.aimX); setAimY(stateRef.current.aimY);
     execute();
   };
 
@@ -744,7 +766,7 @@ export function MomentPlayMinigame({
   };
 
   const chipClass = (active: boolean) =>
-    `px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition cursor-pointer min-h-[36px] ${
+    `px-2.5 py-1.5 rounded-full text-[11px] font-bold border transition cursor-pointer min-h-[44px] ${
       active
         ? 'bg-emerald-500 text-zinc-950 border-emerald-400'
         : 'bg-zinc-900 text-zinc-200 border-zinc-700 hover:border-emerald-500'
@@ -782,7 +804,7 @@ export function MomentPlayMinigame({
               setGraphicsQuality(next);
               setEffectivePreset(resolveQuality(next, deviceHints()).id);
             }}
-            className="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-[11px] min-h-[36px]"
+            className="bg-zinc-900 border border-zinc-700 rounded-lg px-2 py-1.5 text-[11px] min-h-[44px]"
           >
             {QUALITY_OPTIONS.map((q) => (
               <option key={q.id} value={q.id} title={q.hint}>
@@ -832,6 +854,7 @@ export function MomentPlayMinigame({
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onKeyDown={onKeyDown}
         className="w-full h-auto rounded-2xl border border-emerald-900 touch-none select-none focus:outline-none focus:ring-2 focus:ring-emerald-400"
         style={{ aspectRatio: `${W}/${H}` }}
