@@ -687,6 +687,12 @@ export interface ManagerCareerProfile {
   boardWarningWeek?: number;
   dismissed?: boolean;
   dismissedReason?: string;
+  deepTrainingFocus?: string;
+  deepTrainingWeek?: number;
+  deepTrainingRepeat?: number;
+  setPieceLevel?: number;
+  promotedYouth?: string[];
+  stadiumLevels?: Record<string, number>;
   careerRecords?: {
     derbyPlayed: number;
     derbyWins: number;

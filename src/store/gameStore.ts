@@ -177,6 +177,7 @@ interface GameStoreActions {
   }) => void;
   updateManagerTacticalFamiliarity: (delta: number) => void;
   updateManagerMorale: (delta: number) => void;
+  updateManagerDeep: (patch: Partial<ManagerCareerProfile>, budgetDelta?: number) => { success: boolean; message: string };
   setManagerGoldPlayStyle: (styleId: ManagerPlayStyleGoldId) => void;
 
   // Planos e Configurações de Partida
@@ -2199,6 +2200,22 @@ export const useGameStore = create<GameStore>()(
           },
           lastSavedAt: new Date().toISOString(),
         });
+      },
+
+      updateManagerDeep: (patch, budgetDelta = 0) => {
+        const state = get();
+        if (!state.managerProfile) return { success: false, message: 'Sem perfil de treinador.' };
+        const club = state.clubs[state.managerProfile.clubId];
+        if (budgetDelta < 0 && club && club.budget + budgetDelta < 0) return { success: false, message: 'Orçamento insuficiente pra essa obra.' };
+        set({
+          managerProfile: { ...state.managerProfile, ...patch },
+          clubs: club && budgetDelta !== 0
+            ? { ...state.clubs, [club.id]: { ...club, budget: Math.max(0, club.budget + budgetDelta) } }
+            : state.clubs,
+          lastSavedAt: new Date().toISOString(),
+        });
+        if (!state.isGuest) get().syncWithSupabase();
+        return { success: true, message: 'Salvo.' };
       },
 
       setManagerGoldPlayStyle: (styleId: ManagerPlayStyleGoldId) => {

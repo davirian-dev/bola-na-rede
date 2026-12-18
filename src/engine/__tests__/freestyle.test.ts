@@ -6,7 +6,7 @@ import {
   SCENARIOS, duelBonusForTrick, duelShotChance, finishDuel, narrationLine,
   playerLook, scenarioById, unlockedCelebrations, unlockedTricks,
   STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
-  ALTINHA_TOUCHES, HOUSE_TIERS, TRICK_CARDS, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, trickCardsForShells, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
+  ALTINHA_TOUCHES, HOUSE_TIERS, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, trickCardsForShells, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '../freestyle';
 
 describe('freestyle Circuito da Praia', () => {
@@ -162,6 +162,13 @@ describe('freestyle Circuito da Praia', () => {
     expect(TRICK_CARDS).toHaveLength(6);
     expect(trickCardsForShells(0)).toHaveLength(1);
     expect(trickCardsForShells(99)).toHaveLength(6);
+    expect(physicalDecline(25).pace).toBe(0);
+    expect(physicalDecline(37).pace).toBeLessThan(-5);
+    expect(retirementChance({ age: 38, overall: 70, injuries: 3, titles: 0 })).toBeGreaterThan(0.8);
+    expect(retirementChance({ age: 25, overall: 90, injuries: 0, titles: 3 })).toBeLessThan(0.05);
+    expect(retirementFarewell('Craque', 3, 120).nextChapter).toContain('lenda');
+    expect(managerRetirement(71, 25, 6).shouldRetire).toBe(true);
+    expect(regenerationProspect('s', 2027).potential).toBeGreaterThan(70);
   });
 
   it('ranking de estilo é local contra CPU nomeada', () => {

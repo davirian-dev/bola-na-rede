@@ -15,7 +15,7 @@ import {
   playerLook, scenarioById, styleRanking, trickForDirection, unlockedTricks,
   STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
   CUSTOM_OPTIONS, LIFESTYLE_ITEMS, PlayerCustomization, TOURNAMENT_ROUNDS,
-  ALTINHA_PARTNERS, CONTRACT_STAGES, TRICK_CARDS, trickCardsForShells, FAME_POSTS, HOUSE_SPOTS, HOUSE_TIERS, ORIGIN_PHASES, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, ageScaleForPhase, altinhaJudge, altinhaTouchForDirection, altinhaWind, careerRiskOutcome, judgeTournamentRun, originPhaseForShells, temptationAllowedForPhase, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
+  ALTINHA_PARTNERS, CONTRACT_STAGES, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, trickCardsForShells, FAME_POSTS, HOUSE_SPOTS, HOUSE_TIERS, ORIGIN_PHASES, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, ageScaleForPhase, altinhaJudge, altinhaTouchForDirection, altinhaWind, careerRiskOutcome, judgeTournamentRun, originPhaseForShells, temptationAllowedForPhase, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '@/engine/freestyle';
 import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 
@@ -541,6 +541,12 @@ export function FreestyleMinigame({ seed, attributes, homeColor = '#10b981', pla
               </div>
             );
           })}
+          <div className="rounded-xl bg-secondary p-2.5 space-y-1">
+            <p className="font-black">⏳ Tempo e aposentadoria</p>
+            <p>Envelhecimento por temporada: {physicalDecline(30).label} (30 anos), {physicalDecline(35).label.toLowerCase()} (35+). Chance de aposentar sobe com idade/lesão e cai com desempenho/título — hoje, aos 34 com 1 lesão: {Math.round(retirementChance({ age: 34, overall: 78, injuries: 1, titles: 1 }) * 100)}%.</p>
+            <p>{retirementFarewell(custom.nickname, tournamentTitles, 0).text} {retirementFarewell(custom.nickname, tournamentTitles, 0).nextChapter}</p>
+            <p>Treinador também aposenta: {managerRetirement(68, 22, tournamentTitles).legacy} Regeneração da base: {regenerationProspect(seed, 2026).name}, {regenerationProspect(seed, 2026).age} anos, potencial {regenerationProspect(seed, 2026).potential}.</p>
+          </div>
           <p className="text-muted-foreground">Infância é só pelada e sonho — tentação/crime só aparece da adolescência em diante, sem arma com criança. Peneira usa o juiz de variedade/execução; base liga Copinha/Sub-20 da carreira; contrato abre o topo.</p>
         </div>
       )}

@@ -708,3 +708,43 @@ export const TRICK_CARDS: TrickCard[] = [
 export function trickCardsForShells(shells: number): TrickCard[] {
   return TRICK_CARDS.filter((c) => shells >= c.unlockShells);
 }
+
+
+// ==============================================================================
+// TEMPO / APOSENTADORIA — envelhecimento por temporada, queda física,
+// despedida/homenagem, virar treinador/lenda e regeneração da base.
+// ==============================================================================
+export function physicalDecline(age: number): { pace: number; stamina: number; label: string } {
+  if (age < 28) return { pace: 0, stamina: 0, label: 'No auge físico' };
+  if (age < 32) return { pace: -2, stamina: -3, label: 'Experiência compensa o fôlego' };
+  if (age < 36) return { pace: -5, stamina: -7, label: 'Veterano: posicionamento é tudo' };
+  return { pace: -9, stamina: -12, label: 'Últimas temporadas: lenda em campo' };
+}
+export function retirementChance(params: { age: number; overall: number; injuries: number; titles: number }): number {
+  let chance = params.age >= 38 ? 0.85 : params.age >= 36 ? 0.55 : params.age >= 34 ? 0.3 : params.age >= 32 ? 0.12 : 0.02;
+  chance += Math.min(0.2, params.injuries * 0.04);
+  chance -= Math.min(0.15, Math.max(0, params.overall - 80) * 0.01);
+  chance -= Math.min(0.1, params.titles * 0.02);
+  return Math.max(0, Math.min(0.97, chance));
+}
+export function retirementFarewell(name: string, titles: number, goals: number): { title: string; text: string; nextChapter: string } {
+  return {
+    title: `Despedida de ${name} 👋`,
+    text: `Jogo de homenagem, torcida de pé, camisa emoldurada. ${titles} título(s) e ${goals} gol(s) na memória do bairro.`,
+    nextChapter: titles >= 2 || goals >= 100 ? 'Vira lenda jogável e pode virar treinador da base.' : 'Pode virar treinador, olheiro ou lenda da pelada.',
+  };
+}
+export function managerRetirement(age: number, seasons: number, titles: number): { shouldRetire: boolean; legacy: string } {
+  const shouldRetire = age >= 70 || (age >= 65 && seasons >= 20);
+  return { shouldRetire, legacy: titles >= 5 ? 'Legado de lenda dos bancos: nome no estádio.' : titles >= 1 ? 'Legado respeitado: prancheta guardada no museu do clube.' : 'Legado de quem formou gente e deixou a base pronta.' };
+}
+/** Regeneração: cada aposentadoria abre vaga pra novo talento da base. */
+export function regenerationProspect(seed: string, seasonYear: number) {
+  const rng = seededRng(`regen-${seed}-${seasonYear}`);
+  return {
+    name: ['Kayque', 'Enzo', 'Rian', 'Théo', 'Gael'][Math.floor(rng() * 5)] + ' da Base',
+    age: 15 + Math.floor(rng() * 4),
+    potential: Math.round(72 + rng() * 22),
+    note: 'Novo talento surge da comunidade pra ocupar o lugar da lenda.',
+  };
+}

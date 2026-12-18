@@ -49,6 +49,7 @@ import { TacticsBoard } from '@/components/game/TacticsBoard';
 import { ManagerRosterModal } from '@/components/manager/ManagerRosterModal';
 import { ManagerTacticsModal } from '@/components/manager/ManagerTacticsModal';
 import { ManagerTrainingModal } from '@/components/manager/ManagerTrainingModal';
+import { ManagerDeepModal } from '@/components/manager/ManagerDeepModal';
 import { ManagerTransferModal } from '@/components/manager/ManagerTransferModal';
 import { ManagerFinancesModal } from '@/components/manager/ManagerFinancesModal';
 import { ManagerCareerModal } from '@/components/manager/ManagerCareerModal';
@@ -201,6 +202,7 @@ export default function DashboardPage() {
   const [isManagerTransferMarketOpen, setIsManagerTransferMarketOpen] = useState(false);
   const [isManagerFinancesOpen, setIsManagerFinancesOpen] = useState(false);
   const [isManagerCareerOpen, setIsManagerCareerOpen] = useState(false);
+  const [isManagerDeepOpen, setIsManagerDeepOpen] = useState(false);
   const [isTacticalBoardOpen, setIsTacticalBoardOpen] = useState(false);
   const [isManagerSpeechOpen, setIsManagerSpeechOpen] = useState(false);
   const [isStadiumModalOpen, setIsStadiumModalOpen] = useState(false);
@@ -989,6 +991,15 @@ export default function DashboardPage() {
                       <span className="text-[10px] text-zinc-400">Ficha & Troféus</span>
                     </button>
                   </div>
+
+                  <button
+                    onClick={() => setIsManagerDeepOpen(true)}
+                    className="mt-2.5 w-full flex items-center justify-center gap-2 p-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 transition cursor-pointer"
+                  >
+                    <span className="text-xl">🧑‍🏫</span>
+                    <span className="text-xs font-black text-emerald-300">Treinador Completo</span>
+                    <span className="text-[10px] text-zinc-400">Treino semanal • Coletiva • Base/Olheiro • Estádio/CT</span>
+                  </button>
 
                   {/* Ações Especiais de Vestiário & Bola Oficial */}
                   <div className="pt-2 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2.5">
@@ -3422,6 +3433,11 @@ export default function DashboardPage() {
       <ManagerCareerModal
         isOpen={isManagerCareerOpen}
         onClose={() => setIsManagerCareerOpen(false)}
+      />
+
+      <ManagerDeepModal
+        isOpen={isManagerDeepOpen}
+        onClose={() => setIsManagerDeepOpen(false)}
       />
 
       {/* ============================================================ */}
