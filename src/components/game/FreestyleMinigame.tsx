@@ -26,6 +26,7 @@ import PaperDoll from '@/components/game/PaperDoll';
 import { chibiFrame, chibiPackForQuality } from '@/engine/chibiV4';
 import { ChibiCharacter, chibiImage, drawChibiSprite, ensureChibiAssets } from '@/components/game/ChibiCharacter';
 import { EquilibrioState, equilibrioVerdict, equilibrioZone, gearForShells, newEquilibrio, startPose, stepEquilibrio } from '@/engine/equilibrio';
+import { ensureEtapaBTextures, etapaBGroundTexture } from '@/lib/etapaBTextures';
 
 interface Props {
   seed: string;
@@ -99,7 +100,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const skillStart = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
   const joyStart = useRef<{ x: number; id: number } | null>(null);
   const [joyKnob, setJoyKnob] = useState(0);
-  useEffect(() => { if (qualitySetting !== 'basico' && qualitySetting !== 'equilibrado') ensureV3Assets(); }, [qualitySetting]);
+  useEffect(() => { if (qualitySetting !== 'basico' && qualitySetting !== 'equilibrado') { ensureV3Assets(); ensureEtapaBTextures(); } }, [qualitySetting]);
   // Chibi v4: pacote WebP só na qualidade que usa (Básico não baixa nada).
   useEffect(() => {
     if (visualStyle !== 'chibi' || typeof window === 'undefined') return;
@@ -935,8 +936,22 @@ function drawScene(
     ctx.fillStyle = i % 2 ? '#16a34a' : '#facc15';
     ctx.fillRect(8 + (i * 37) % (w - 24), h * 0.4 + 4 + (i % 3) * 9, 8, 7);
   }
-  // Areia + pista
+  // Areia + pista. Etapa B: textura real CC0 do chão (Alto/Ultra, lazy);
+  // Básico/Equilibrado seguem na cor chapada, sem baixar o chunk.
   ctx.fillStyle = scenario.ground; ctx.fillRect(0, h * 0.45, w, h * 0.55);
+  if (qualityId === 'alto' || qualityId === 'ultra') {
+    const groundTex = etapaBGroundTexture(scenario.id);
+    if (groundTex) {
+      const pattern = ctx.createPattern(groundTex, 'repeat');
+      if (pattern) {
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.fillStyle = pattern;
+        ctx.fillRect(0, h * 0.45, w, h * 0.55);
+        ctx.restore();
+      }
+    }
+  }
   if (qualityId !== 'basico') {
     for (const t of texturePoints(seed + scenario.id, qualityId === 'ultra' ? 240 : 120)) {
       const ty = h * 0.46 + t.y * h * 0.52; const spread = 0.24 + (ty / h - 0.45) * 1.15;

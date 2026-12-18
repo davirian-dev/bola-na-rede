@@ -20,6 +20,40 @@ class SoundEngine {
   private muted: boolean = false;
   private buffers = new Map<SampleName, AudioBuffer>();
   private loading = new Set<SampleName>();
+  // Etapa B: torcida real CC0 + jingle Kenney CC0, chunk lazy separado.
+  private etapaBBuffers = new Map<string, AudioBuffer>();
+  private etapaBLoading = new Set<string>();
+
+  private playEtapaB(name: 'torcida-real' | 'jingle', volume = 0.5): boolean {
+    if (this.muted) return true;
+    const ctx = this.initCtx();
+    if (!ctx) return true;
+    const buffer = this.etapaBBuffers.get(name);
+    if (!buffer) {
+      if (!this.etapaBLoading.has(name)) {
+        this.etapaBLoading.add(name);
+        import('./etapaBAssets')
+          .then(({ ETAPA_B_B64 }) => {
+            const bin = atob(ETAPA_B_B64[name]);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return ctx.decodeAudioData(bytes.buffer);
+          })
+          .then((decoded) => { this.etapaBBuffers.set(name, decoded); })
+          .catch(() => { /* fallback etapa A/sintetizado */ })
+          .finally(() => { this.etapaBLoading.delete(name); });
+      }
+      return false;
+    }
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
+      src.connect(gain); gain.connect(ctx.destination); src.start();
+      return true;
+    } catch { return false; }
+  }
 
   private loadSample(name: SampleName) {
     const ctx = this.initCtx();
@@ -195,6 +229,7 @@ class SoundEngine {
 
   // 4. Torcida Vibrando / Lance Perigoso
   public playCheer() {
+    if (this.playEtapaB('torcida-real', 0.5)) return;
     if (this.playSample('torcida', 0.45)) return;
     const ctx = this.initCtx();
     if (!ctx) return;
@@ -236,7 +271,7 @@ class SoundEngine {
   public playGoal() {
     if (this.muted) return;
     if (this.playSample('gol', 0.75)) {
-      setTimeout(() => { this.playSample('torcida', 0.4); }, 150);
+      setTimeout(() => { if (!this.playEtapaB('torcida-real', 0.45)) this.playSample('torcida', 0.4); }, 150);
       return;
     }
     this.playWhistle();
@@ -337,6 +372,7 @@ class SoundEngine {
 
   // 9. Som de Desbloqueio / Conquista
   public playUnlock() {
+    if (this.playEtapaB('jingle', 0.4)) return;
     if (this.playSample('ponto', 0.55)) return;
     const ctx = this.initCtx();
     if (!ctx) return;

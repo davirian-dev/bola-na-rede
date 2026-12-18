@@ -1,11 +1,19 @@
 import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
-import { Inter } from 'next/font/google';
+import { Anton, Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { PWARegistration } from '@/components/layout/PWARegistration';
 import { LgpdBanner } from '@/components/layout/LgpdBanner';
 import { PersistFailureBanner } from '@/components/layout/PersistFailureBanner';
+
+// Etapa B: fonte display esportiva OFL (Anton) nos títulos/.font-display.
+const anton = Anton({
+  subsets: ['latin'],
+  weight: '400',
+  variable: '--font-display',
+  display: 'swap',
+});
 
 const inter = Inter({
   subsets: ['latin'],
@@ -106,7 +114,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${inter.variable} font-sans antialiased bg-background text-foreground min-h-screen overflow-x-hidden selection:bg-emerald-500 selection:text-white`}
+        className={`${inter.variable} ${anton.variable} font-sans antialiased bg-background text-foreground min-h-screen overflow-x-hidden selection:bg-emerald-500 selection:text-white`}
       >
         <div className="profitize-aurora" aria-hidden="true" />
         <ThemeProvider
