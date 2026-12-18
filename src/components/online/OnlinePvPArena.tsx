@@ -511,7 +511,7 @@ export function OnlinePvPArena() {
               mode="match_clutch"
               matchInfo={{
                 minute: currentRound + 1,
-                oppClubName: currentOpponent.clubName,
+                oppClubName: currentOpponent.name,
                 currentScore: `${userScoreBoard.filter((b) => b === 'goal').length} x ${oppScoreBoard.filter((b) => b === 'goal').length}`,
               }}
               onScoreGoal={handleUserScoreGoal}

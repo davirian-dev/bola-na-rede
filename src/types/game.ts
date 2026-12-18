@@ -1403,6 +1403,7 @@ export interface CommunityPackItem {
 }
 
 export interface CustomUserMatchResult {
+  fixtureId?: string;
   homeScore: number;
   awayScore: number;
   scorers: {

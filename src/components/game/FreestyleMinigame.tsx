@@ -439,13 +439,14 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     }
     const ax = housePos.x * w; const ay = 40 + housePos.y * (h - 60);
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(ax, ay + 26, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
+    if (visualStyle === 'chibi') return;
     ctx.fillStyle = custom.shirtColor; ctx.fillRect(ax - 14, ay - 18, 28, 30);
     ctx.fillStyle = '#fff'; ctx.font = '900 13px sans-serif'; ctx.fillText(String(custom.number), ax, ay + 3);
     ctx.fillStyle = custom.skin; ctx.beginPath(); ctx.arc(ax, ay - 28, 11, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = custom.hairColor; ctx.beginPath(); ctx.arc(ax, ay - 34, 11, Math.PI, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#111827'; ctx.lineWidth = 6; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.moveTo(ax - 6, ay + 12); ctx.lineTo(ax - 10, ay + 26); ctx.moveTo(ax + 6, ay + 12); ctx.lineTo(ax + 10, ay + 26); ctx.stroke();
-  }, [panel, housePos, houseTier, custom]);
+  }, [panel, housePos, houseTier, custom, visualStyle]);
 
   const ranking = styleRanking(Math.max(bestScore, hud.score), seed);
   const unlocked = unlockedTricks(shells);

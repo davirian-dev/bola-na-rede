@@ -3304,7 +3304,7 @@ export const useGameStore = create<GameStore>()(
         }
 
         // 5. ENCONTRA A PARTIDA DO USUÁRIO E OUTROS JOGOS DA RODADA
-        const userMatch = (updatedPlayerProfile ? thisWeekFixtures.find((f) => 
+        const userMatch = (customUserMatchResult?.fixtureId ? thisWeekFixtures.find((f) => f.id === customUserMatchResult.fixtureId) : undefined) || (updatedPlayerProfile ? thisWeekFixtures.find((f) => 
           (f.homeClubId === updatedPlayerProfile?.clubId || f.awayClubId === updatedPlayerProfile?.clubId) &&
           (updatedPlayerProfile?.isYouthTeam ? f.isYouth || f.competition === 'sub_20' : !f.isYouth)
         ) : undefined) || (updatedManagerProfile ? thisWeekFixtures.find((f) => 

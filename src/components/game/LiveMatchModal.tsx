@@ -72,6 +72,7 @@ interface LiveMatchModalProps {
   homeClub: Club;
   awayClub: Club;
   onFinishMatch: (result: {
+    fixtureId: string;
     homeScore: number;
     awayScore: number;
     scorers: { playerId: string; minute: number; assistPlayerId?: string; playerName?: string; assistPlayerName?: string }[];
@@ -1255,6 +1256,7 @@ export function LiveMatchModal({
     }
 
     onFinishMatch({
+      fixtureId: fixture.id,
       homeScore,
       awayScore,
       scorers: scorers.map((sc) => ({
@@ -1288,9 +1290,9 @@ export function LiveMatchModal({
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
             {!isFinished && (
-              <span className="grid grid-cols-3 gap-1 flex-1 sm:flex sm:flex-none" role="group" aria-label="Modo da partida">
+              <span className="grid grid-cols-3 gap-1 basis-full sm:basis-auto sm:flex sm:flex-none" role="group" aria-label="Modo da partida">
                 {([
                   ['full', '▶ Inteira'],
                   ['moments', '⚡ Momentos'],
@@ -1498,7 +1500,7 @@ export function LiveMatchModal({
         )}
 
         {/* 3. Área Principal: Mini-campo 2D & Feed de Lances ou Minigame */}
-        <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 overflow-hidden min-h-[300px]">
+        <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 overflow-y-auto md:overflow-hidden min-h-0 pr-1">
           
           {/* Coluna da Esquerda: Mini-Campo 2D & Controles de Treinador */}
           <div className="md:col-span-2 flex flex-col gap-3 relative">

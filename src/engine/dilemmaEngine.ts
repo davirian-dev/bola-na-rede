@@ -27,15 +27,21 @@ export function evaluateDilemmaTrigger(
   const blockedIds = new Set(recentQueue.slice(-10));
 
   // Filtra candidatos disponíveis para o modo atual que não estejam na fila recente dos últimos 10
+  const europeRumorPlausible = currentMode === 'player' && !!state.playerProfile
+    && !state.playerProfile.isYouthTeam
+    && state.playerProfile.overall >= 72
+    && state.playerProfile.reputation >= 55
+    && state.currentWeek >= 8;
   let available = DILEMMAS_DATABASE.filter((d) => {
     if (d.forMode !== 'both' && d.forMode !== currentMode) return false;
     if (blockedIds.has(d.id)) return false;
+    if (d.id === 'p_press_transfer_rumors' && !europeRumorPlausible) return false;
     return true;
   });
 
   // Fallback de segurança se todos estiverem em cooldown
   if (available.length === 0) {
-    available = DILEMMAS_DATABASE.filter((d) => d.forMode === 'both' || d.forMode === currentMode);
+    available = DILEMMAS_DATABASE.filter((d) => (d.forMode === 'both' || d.forMode === currentMode) && (d.id !== 'p_press_transfer_rumors' || europeRumorPlausible));
   }
 
   if (available.length === 0) return null;

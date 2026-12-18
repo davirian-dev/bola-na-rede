@@ -130,7 +130,8 @@ export function simulateMatch(
   // Garante que o atleta do usuário esteja no time titular do seu clube se for sua partida
   const userProfile = userState?.playerProfile;
   const userClubId = userState?.userClubOverrideId || userProfile?.clubId;
-  if (userPlayerId && userProfile && (userClubId === homeClub.id || userClubId === awayClub.id)) {
+  const userEligibleForFixture = !!userState?.userClubOverrideId || Boolean(userProfile?.isYouthTeam) === isYouth;
+  if (userPlayerId && userProfile && userEligibleForFixture && (userClubId === homeClub.id || userClubId === awayClub.id)) {
     const isUserHome = userClubId === homeClub.id;
     const targetLineup = isUserHome ? homeLineup : awayLineup;
 
@@ -485,7 +486,7 @@ export function simulateWeekMatches(
 
     let result: MatchSimResult;
 
-    if (isUserMatch && customUserMatchResult) {
+    if (isUserMatch && customUserMatchResult && (!customUserMatchResult.fixtureId || customUserMatchResult.fixtureId === fixture.id)) {
       const isHome = fixture.homeClubId === userClubId;
       const myClub = isHome ? homeClub : awayClub;
       const oppClub = isHome ? awayClub : homeClub;

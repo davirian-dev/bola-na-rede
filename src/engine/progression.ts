@@ -211,7 +211,7 @@ export function progressPlayerAttributes(
   if (profile.isYouthTeam) {
     const matches = profile.stats.matchesPlayed;
     const avgRating = profile.stats.averageRating;
-    if (newOverall >= 60) {
+    if (matches >= 4 && newOverall >= 60) {
       promotedToSenior = true;
       promotionReason = `Seu nível técnico impressionou a comissão técnica (Overall atingiu ${newOverall})!`;
     } else if (matches >= 6 && avgRating >= 7.2) {
