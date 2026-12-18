@@ -47,3 +47,16 @@ próximas cenas 3D (retarget dedicado no Blender quando houver personagem final)
 
 Não aplicado ainda: restante do pack Anderson (18 animações), restante do Soccer
 Game Pack Mixamo, estádio/cidade/casa 3D completos, HDRI.
+
+## Etapa E (18/12/2026) — roda de altinha com 5 + cenário estádio/casa
+
+| Asset aplicado | Origem | Licença |
+|---|---|---|
+| 3 personagens da roda (Beach/Hoodie/Punk recoloridos, sem animações duplicadas, quantizados; embutidos lazy em `src/lib/etapaEAssets.ts`, import dinâmico só Alto/Ultra) | Quaternius Ultimate Modular Men via Poly Pizza | CC0 |
+| Arquibancada mini, refletor, placar, banco de reservas | 3DAssets.dev Football Soccer Club Grounds | CC0 |
+| Casinha de bairro (clonada 2x) | Kenney City Kit Suburban (building-type-h) | CC0 |
+| Clips da roda (embaixadinha/juggling) | Mixamo stall soccerball + Anderson Rohr, retarget da etapa D reusado | Termos Adobe/Mixamo e Anderson Rohr (ver etapa D) |
+
+Básico não baixa o chunk da etapa E (roda fica com a dupla da etapa D, sem
+sombra/cenário extra). Não aplicado ainda: restante do pack Anderson (18
+animações), restante do Soccer Game Pack Mixamo, estádio/cidade completos, HDRI.

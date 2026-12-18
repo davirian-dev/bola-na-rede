@@ -1,6 +1,6 @@
 'use client';
 
-// Altinha 3D (etapa C): cena 3D isolada e lazy — three + assets só baixam aqui.
+// Altinha 3D (etapas C/D/E): cena 3D isolada e lazy — three + assets só baixam aqui.
 // Básico não paga o peso no resto do jogo; qualidade escolhível na tela.
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -83,7 +83,7 @@ export default function Altinha3DPage() {
         </Link>
         <div>
           <h1 className="font-black text-lg leading-tight">Altinha 3D</h1>
-          <p className="text-xs text-zinc-400">Roda de embaixadinha na praia, com mocap de verdade</p>
+          <p className="text-xs text-zinc-400">Roda de altinha com 5 na praia, mocap de verdade</p>
         </div>
         <div className="ml-auto text-right">
           <p className="font-black text-xl leading-tight">{juggles}</p>
