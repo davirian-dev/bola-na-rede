@@ -305,7 +305,7 @@ export default function RankingPage() {
           {/* Pódio dos 3 Melhores do Mundo */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {latestAwards.worldBest.map((candidate) => {
-              const medalBadge = candidate.rank === 1 ? '🥇 BOLA DE OURO' : candidate.rank === 2 ? '🥈 BOLA DE PRATA' : '🥉 BOLA DE BRONZE';
+              const medalBadge = candidate.rank === 1 ? '🥇 MELHOR DO MUNDO' : candidate.rank === 2 ? '🥈 2º MELHOR DO MUNDO' : '🥉 3º MELHOR DO MUNDO';
               const cardBorder = candidate.rank === 1 ? 'border-amber-500/60 shadow-amber-500/10' : candidate.rank === 2 ? 'border-zinc-400/50' : 'border-amber-700/50';
 
               return (
