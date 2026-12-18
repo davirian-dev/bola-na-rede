@@ -102,6 +102,7 @@ import {
 } from '@/engine/careerStory';
 import type { DecisionPause, DecisionSimResult } from '@/types/game';
 import { generateWeeklyNews } from '@/engine/newsGenerator';
+import { checkRecordNews } from '@/engine/realRecords';
 import { processSeasonEnd } from '@/engine/seasonEnd';
 import { calculateCareerScore } from '@/engine/scoringEngine';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
@@ -3531,6 +3532,14 @@ export const useGameStore = create<GameStore>()(
           promoted ? updatedPlayerProfile?.name : undefined
         );
 
+        // 12b. NOTÍCIAS DE RECORDE REAL (aproximando/quebrado, 1x por marco)
+        const recordCheck = checkRecordNews({
+          ...state,
+          playerProfile: updatedPlayerProfile,
+          managerProfile: updatedManagerProfile,
+        });
+        for (const item of recordCheck.news) weeklyNews.unshift(item);
+
         if (streakResult.newsItem) {
           weeklyNews.unshift(streakResult.newsItem);
         }
@@ -3742,6 +3751,7 @@ export const useGameStore = create<GameStore>()(
           liveMatchSnapshot: undefined,
           recentDilemmaIds: updatedRecentDilemmas,
           recentNewsTemplates: updatedRecentTemplates,
+          recordNewsSeen: recordCheck.seenKeys,
           flashMissions: nextFlashMissions,
           completedFlashMissionsLastMatch: missionEval.updatedMissions.filter((m) => m.completed),
           onFireStreak: streakResult.updatedStreak,

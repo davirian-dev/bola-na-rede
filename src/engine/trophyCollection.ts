@@ -7,12 +7,14 @@
 
 import { GameState } from '@/types/game';
 import { packFor } from '@/engine/positionPacks';
+import { brokenRealRecords } from '@/engine/realRecords';
 
 export type TrophyCategory =
   | 'titulo'        // título de competição / acesso
   | 'premio'        // prêmio individual
   | 'time_do_ano'
   | 'freestyle'
+  | 'recorde'
   | 'x1';
 
 export interface CollectionItem {
@@ -60,6 +62,7 @@ export const CATEGORY_LABEL: Record<TrophyCategory, string> = {
   premio: 'Prêmios individuais',
   time_do_ano: 'Time do Ano',
   freestyle: 'Freestyle',
+  recorde: 'Recordes reais quebrados',
   x1: 'X1 / X2 / Panna / Rua',
 };
 
@@ -230,6 +233,17 @@ export function buildTrophyCollection(state: GameState): CollectionItem[] {
         category: 'freestyle', detail: `${fs.bestScore} pts · sequência x${fs.bestChain}`, count: 1,
       });
     }
+  }
+
+  // 7. Recordes reais do futebol quebrados pelo jogador
+  for (const c of brokenRealRecords(state)) {
+    items.push({
+      id: `recorde-real-${c.def.id}`,
+      name: `Recorde quebrado: ${c.def.label}`,
+      icon: c.def.icon, category: 'recorde',
+      detail: `${c.userValue} ${c.def.unit} — superou ${c.def.holder} (${c.def.target})`,
+      count: 1,
+    });
   }
 
   return items.sort((a, b) => (b.year || 0) - (a.year || 0) || a.name.localeCompare(b.name));

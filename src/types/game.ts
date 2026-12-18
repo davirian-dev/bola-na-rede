@@ -866,6 +866,7 @@ export type NewsCategory =
   | 'destaque' 
   | 'base' 
   | 'titulo'
+  | 'recorde'
   | 'entrevista';
 
 export interface ControversyOption {
@@ -1101,6 +1102,8 @@ export interface GameState {
   // Sistema Anti-Tédio: Fila de Memória Cooldown min 10 eventos
   recentDilemmaIds?: string[];
   recentNewsTemplates?: string[];
+  /** Marcos de recorde real já noticiados (aproximando/quebrado), 1x cada. */
+  recordNewsSeen?: string[];
   recentCommentaryIds?: string[];
   // Sistema de Injeção de Vício: Missões, Sequência, Reviravoltas e Rivalidade
   flashMissions?: FlashMission[];

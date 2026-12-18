@@ -7,6 +7,7 @@ import { useGameStore } from '@/store/gameStore';
 import { Trophy, Crown, Sparkles, X, Award, Shield, Star, Medal, Share2 } from 'lucide-react';
 import { AWARD_CATALOG, buildTrophyCollection, CATEGORY_LABEL, collectionTotal, trophyCollectionShareText, TrophyCategory } from '@/engine/trophyCollection';
 import { shareResultText } from '@/lib/shareResult';
+import { RealRecordsPanel } from '@/components/game/RealRecordsPanel';
 import { QUICK_PLAY_URL } from '@/lib/quickStart';
 
 interface TrophyRoomModalProps {
@@ -116,7 +117,7 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
     return clubId ? s.clubs[clubId] : undefined;
   });
 
-  const [activeTab, setActiveTab] = useState<'hall' | 'ranking' | 'formula'>('hall');
+  const [activeTab, setActiveTab] = useState<'hall' | 'ranking' | 'recordes' | 'formula'>('hall');
   const fullState = useGameStore((s) => s);
 
   if (!isOpen) return null;
@@ -217,6 +218,18 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
           >
             <Medal className="w-3.5 h-3.5" />
             <span>Ranking de Maiores Campeões</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('recordes')}
+            className={`py-2 px-4 rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'recordes'
+                ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
+                : 'text-zinc-400 hover:text-white'
+            }`}
+          >
+            <Crown className="w-3.5 h-3.5" />
+            <span>Recordes Reais</span>
           </button>
 
           <button
@@ -417,6 +430,8 @@ export const TrophyRoomModal: React.FC<TrophyRoomModalProps> = ({ isOpen, onClos
           )}
 
           {/* ABA 3: FÓRMULA OFICIAL DE PONTOS */}
+          {activeTab === 'recordes' && <RealRecordsPanel />}
+
           {activeTab === 'formula' && (
             <div className="p-5 rounded-2xl bg-zinc-900/60 border border-zinc-800 space-y-4 text-xs">
               <div>

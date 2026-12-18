@@ -47,6 +47,7 @@ export default function NoticiasPage() {
     { id: 'rodada', label: 'Rodada & Lances ⚽' },
     { id: 'base', label: 'Categorias de Base 🌟' },
     { id: 'titulo', label: 'Títulos & Taças 🏆' },
+    { id: 'recorde', label: 'Recordes Quebrados 📚' },
     { id: 'club', label: 'Bastidores & Mercado 💼' },
   ];
 
