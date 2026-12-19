@@ -87,6 +87,7 @@ import { evaluateRoleMerit, reviewUserRoles, ROLE_ICON, ROLE_LABEL, TeamRoleKind
 import { coachDevelopmentBonusChance, coachTrainingBonusChance } from '@/engine/coachImpact';
 import { resolveTeamRoles } from '@/engine/teamRoles';
 import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, evaluateFans, weeklyClubFinances } from '@/engine/managerEngine';
+import { arenaCareerReward, arenaDivisionForElo } from '@/engine/modosLoop';
 import { achievementStatsFromProfiles, effectiveTrainingBonus, evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
 import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
 import { nationalTeamRanking } from '@/engine/clubPowerRanking';
@@ -4326,11 +4327,9 @@ export const useGameStore = create<GameStore>()(
         const eloChange = Math.round(32 * (actual - expected));
         const newElo = Math.max(100, currentStats.elo + eloChange);
 
-        let division: OnlineStats['division'] = 'Bronze';
-        if (newElo >= 2000) division = 'Mestre';
-        else if (newElo >= 1500) division = 'Diamante';
-        else if (newElo >= 1000) division = 'Ouro';
-        else if (newElo >= 500) division = 'Prata';
+        const division: OnlineStats['division'] = arenaDivisionForElo(newElo);
+        const winStreak = result === 'win' ? (currentStats.winStreak || 0) + 1 : 0;
+        const bestWinStreak = Math.max(currentStats.bestWinStreak || 0, winStreak);
 
         const newHistory = [
           {
@@ -4345,17 +4344,38 @@ export const useGameStore = create<GameStore>()(
           ...(currentStats.matchHistory || []),
         ].slice(0, 20);
 
-        // Vitória paga, mas com teto semanal (Arena não é caixa eletrônico).
+        // Vitória alimenta a carreira nos dois modos, com teto semanal
+        // (Arena não é caixa eletrônico nem farm de confiança).
         const sameRewardWeek = currentStats.rewardWeek === state.currentWeek && currentStats.rewardSeasonYear === state.seasonYear;
         const rewardsThisWeek = sameRewardWeek ? (currentStats.rewardsThisWeek || 0) : 0;
-        const reward = result === 'win' && rewardsThisWeek < 3 ? 2500 : 0;
+        const careerReward = arenaCareerReward({
+          result,
+          mode: state.mode === 'manager' ? 'manager' : 'player',
+          rewardsThisWeek,
+          winStreak,
+        });
+        const reward = careerReward.money;
         if (result === 'win' && state.mode === 'player' && state.playerProfile) {
           set({
             playerProfile: {
               ...state.playerProfile,
               bankBalance: (state.playerProfile.bankBalance || 0) + reward,
-              morale: Math.min(100, state.playerProfile.morale + (reward > 0 ? 10 : 3)),
+              morale: Math.min(100, state.playerProfile.morale + careerReward.morale),
             },
+          });
+        }
+        if (result === 'win' && state.mode === 'manager' && state.managerProfile) {
+          const club = state.clubs[state.managerProfile.clubId];
+          set({
+            managerProfile: {
+              ...state.managerProfile,
+              boardConfidence: Math.min(100, (state.managerProfile.boardConfidence ?? 70) + careerReward.boardConfidence),
+              fansConfidence: Math.min(100, (state.managerProfile.fansConfidence ?? 70) + careerReward.fanApproval),
+              fanApproval: Math.min(100, (state.managerProfile.fanApproval ?? state.managerProfile.fansConfidence ?? 70) + careerReward.fanApproval),
+            },
+            clubs: club && reward > 0
+              ? { ...state.clubs, [club.id]: { ...club, budget: club.budget + reward } }
+              : state.clubs,
           });
         }
 
@@ -4368,7 +4388,9 @@ export const useGameStore = create<GameStore>()(
             draws: currentStats.draws + (result === 'draw' ? 1 : 0),
             rewardWeek: state.currentWeek,
             rewardSeasonYear: state.seasonYear,
-            rewardsThisWeek: rewardsThisWeek + (reward > 0 ? 1 : 0),
+            rewardsThisWeek: rewardsThisWeek + (careerReward.countedForCap ? 1 : 0),
+            winStreak,
+            bestWinStreak,
             matchHistory: newHistory,
           },
         });

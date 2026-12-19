@@ -30,6 +30,7 @@ import { ensureEtapaBTextures, etapaBGroundTexture } from '@/lib/etapaBTextures'
 import { sound } from '@/lib/soundEffects';
 import { haptic, HAPTIC } from '@/lib/haptics';
 import { shareResultText } from '@/lib/shareResult';
+import { freestyleDailyObjective } from '@/engine/modosLoop';
 
 interface Props {
   seed: string;
@@ -75,6 +76,12 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const [panel, setPanel] = useState<'none' | 'torneio' | 'personalizar' | 'vida' | 'jornada' | 'casa'>('none');
   const [tournamentRound, setTournamentRound] = useState(0);
   const [tournamentMsg, setTournamentMsg] = useState('');
+  const dailyObjective = freestyleDailyObjective((() => { const n = new Date(); return `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`; })());
+  const [dailyDone, setDailyDone] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const n = new Date();
+    return window.localStorage.getItem('bnr_freestyle_daily') === `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`;
+  });
   const [lifeMsg, setLifeMsg] = useState('');
   const [housePos, setHousePos] = useState({ x: 0.5, y: 0.55 });
   const [houseMsg, setHouseMsg] = useState('Anda pela casa com os botões e interage nos cômodos.');
@@ -358,6 +365,16 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
               : mode === 'batalha'
               ? result.wonBattle ? `Você venceu a batalha! ${g.score} x ${cpuScore} da CPU` : `CPU levou: ${cpuScore} x ${g.score}. Tenta variar os truques!`
               : finishedTrack ? 'Chegou no gol! +500 de chegada' : 'Fim da sessão — veja suas conchas';
+            const dailyHit = !dailyDone && mode === dailyObjective.mode && g.score >= dailyObjective.targetScore;
+            if (dailyHit) {
+              result.shells += dailyObjective.rewardShells;
+              g.message += ` 🎯 Objetivo do dia cumprido: +${dailyObjective.rewardShells} conchas!`;
+              try {
+                const n = new Date();
+                window.localStorage.setItem('bnr_freestyle_daily', `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`);
+              } catch { /* segue */ }
+              setDailyDone(true);
+            }
             setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message, finished: true, shells: result.shells, styleMeter: g.styleMeter, special: now < g.specialUntil, goals: g.goals, cpuGoals: g.cpuGoals, judge: judgeFreestyleRun({ tricks: g.tricks, distinct: g.distinct.size, categories: new Set([...g.distinct].map(trickCategory)).size, bestChain: g.bestChain, drops: g.hits }) });
             if (finishedTrack || result.wonBattle) celebrateAt.current = now;
             if (!g.reported) { g.reported = true; onResult(result); }
@@ -459,6 +476,15 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
 
   return (
     <div className="space-y-3">
+      <button
+        type="button"
+        onClick={() => { const id = dailyObjective.mode as FreestyleMode; setMode(id); reset(id, run); }}
+        className="w-full min-h-[44px] rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-left text-xs font-bold cursor-pointer"
+      >
+        {dailyDone
+          ? '✅ Objetivo do dia cumprido — volta amanhã pra outro'
+          : `🎯 Objetivo do dia: ${dailyObjective.targetScore.toLocaleString('pt-BR')} pts no ${dailyObjective.modeLabel} · +${dailyObjective.rewardShells} conchas (toca pra ir)`}
+      </button>
       <div className="bnr-scroll-row" aria-label="Modos freestyle (deslize para ver mais)">
         {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1'], ['equilibrio', '⚖️ Equilíbrio']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}

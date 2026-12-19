@@ -388,7 +388,7 @@ export function MomentPlayMinigame({
             stateRef.current.stageDeadline = performance.now() + stageTimeLimit(stage + 1) * 1000;
             stateRef.current.phase = 'idle';
             setPhase('idle');
-            setFeedback(`${result.label} Combo x${comboMultiplier(combo + 1).toFixed(1)} — próxima: ${MOMENT_TYPES[sequence[stage + 1]].label}.`);
+            setFeedback(`${result.label} Execução ${result.executionLabel.toLowerCase()} (${result.executionQuality}/100). Combo x${comboMultiplier(combo + 1).toFixed(1)} — próxima: ${MOMENT_TYPES[sequence[stage + 1]].label}.`);
             return;
           }
           setPoints(total);
@@ -397,7 +397,7 @@ export function MomentPlayMinigame({
         }
         stateRef.current.phase = 'result';
         setPhase('result');
-        setFeedback(`${result.label} (${result.points} pts)`);
+        setFeedback(`${result.label} Execução ${result.executionLabel.toLowerCase()} (${result.executionQuality}/100) · ${result.points} pts`);
         const playResult: MomentPlayResult = {
           success: result.success,
           goal: result.outcome === 'goal',

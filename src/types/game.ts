@@ -1399,6 +1399,8 @@ export interface OnlineStats {
   rewardWeek?: number;
   rewardSeasonYear?: number;
   rewardsThisWeek?: number;
+  winStreak?: number;
+  bestWinStreak?: number;
   matchHistory?: {
     id: string;
     opponentName: string;

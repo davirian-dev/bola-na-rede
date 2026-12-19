@@ -5,6 +5,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { AltinhaAction, AltinhaQuality } from '@/lib/altinha3dScene';
+import { altinhaDailyTarget, altinhaNextTier, altinhaTier } from '@/engine/modosLoop';
 
 const ACTIONS: { id: AltinhaAction; label: string }[] = [
   { id: 'embaixadinha', label: '⚽ Altinha' },
@@ -30,6 +31,11 @@ export default function Altinha3DPage() {
   const [juggles, setJuggles] = useState(0);
   const [best, setBest] = useState(() => (typeof window === 'undefined' ? 0 : Number(window.localStorage.getItem('bnr_altinha3d_best') || 0)));
   const [ready, setReady] = useState(false);
+  const [dailyDone, setDailyDone] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const now = new Date();
+    return window.localStorage.getItem('bnr_altinha3d_daily') === `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+  });
   const [error, setError] = useState(false);
 
   useEffect(() => {
@@ -44,6 +50,15 @@ export default function Altinha3DPage() {
               const nb = Math.max(b, next);
               window.localStorage.setItem('bnr_altinha3d_best', String(nb));
               return nb;
+            });
+            const now = new Date();
+            const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+            setBest((b) => {
+              if (next >= altinhaDailyTarget(key, b)) {
+                window.localStorage.setItem('bnr_altinha3d_daily', key);
+                setDailyDone(true);
+              }
+              return b;
             });
             return next;
           });
@@ -103,6 +118,38 @@ export default function Altinha3DPage() {
             Teu aparelho não abriu o 3D. O resto do jogo segue normal.
           </p>
         )}
+      </div>
+
+      <div className="px-4 pt-3">
+        {(() => {
+          const now = new Date();
+          const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
+          const target = altinhaDailyTarget(key, best);
+          const tier = altinhaTier(best);
+          const nextTier = altinhaNextTier(best);
+          return (
+            <div className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                <span>{dailyDone ? '✅ Meta do dia cumprida' : `🎯 Meta do dia: ${target} toques`}</span>
+                <span className="text-amber-300">{tier.label}{nextTier ? ` · próximo nível aos ${nextTier.min}` : ''}</span>
+              </div>
+              <div className="h-2 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={Math.min(juggles, target)} aria-valuemax={target}>
+                <div className="h-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, (juggles / target) * 100)}%` }} />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const text = `⚽ Fiz ${Math.max(juggles, best)} toques na Altinha 3D do Bola na Rede (recorde ${best})! Tenta bater: https://bolanarede.davirian.live/altinha-3d`;
+                  if (navigator.share) { void navigator.share({ text }).catch(() => undefined); }
+                  else { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); }
+                }}
+                className="min-h-[44px] w-full rounded-xl bg-emerald-500 text-emerald-950 font-black text-sm cursor-pointer"
+              >
+                Compartilhar meu recorde
+              </button>
+            </div>
+          );
+        })()}
       </div>
 
       <div className="px-4 pb-5 pt-3 space-y-3">

@@ -3240,7 +3240,7 @@ export default function DashboardPage() {
             {!isFirstPlay && (
             <div className="flex flex-wrap items-center gap-1.5">
                 {[
-                  { id: 'arena2d', label: '🏟️ Arena 2D' },
+                  { id: 'arena2d', label: '🎯 Treino de chute' },
                   { id: 'penalty', label: '🎯 Pênalti' },
                   { id: 'free_kick', label: '🎯 Falta' },
                   { id: 'long_shot', label: '💥 Bomba 26m' },
@@ -3291,7 +3291,7 @@ export default function DashboardPage() {
               <div className="flex justify-center">
                 <PhaserPitchMinigame
                   mode="training"
-                  title="Treino Arena 2D (Phaser 3)"
+                  title="Treino de chute"
                   onGoal={(viaPass) =>
                     handleTrainingResult({
                       goalsScored: viaPass ? 0 : 1,

@@ -25,6 +25,7 @@ import {
   type LegendSquad,
   type LegendTournament,
 } from '@/engine/legendsMode';
+import { legendsDivisionForTitles, legendsTitlesToNextDivision } from '@/engine/modosLoop';
 
 const STORAGE_KEY = 'bnr_legends_mode_v1';
 const ROUND_LABEL = { quartas: 'Quartas de final', semi: 'Semifinal', final: 'Final' } as const;
@@ -94,11 +95,19 @@ export default function LendasPage() {
     () => dreamTeamSquad({ unlockedIds, formation: state.formation, picks: state.picks || undefined }),
     [unlockedIds, state.formation, state.picks],
   );
+  const division = legendsDivisionForTitles(state.titles);
+  const titlesToNext = legendsTitlesToNextDivision(state.titles);
   const squads = useMemo(() => {
     const map = new Map<string, LegendSquad>([[dream.id, dream]]);
-    for (const def of LEGEND_TEAMS) map.set(def.id, legendTeamSquad(def));
+    for (const def of LEGEND_TEAMS) {
+      const squad = legendTeamSquad(def);
+      // Escada: cada divisão deixa os gigantes mais fortes de verdade.
+      map.set(def.id, division.opponentBoost > 0
+        ? { ...squad, attack: squad.attack + division.opponentBoost, defense: squad.defense + division.opponentBoost, strength: Number((squad.strength + division.opponentBoost).toFixed(1)) }
+        : squad);
+    }
     return map;
-  }, [dream]);
+  }, [dream, division.opponentBoost]);
 
   const guests = dream.players.filter((p) => p.guest).length;
   const coords = pitchCoords(state.formation);
@@ -157,11 +166,14 @@ export default function LendasPage() {
               Time dos sonhos com tuas cartas desbloqueadas ({unlockedIds.length}/{LEGEND_CARDS.length})
               contra os maiores times da história. Separado da carreira: aqui a lenda joga de verdade.
             </p>
-            {state.titles > 0 && (
-              <p className="text-xs font-bold text-amber-300">
-                🏆 {state.titles} {state.titles === 1 ? 'título' : 'títulos'} do torneio neste aparelho
-              </p>
-            )}
+            <p className="text-xs font-bold text-amber-300">
+              🪜 {division.label}
+              {division.opponentBoost > 0 ? ` · gigantes +${String(division.opponentBoost).replace('.', ',')} de força` : ''}
+              {titlesToNext !== null
+                ? ` · ${titlesToNext === 1 ? 'falta 1 título' : `faltam ${titlesToNext} títulos`} pra subir de divisão`
+                : ' · topo da escada'}
+              {state.titles > 0 ? ` · 🏆 ${state.titles} título${state.titles > 1 ? 's' : ''} neste aparelho` : ''}
+            </p>
           </header>
 
           {/* Prancheta */}

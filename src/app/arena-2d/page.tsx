@@ -30,7 +30,7 @@ export default function Arena2DPage() {
         >
           ← Voltar ao Jogo
         </Link>
-        <span className="font-bold uppercase tracking-wider text-emerald-400">Phaser 3 • Arena 2D</span>
+        <span className="font-bold uppercase tracking-wider text-emerald-400">Treino de chute</span>
       </div>
 
       {/* Seletor de Liga para Simular Dificuldade Dinâmica (OVR × Liga) */}
@@ -65,7 +65,7 @@ export default function Arena2DPage() {
       <PhaserPitchMinigame
         mode="free"
         divisionOverride={divisionOverride}
-        title="Bola na Rede — Arena 2D"
+        title="Treino de chute — Bola na Rede"
       />
     </main>
   );

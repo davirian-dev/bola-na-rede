@@ -255,6 +255,16 @@ export function checkManagerBuy(params: {
     return { ok: false, message: `Elenco no teto de ${MAX_SQUAD_SIZE} atletas. Venda alguém antes de contratar.` };
   }
   const wageCap = Math.max(8000, Math.round((buyer.wageBudget || 0) * 0.3));
+  // Folha total: a tela de finanças mostrava o teto, mas a compra ignorava.
+  // Fair-play interno: folha projetada não passa de 115% do orçamento salarial.
+  const currentWageBill = (buyer.roster || []).reduce((acc, p) => acc + (p.wage || 0), 0);
+  const wageBillCap = Math.round((buyer.wageBudget || 0) * 1.15);
+  if (wageBillCap > 0 && currentWageBill + player.wage > wageBillCap) {
+    return {
+      ok: false,
+      message: `Folha salarial estourada: R$ ${(currentWageBill + player.wage).toLocaleString('pt-BR')}/semana passaria do teto de R$ ${wageBillCap.toLocaleString('pt-BR')} da diretoria. Venda ou empreste alguém antes.`,
+    };
+  }
   if (player.wage > wageCap) {
     return {
       ok: false,

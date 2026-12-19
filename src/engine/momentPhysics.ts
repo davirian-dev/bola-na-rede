@@ -167,6 +167,10 @@ export interface MomentResult {
   speedAtImpact: number;
   keeperDiveX: number;
   seed: string;
+  /** Qualidade da execução 0–100 (mira + potência), independente do resultado:
+   *  chute perfeito pode ser defendido, chute torto pode entrar. */
+  executionQuality: number;
+  executionLabel: 'Perfeita' | 'Boa' | 'Regular' | 'Torta';
 }
 
 const OUTCOME_LABELS: Record<MomentOutcome, string> = {
@@ -369,6 +373,14 @@ export function resolveMoment(input: MomentInput): MomentResult {
   }
   trajectory.push({ ...impact, t });
 
+  // Sensação do lance: o jogador lê na hora se executou bem, mesmo quando o
+  // goleiro salva ou a bola entra no sufoco. Erro de mira pequeno + potência
+  // na zona ideal (0,65–0,95) = execução perfeita.
+  const aimError = Math.hypot(errX, errY);
+  const powerPenalty = power > 0.95 ? (power - 0.95) * 160 : power < 0.55 ? (0.55 - power) * 120 : 0;
+  const executionQuality = Math.max(0, Math.min(100, Math.round(100 - aimError * 55 - powerPenalty)));
+  const executionLabel = executionQuality >= 85 ? 'Perfeita' : executionQuality >= 65 ? 'Boa' : executionQuality >= 40 ? 'Regular' : 'Torta';
+
   const success = outcome === 'goal' || outcome === 'received' || outcome === 'received_hard';
   const clean = outcome === 'goal' || outcome === 'received';
   const points = success ? Math.round(def.points * (clean ? 1 : 0.7)) : outcome === 'post' ? 60 : 0;
@@ -387,6 +399,8 @@ export function resolveMoment(input: MomentInput): MomentResult {
     speedAtImpact,
     keeperDiveX,
     seed,
+    executionQuality,
+    executionLabel,
   };
 }
 
