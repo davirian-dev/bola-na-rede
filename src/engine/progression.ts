@@ -135,7 +135,7 @@ export function applyMissionXp(
     ...profile,
     attributes: attrs,
     trainingProgress: progress,
-    overall: calculateOverall(profile.position, attrs),
+    overall: calculateOverall(profile.position, attrs, profile.reputation),
   };
 }
 
@@ -228,7 +228,7 @@ export function progressPlayerAttributes(
     }
   }
 
-  const newOverall = calculateOverall(profile.position, attrs);
+  const newOverall = calculateOverall(profile.position, attrs, profile.reputation);
 
   // Energia tem custo de verdade (antes só subia e travava em 100:
   // energético/descanso eram inúteis). Treino+ jogo cansa; descanso recupera.

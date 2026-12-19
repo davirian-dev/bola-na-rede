@@ -93,3 +93,8 @@ export function isUserNationalFixture(fixture: Fixture, profile?: PlayerCareerPr
   if (!profile.nationalTeam?.isCurrentlyCalledUp) return false;
   return fixture.homeClubId === BRAZIL_NATIONAL_TEAM_ID || fixture.awayClubId === BRAZIL_NATIONAL_TEAM_ID;
 }
+
+// Seleção dinâmica (sync/cota/entrosamento) vive em @/lib/ovrModel p/
+// evitar ciclo com clubPowerRanking; reexportado aqui p/ quem já importava.
+export { nationalTeamChemistry, selectNationalSquad, syncNationalSquad } from '@/lib/ovrModel';
+export type { SyncedNationalSquad } from '@/lib/ovrModel';

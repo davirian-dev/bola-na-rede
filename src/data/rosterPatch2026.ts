@@ -3,6 +3,7 @@
 // Atualização Oficial de Elencos 2026 - Neymar Jr no Santos e Transferências Oficiais
 // ==============================================================================
 
+import { calibrateAttributes } from '@/lib/ovrModel';
 import { Club, Player, Position, PlayerAttributes } from '@/types/game';
 import { calculateOverall, calculateMarketValue, calculateWeeklyWage } from '@/lib/calculations';
 import { organizeRosterForFormation } from '@/engine/positionEngine';
@@ -588,8 +589,8 @@ export function applyRosterPatch2026(clubs: Record<string, Club>): Record<string
       return matchName || matchNick;
     });
 
-    const attrs = move.attrs as PlayerAttributes;
-    const rawOverall = move.overall || calculateOverall(move.position, attrs);
+    const rawOverall = move.overall || calculateOverall(move.position, move.attrs as PlayerAttributes);
+    const attrs = calibrateAttributes(move.position, move.attrs as PlayerAttributes, Math.min(99, Math.max(40, rawOverall)));
     const overall = Math.min(99, Math.max(40, rawOverall));
     const age = Math.min(48, Math.max(16, move.age || 28));
     const potential = Math.min(99, Math.max(overall, overall + 2));

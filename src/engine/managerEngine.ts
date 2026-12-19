@@ -16,20 +16,16 @@ import {
 import { calculateOverall } from '@/lib/calculations';
 import { applyFractionalGain, AttributeKey, baseGrowthForAge } from './progression';
 import { signatureEffect } from './starPower';
-import { coachImpact } from './coachImpact';
+import { coachAttributes, coachImpact, coachStyleFitBonus } from './coachImpact';
+import { chemistryEffectiveBonus, formBonus, macroAttributes } from '@/lib/ovrModel';
+import { assignLineupToFormation, formationOfClub } from './formationEngine';
+import { getFormationRoles, positionPenaltyValue } from './positionEngine';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
 /** Formação padrão dos titulares: melhor de cada posição (4-3-3). */
 export const STARTER_FORMATION = ['GOL','LD','ZAG','ZAG','LE','VOL','MC','MEI','PD','ATA','PE'] as const;
 
-const POSITION_GROUP: Record<string, string[]> = {
-  GOL: ['GOL'],
-  LD: ['LD','LE','ZAG','VOL'], LE: ['LE','LD','ZAG','VOL'],
-  ZAG: ['ZAG','VOL','LD','LE'],
-  VOL: ['VOL','MC','ZAG'], MC: ['MC','VOL','MEI'], MEI: ['MEI','MC','PD','PE'],
-  PD: ['PD','PE','ATA','MEI'], PE: ['PE','PD','ATA','MEI'], ATA: ['ATA','PD','PE','MEI'],
-};
 
 /**
  * 11 titulares de verdade, por posição: seleção/clube entra com o melhor
@@ -48,24 +44,34 @@ export function selectLineup(club: Club, isYouth = false): Player[] {
     .map((id) => byId.get(id))
     .filter((p): p is Player => !!p)
     .filter((p, i, arr) => arr.findIndex((q) => q.id === p.id) === i);
+  const formation = formationOfClub(club);
   if (chosenLineup.length >= 11 && chosenLineup.slice(0, 11).some((p) => p.position === 'GOL')) {
-    return chosenLineup.slice(0, 11);
+    // Escalação escolhida é respeitada, ordenada pelas vagas da formação
+    // (prancheta e partida enxergam o mesmo encaixe/fora de posição).
+    return assignLineupToFormation(chosenLineup.slice(0, 11), formation).map((a) => a.player);
   }
 
-  const sorted = [...pool].sort((a, b) => b.overall - a.overall);
+  // Sem escalação fechada: melhor XI p/ as vagas da formação do clube
+  // (antes era 4-3-3 fixo p/ todo mundo, formação não mandava em nada).
+  // Guloso por vaga com penalidade leve — caminho quente da simulação.
+  const roles = getFormationRoles(formation);
+  const remaining = [...pool];
   const chosen: Player[] = [];
-  const used = new Set<string>();
-  // Titulares nomeados no lineup parcial têm prioridade na posição deles.
-  for (const slot of STARTER_FORMATION) {
-    const named = chosenLineup.find((p) => p.position === slot && !used.has(p.id));
-    const pick = named
-      || sorted.find((p) => p.position === slot && !used.has(p.id))
-      || (POSITION_GROUP[slot] || []).map((pos) => sorted.find((p) => p.position === pos && !used.has(p.id))).find(Boolean)
-      || sorted.find((p) => !used.has(p.id) && (slot === 'GOL' ? p.position === 'GOL' : p.position !== 'GOL'));
-    if (pick) {
-      chosen.push(pick);
-      used.add(pick.id);
-    }
+  for (const role of roles) {
+    let bestIdx = -1;
+    let bestScore = -Infinity;
+    remaining.forEach((player, idx) => {
+      const penalty = positionPenaltyValue(player.position, role);
+      if (role !== 'GOL' && player.position === 'GOL' && remaining.some((c) => c.position !== 'GOL')) return;
+      const score = (player.overall - penalty) * 100 - penalty * 15
+        + (chosenLineup.some((c) => c.id === player.id) ? 50 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = idx;
+      }
+    });
+    if (bestIdx < 0) break;
+    chosen.push(remaining.splice(bestIdx, 1)[0]);
   }
   return chosen.slice(0, 11);
 }
@@ -92,6 +98,13 @@ export interface TeamStrength {
   baseAverage: number;
 }
 
+export interface TeamStrengthOptions {
+  /** Semente da partida p/ seta de forma (sem ela, forma neutra — ranking). */
+  matchSeed?: string | number;
+  /** Entrosamento 0-100 (seleção ~70, clube 85). Sem valor, neutro. */
+  chemistry?: number;
+}
+
 /**
  * Força do time = escalação real × energia/moral individual, mais o contexto
  * do treinador (filosofia, pressão, entrosamento, familiaridade, moral do
@@ -101,12 +114,26 @@ export function teamStrength(
   club: Club,
   lineup: Player[],
   manager?: ManagerMatchContext,
+  options?: TeamStrengthOptions,
 ): TeamStrength {
   const players = lineup.length ? lineup : selectLineup(club);
+  // Seta de forma estilo PES: fase do dia por jogador/partida, gestão de
+  // elenco do técnico desloca a sorte. Efeito escalado (0,6) p/ não virar
+  // loteria — excelente +1,8 efetivo, péssima -2,4.
+  const gestao = coachAttributes(club.coachRating, club.coachStyle, club.coachName).gestaoElenco;
+  // Fora de posição perde OVR efetivo de verdade (antes era só desenho na
+  // prancheta): encaixe nas vagas da formação vigente do clube/treinador.
+  const penaltyByPlayerId = new Map(
+    assignLineupToFormation(players, formationOfClub(club, manager))
+      .map((a) => [a.player.id, a.penalty]),
+  );
   const adjusted = players.map((p) => {
     const energyFactor = 0.92 + 0.08 * clamp(p.energy ?? 80, 0, 100) / 100;
     const moraleFactor = 0.97 + 0.03 * clamp(p.morale ?? 70, 0, 100) / 100;
-    return p.overall * energyFactor * moraleFactor;
+    const form = options?.matchSeed !== undefined
+      ? formBonus(p.id, options.matchSeed, gestao) * 0.6
+      : 0;
+    return (p.overall - (penaltyByPlayerId.get(p.id) || 0) + form) * energyFactor * moraleFactor;
   });
   const baseAverage = adjusted.reduce((a, b) => a + b, 0) / (adjusted.length || 1);
 
@@ -140,6 +167,28 @@ export function teamStrength(
     effective += coach.effective;
     attack += coach.attack;
     defense += coach.defense;
+    // Encaixe estilo × elenco (proficiência): posse sem passe cobra,
+    // pressão com time rápido/forte rende. Teto ±1,0 anti-hierarquia.
+    let rit = 0; let pas = 0; let def = 0; let fis = 0;
+    for (const p of players) {
+      const macro = macroAttributes(p.attributes);
+      rit += macro.rit; pas += macro.pas; def += macro.def; fis += macro.fis;
+    }
+    const n = players.length || 1;
+    const fit = coachStyleFitBonus(club.coachRating, club.coachStyle, club.coachName, {
+      rit: rit / n, pas: pas / n, def: def / n, fis: fis / n,
+    });
+    effective += fit;
+    attack += fit;
+    defense += fit;
+  }
+
+  // Entrosamento: seleção treina pouco (base 70 ≈ -0,9), clube é neutro (85).
+  if (options?.chemistry !== undefined) {
+    const chemistryBonus = chemistryEffectiveBonus(options.chemistry);
+    effective += chemistryBonus;
+    attack += chemistryBonus;
+    defense += chemistryBonus;
   }
 
   if (manager && manager.clubId === club.id) {

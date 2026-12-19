@@ -84,7 +84,7 @@ import { simulateWeekMatches } from '@/engine/quickSim';
 import { applyMissionXp, nextAverageRating, progressPlayerAttributes, rollMatchInjuryDetail } from '@/engine/progression';
 import { suspensionForCards } from '@/engine/injuryDiscipline';
 import { evaluateRoleMerit, reviewUserRoles, ROLE_ICON, ROLE_LABEL, TeamRoleKind } from '@/engine/roleMerit';
-import { coachTrainingBonusChance } from '@/engine/coachImpact';
+import { coachDevelopmentBonusChance, coachTrainingBonusChance } from '@/engine/coachImpact';
 import { resolveTeamRoles } from '@/engine/teamRoles';
 import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, evaluateFans, weeklyClubFinances } from '@/engine/managerEngine';
 import { evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
@@ -1225,14 +1225,16 @@ export const useGameStore = create<GameStore>()(
         // Técnico de elite faz o treino render dobrado às vezes (Pep 40%,
         // Abel 20%) — continua contando 1 ganho semanal, teto respeitado.
         const playerClub = state.clubs[player.clubId];
-        const coachBonus = Math.random() < coachTrainingBonusChance(playerClub?.coachRating) ? 1 : 0;
+        // Elite + atributo Desenvolvimento (sub-23) fazem treino render dobrado.
+        const coachBonus = Math.random() < coachTrainingBonusChance(playerClub?.coachRating)
+          + coachDevelopmentBonusChance(playerClub?.coachRating, playerClub?.coachStyle, playerClub?.coachName, player.age) ? 1 : 0;
         updatedAttrs[attributeKey] = Math.min(cap, currentValue + 1 + coachBonus);
 
         set({
           playerProfile: {
             ...player,
             attributes: updatedAttrs as unknown as PlayerAttributes,
-            overall: calculateOverall(player.position, updatedAttrs as unknown as PlayerAttributes),
+            overall: calculateOverall(player.position, updatedAttrs as unknown as PlayerAttributes, player.reputation),
             morale: Math.min(100, player.morale + 2),
             trainingGainsWeek: state.currentWeek,
             trainingGainsSeasonYear: state.seasonYear,

@@ -4,6 +4,7 @@
 // é a força real do elenco que entra na simulação de cada jogo.
 import { Club, Division, Fixture, GameState } from '@/types/game';
 import { selectLineup, teamStrength } from './managerEngine';
+import { nationalTeamChemistry, syncNationalSquad, teamSectors } from '@/lib/ovrModel';
 
 export type ClubRankSort = 'power' | 'strength' | 'reputation' | 'form' | 'table' | 'history';
 
@@ -29,6 +30,14 @@ export interface ClubPowerRow {
   historyPoints: number;
   /** Índice geral: força manda, reputação/forma/tabela ajustam. */
   power: number;
+  /** Setores estilo FIFA (só titulares): ATA/MEI/DEF + geral + estrelas. */
+  sectorAta: number;
+  sectorMei: number;
+  sectorDef: number;
+  sectorGeral: number;
+  stars: number;
+  /** Entrosamento: clube 85, seleção ~70+blocos do mesmo clube. */
+  chemistry: number;
 }
 
 const HISTORY_BASE: Partial<Record<Division, number>> = {
@@ -71,7 +80,17 @@ export function clubPowerRows(state: GameState, options?: { nationalOnly?: boole
   for (const club of Object.values(state.clubs || {}) as Club[]) {
     const isNational = !!club.isNationalTeam || club.division === 'SELECOES';
     if (options?.nationalOnly ? !isNational : isNational) continue;
-    const strength = teamStrength(club, selectLineup(club));
+    // Seleção dinâmica: força vem da versão de clube dos convocados.
+    const synced = isNational ? syncNationalSquad(club, state.clubs || {}) : undefined;
+    const effectiveClub = synced?.club ?? club;
+    const lineup = selectLineup(effectiveClub);
+    const chemistry = synced
+      ? nationalTeamChemistry(lineup, synced.originClubIdByPlayerId)
+      : 85;
+    const strength = teamStrength(effectiveClub, lineup, undefined, {
+      chemistry: isNational ? chemistry : undefined,
+    });
+    const sectors = teamSectors(lineup, effectiveClub.roster || []);
     const { form, formPoints } = formFor(club.id, fixtures, isNational);
     const table = tableByClub.get(club.id);
     const historyPoints = Math.round(
@@ -105,6 +124,12 @@ export function clubPowerRows(state: GameState, options?: { nationalOnly?: boole
       tablePlayed: table?.played,
       historyPoints,
       power,
+      sectorAta: sectors.ata,
+      sectorMei: sectors.mei,
+      sectorDef: sectors.def,
+      sectorGeral: sectors.geral,
+      stars: sectors.stars,
+      chemistry,
     });
   }
   return rows;

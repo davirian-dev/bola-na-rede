@@ -12,7 +12,8 @@
 // Visual: cores + iniciais + listras inspiradas. Sem escudo/foto/uniforme
 // oficial e sem patrocinador/fornecedor real.
 import { Club, Division, KitPattern, Player, Position, TacticalFormation } from '@/types/game';
-import { calculateMarketValue, calculateOverall, calculateWeeklyWage } from '@/lib/calculations';
+import { calculateMarketValue, calculateWeeklyWage } from '@/lib/calculations';
+import { calibrateAttributes } from '@/lib/ovrModel';
 import { signatureTraitForStar } from '@/engine/starPower';
 import { organizeRosterForFormation } from '@/engine/positionEngine';
 import { applyTeamRoles } from '@/engine/teamRoles';
@@ -31,7 +32,7 @@ export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL
 // '-tecnico2': técnico do Santos (Vojvoda) entra no seed.
 // '-tecnico1': OVR/estilo do técnico entram no clube (antes descartados) e
 // passam a pesar na força do time e no treino.
-export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1-tecnico2-titulares1`;
+export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1-tecnico2-titulares1-ovr1`;
 
 /**
  * IDs legados (seeds pré-dados-reais) que NÃO sobrevivem no mundo limpo,
@@ -136,8 +137,7 @@ function makePlayer(clubId: string, idx: number, name: string, position: Positio
   const potential = Math.min(97, rating + (age <= 21 ? 10 : age <= 25 ? 5 : age <= 29 ? 2 : 0));
   const rawAttrs = attrsFor(position, rating, hash(clubId + name));
   // Calibra: OVR exibido bate com atributos ponderados (±1), sem craque oco.
-  const delta = Math.max(-8, Math.min(8, rating - calculateOverall(position, rawAttrs)));
-  const attributes = Object.fromEntries(Object.entries(rawAttrs).map(([k,v])=>[k,Math.max(30,Math.min(99,v+delta))])) as typeof rawAttrs;
+  const attributes = calibrateAttributes(position, rawAttrs, rating) as typeof rawAttrs;
   const trait = isYouth ? undefined : signatureTraitForStar(name, position, rating, attributes);
   return {
     id: `${clubId}-${isYouth ? 'youth' : 'real'}-${idx}`,

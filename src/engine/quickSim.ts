@@ -27,7 +27,9 @@ import {
   resolveKnockoutSlots,
 } from './calendar';
 import { ManagerMatchContext, selectLineup, teamStrength } from './managerEngine';
-import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture } from './nationalTeam';
+import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture, nationalTeamChemistry, syncNationalSquad } from './nationalTeam';
+import { coachComebackChance } from './coachImpact';
+import { formationMatchup, formationOfClub } from './formationEngine';
 import { deriveRelationships, relationshipGameplayEffects } from './careerStory';
 import { DIRECT_RED_REASONS, SECOND_YELLOW_REASONS, YELLOW_REASONS, pickReason } from './injuryDiscipline';
 import { earnedSignatureLevel, signatureEffect, withSignatureLevel } from './starPower';
@@ -99,6 +101,8 @@ export interface ChanceCreatedEvent {
 }
 
 interface MatchSimResult {
+  /** Pedra-papel-tesoura das formações aplicado nesta partida. */
+  formationMatchup?: { homeFormation: string; awayFormation: string; bonus: number; label: string };
   homeGoals: number;
   awayGoals: number;
   scorers: GoalEvent[];
@@ -130,6 +134,11 @@ export function simulateMatch(
     userClubOverrideId?: string;
     /** Onda C: bônus de relação elenco/torcida na força (OVR, ±1,2). */
     relationshipBonus?: number;
+    /** Semente da partida p/ seta de forma determinística. */
+    matchSeed?: string | number;
+    /** Entrosamento (seleção ~70, clube 85 neutro). */
+    homeChemistry?: number;
+    awayChemistry?: number;
     rng?: () => number;
   }
 ): MatchSimResult {
@@ -212,14 +221,29 @@ export function simulateMatch(
     || (userState?.managerClubId
       ? { clubId: userState.managerClubId, archetype: userState.managerArchetype }
       : undefined);
-  const homeStrength = teamStrength(homeClub, homeLineup, managerContext);
-  const awayStrength = teamStrength(awayClub, awayLineup, managerContext);
+  const matchSeed = userState?.matchSeed ?? `${homeClub.id}x${awayClub.id}`;
+  const homeStrength = teamStrength(homeClub, homeLineup, managerContext, {
+    matchSeed, chemistry: userState?.homeChemistry,
+  });
+  const awayStrength = teamStrength(awayClub, awayLineup, managerContext, {
+    matchSeed, chemistry: userState?.awayChemistry,
+  });
 
+  // Pedra-papel-tesoura: formação que encaixa ganha +0,8 de força no
+  // confronto (ataque e defesa), a outra perde — teto p/ não decidir sozinho.
+  const homeFormation = formationOfClub(homeClub, managerContext);
+  const awayFormation = formationOfClub(awayClub, managerContext);
+  const matchup = formationMatchup(homeFormation, awayFormation);
   const { homeLambda, awayLambda } = expectedGoals(
-    homeStrength.attack, homeStrength.defense, awayStrength.attack, awayStrength.defense,
+    homeStrength.attack + matchup.bonus, homeStrength.defense + matchup.bonus * 0.6,
+    awayStrength.attack - matchup.bonus, awayStrength.defense - matchup.bonus * 0.6,
   );
   let homeGoals = poissonSample(homeLambda, rng);
   let awayGoals = poissonSample(awayLambda, rng);
+
+  // Leitura de jogo do técnico: perdendo por 1, banco bom reage no 2º tempo.
+  if (homeGoals + 1 === awayGoals && rng() < coachComebackChance(homeClub.coachRating, homeClub.coachStyle, homeClub.coachName)) homeGoals += 1;
+  else if (awayGoals + 1 === homeGoals && rng() < coachComebackChance(awayClub.coachRating, awayClub.coachStyle, awayClub.coachName)) awayGoals += 1;
 
   // Motivador: reação ocasional quando atrás/empatado (efeito menor que antes).
   if (managerContext?.archetype === 'motivator') {
@@ -454,6 +478,9 @@ export function simulateMatch(
   });
 
   return {
+    formationMatchup: {
+      homeFormation, awayFormation, bonus: matchup.bonus, label: matchup.label,
+    },
     homeGoals,
     awayGoals,
     scorers,
@@ -627,9 +654,14 @@ export function simulateWeekMatches(
         playerRatings: customUserMatchResult.ratings || {},
       };
     } else {
+      // Seleção dinâmica: convocado é a mesma pessoa do clube (evolução
+      // acompanha) e entrosamento de seleção é menor que de clube.
+      const isNationalFixture = fixture.competition === 'selecoes';
+      const homeSynced = isNationalFixture ? syncNationalSquad(homeClub, state.clubs) : undefined;
+      const awaySynced = isNationalFixture ? syncNationalSquad(awayClub, state.clubs) : undefined;
       result = simulateMatch(
-        homeClub,
-        awayClub,
+        homeSynced?.club ?? homeClub,
+        awaySynced?.club ?? awayClub,
         fixture.isYouth || fixture.competition === 'sub_20',
         state.playerProfile?.id,
         {
@@ -657,6 +689,13 @@ export function simulateWeekMatches(
           // Seleção jogável: convocado entra em campo pela seleção.
           userClubOverrideId: isUserNationalFixture(fixture, state.playerProfile)
             ? BRAZIL_NATIONAL_TEAM_ID
+            : undefined,
+          matchSeed: fixture.id,
+          homeChemistry: homeSynced
+            ? nationalTeamChemistry(selectLineup(homeSynced.club), homeSynced.originClubIdByPlayerId)
+            : undefined,
+          awayChemistry: awaySynced
+            ? nationalTeamChemistry(selectLineup(awaySynced.club), awaySynced.originClubIdByPlayerId)
             : undefined,
         }
       );

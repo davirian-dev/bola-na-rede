@@ -623,7 +623,11 @@ export default function RankingPage() {
                                 )}
                               </span>
                               <span className="text-[10px] text-muted-foreground font-semibold">
-                                {c.shortName}
+                                {c.shortName} · {'★'.repeat(Math.floor(c.stars))}{c.stars % 1 ? '½' : ''}
+                              </span>
+                              <span className="text-[10px] text-muted-foreground block">
+                                ATA {c.sectorAta} · MEI {c.sectorMei} · DEF {c.sectorDef} · Geral {c.sectorGeral}
+                                {c.isNationalTeam ? ` · Entrosamento ${c.chemistry}%` : ''}
                               </span>
                             </div>
                           </div>

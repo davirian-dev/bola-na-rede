@@ -109,3 +109,96 @@ export function coachOfferAppeal(rating?: number): number {
   if (!rating) return 0;
   return Math.round(clamp((rating - 78) * 1.5, -10, 24)); // Pep +24 · 80 +3 · 65 -10
 }
+
+// ---------------------------------------------------------------------------
+// 4 atributos do técnico (modelo eFootball adaptado, 19/12/2026): derivados
+// do OVR + estilo + arquétipo — nenhum técnico é só um número solto.
+// ---------------------------------------------------------------------------
+
+export type CoachStyleKey = 'posse' | 'contraAtaque' | 'pressaoAlta' | 'defesaBaixa' | 'equilibrado';
+
+export interface CoachAttributes {
+  /** Nota no estilo principal dele (0-99). */
+  proficiencia: number;
+  styleKey: CoachStyleKey;
+  /** Moral/cansaço/seta de forma do elenco. */
+  gestaoElenco: number;
+  /** Acelera evolução de quem tem menos de 23 anos. */
+  desenvolvimento: number;
+  /** Reação no 2º tempo / perdendo. */
+  leituraJogo: number;
+}
+
+export function coachStyleKey(style?: string, name?: string): CoachStyleKey {
+  const s = `${style || ''} ${coachArchetype(name, style)}`;
+  if (/contra-ataque/i.test(s)) return 'contraAtaque';
+  if (/defes|solidez|compact|muralha/i.test(s)) return 'defesaBaixa';
+  // Posse antes de pressão: "posse e pressão" (Guardiola) é posse primeiro.
+  if (/posse|associativo|futebol total|controle/i.test(s)) return 'posse';
+  if (/press[aã]o|intensidade|heavy metal/i.test(s)) return 'pressaoAlta';
+  return 'equilibrado';
+}
+
+export function coachAttributes(rating?: number, style?: string, name?: string): CoachAttributes {
+  const base = rating ?? 70;
+  const n = (name || '').toLowerCase();
+  const styleKey = coachStyleKey(style, name);
+  // Arquétipos conhecidos puxam o atributo da fama deles.
+  const gestaoBoost = /ferguson|ancelotti|ancelotti|gest[aã]o/.test(n) ? 5 : 0;
+  const leituraBoost = /mourinho|simeone|ferguson|ancelotti/.test(n) ? 4 : 0;
+  const desenvolvimentoBoost = /guardiola|klopp|cruyff|michels|telê|tele/.test(n) ? 4 : 0;
+  return {
+    proficiencia: Math.round(clamp(base + 3, 40, 99)),
+    styleKey,
+    gestaoElenco: Math.round(clamp(base - 2 + gestaoBoost, 40, 99)),
+    desenvolvimento: Math.round(clamp(base - 4 + desenvolvimentoBoost, 40, 99)),
+    leituraJogo: Math.round(clamp(base - 1 + leituraBoost, 40, 99)),
+  };
+}
+
+/**
+ * Encaixe estilo × elenco: proficiência 85+ com perfil que combina rende,
+ * estilo que não bate com o elenco cobra. Teto ±0,6 de OVR efetivo porque
+ * a assinatura do técnico já soma em coachImpact (anti-hierarquia).
+ * squadProfile = macroatributos médios do XI (RIT/PAS/DEF/FIS).
+ */
+export function coachStyleFitBonus(
+  rating: number | undefined,
+  style: string | undefined,
+  name: string | undefined,
+  squadProfile: { rit: number; pas: number; def: number; fis: number },
+): number {
+  const coach = coachAttributes(rating, style, name);
+  if (coach.styleKey === 'equilibrado') return 0;
+  const demand = {
+    posse: squadProfile.pas,
+    contraAtaque: squadProfile.rit,
+    pressaoAlta: (squadProfile.rit + squadProfile.fis) / 2,
+    defesaBaixa: squadProfile.def,
+  }[coach.styleKey];
+  const squadLevel = (squadProfile.rit + squadProfile.pas + squadProfile.def + squadProfile.fis) / 4;
+  const fit = demand - squadLevel; // perfil acima da média do próprio elenco
+  if (coach.proficiencia >= 85 && fit >= 2) return 0.6;
+  if (coach.proficiencia >= 85 && fit >= 0) return 0.3;
+  if (fit <= -4) return -0.6;
+  if (fit <= -2) return -0.3;
+  return 0;
+}
+
+/** Desenvolvimento: treino de sub-23 rende dobrado mais vezes com formador. */
+export function coachDevelopmentBonusChance(
+  rating: number | undefined,
+  style: string | undefined,
+  name: string | undefined,
+  playerAge: number,
+): number {
+  if (playerAge >= 23) return 0;
+  const { desenvolvimento } = coachAttributes(rating, style, name);
+  return clamp((desenvolvimento - 78) * 0.012, 0, 0.22);
+}
+
+/** Leitura de jogo: chance de reagir perdendo por 1 (2º tempo). */
+export function coachComebackChance(rating?: number, style?: string, name?: string): number {
+  const { leituraJogo } = coachAttributes(rating, style, name);
+  return clamp((leituraJogo - 80) * 0.008, 0, 0.12);
+}

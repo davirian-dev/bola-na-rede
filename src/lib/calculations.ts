@@ -3,80 +3,19 @@
 // ==============================================================================
 
 import { Position, PlayerAttributes } from '@/types/game';
+import { weightedOverall } from './ovrModel';
 
 /**
- * Calcula o Overall ponderado do jogador (0 a 99) baseado em sua posição
- * considerando os 14 atributos oficiais do jogo:
- * Velocidade, Drible, Desarme, Defesa, Ataque, Finalização, Passe,
- * Posicionamento, Cabeceio, Cruzamento, Chute, Salto, Armador e Elasticidade.
+ * OVR ponderado por posição (modelo EA FC/eFootball adaptado, ver ovrModel):
+ * 6 macroatributos RIT/CHU/PAS/DRI/DEF/FIS derivados dos 14 do jogo, pesos
+ * por posição, goleiro com 5 atributos próprios e reputação +1..+3.
  */
-export function calculateOverall(pos: Position, attrs: PlayerAttributes): number {
-  let score = 0;
-
-  // Fallbacks seguros para garantir compatibilidade se algum atributo não estiver preenchido
-  const pace = attrs.pace || 50;
-  const dribbling = attrs.dribbling || 50;
-  const tackling = attrs.tackling ?? attrs.defending ?? 50;
-  const defending = attrs.defending || 50;
-  const attacking = attrs.attacking ?? attrs.shooting ?? 50;
-  const finishing = attrs.finishing ?? attrs.shooting ?? 50;
-  const passing = attrs.passing || 50;
-  const positioning = attrs.positioning ?? attrs.gkPositioning ?? 50;
-  const heading = attrs.heading ?? attrs.physical ?? 50;
-  const crossing = attrs.crossing ?? attrs.passing ?? 50;
-  const shooting = attrs.shooting || 50;
-  const jumping = attrs.jumping ?? attrs.physical ?? 50;
-  const playmaker = attrs.playmaker ?? attrs.vision ?? 50;
-  const elasticity = attrs.elasticity ?? attrs.gkReflexes ?? attrs.gkHandling ?? 50;
-
-  switch (pos) {
-    case 'GOL': {
-      // Goleiro: Elasticidade (0.35) + Posicionamento (0.30) + Salto (0.15) + Desarme/Pegada (0.10) + Passe (0.10)
-      score = (elasticity * 0.35) + (positioning * 0.30) + (jumping * 0.15) + (tackling * 0.10) + (passing * 0.10);
-      break;
-    }
-    case 'ZAG': {
-      // Zagueiro: Defesa (0.28) + Desarme (0.28) + Cabeceio (0.16) + Salto (0.14) + Velocidade (0.14)
-      score = (defending * 0.28) + (tackling * 0.28) + (heading * 0.16) + (jumping * 0.14) + (pace * 0.14);
-      break;
-    }
-    case 'LD':
-    case 'LE': {
-      // Laterais: Velocidade (0.24) + Cruzamento (0.22) + Desarme (0.20) + Defesa (0.18) + Passe (0.16)
-      score = (pace * 0.24) + (crossing * 0.22) + (tackling * 0.20) + (defending * 0.18) + (passing * 0.16);
-      break;
-    }
-    case 'VOL': {
-      // Volante: Desarme (0.28) + Defesa (0.24) + Passe (0.20) + Salto (0.14) + Armador (0.14)
-      score = (tackling * 0.28) + (defending * 0.24) + (passing * 0.20) + (jumping * 0.14) + (playmaker * 0.14);
-      break;
-    }
-    case 'MC': {
-      // Meia Central: Passe (0.26) + Armador (0.24) + Drible (0.18) + Posicionamento (0.16) + Ataque (0.16)
-      score = (passing * 0.26) + (playmaker * 0.24) + (dribbling * 0.18) + (positioning * 0.16) + (attacking * 0.16);
-      break;
-    }
-    case 'MEI': {
-      // Meia Armador / Camisa 10: Armador (0.28) + Passe (0.24) + Drible (0.20) + Finalização (0.16) + Chute (0.12)
-      score = (playmaker * 0.28) + (passing * 0.24) + (dribbling * 0.20) + (finishing * 0.16) + (shooting * 0.12);
-      break;
-    }
-    case 'PD':
-    case 'PE': {
-      // Pontas: Velocidade (0.25) + Drible (0.25) + Finalização (0.20) + Cruzamento (0.15) + Chute (0.15)
-      score = (pace * 0.25) + (dribbling * 0.25) + (finishing * 0.20) + (crossing * 0.15) + (shooting * 0.15);
-      break;
-    }
-    case 'ATA': {
-      // Centroavante / Atacante: Finalização (0.30) + Chute (0.22) + Posicionamento (0.18) + Ataque (0.14) + Cabeceio (0.10) + Velocidade (0.06)
-      score = (finishing * 0.30) + (shooting * 0.22) + (positioning * 0.18) + (attacking * 0.14) + (heading * 0.10) + (pace * 0.06);
-      break;
-    }
-    default:
-      score = (pace + dribbling + tackling + defending + attacking + finishing + passing + positioning + heading + crossing + shooting + jumping + playmaker + elasticity) / 14;
-  }
-
-  return Math.min(99, Math.max(30, Math.round(score)));
+export function calculateOverall(
+  pos: Position,
+  attrs: PlayerAttributes,
+  reputation?: number,
+): number {
+  return weightedOverall(pos, attrs, reputation);
 }
 
 /**

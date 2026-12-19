@@ -330,3 +330,30 @@ export function organizeRosterForFormation(
 
   return [...starters, ...remaining];
 }
+
+/** Penalidade numérica leve (sem objeto/mensagem) p/ caminho quente da simulação. */
+export function positionPenaltyValue(naturalPosition: Position, rawAssignedRole: string): number {
+  const assignedRole = normalizeRole(rawAssignedRole);
+  if (naturalPosition === assignedRole) return 0;
+  const natSector = SECTORS[naturalPosition] || 'mid_att';
+  const roleSector = SECTORS[assignedRole] || 'mid_att';
+  if ((natSector === 'gk') !== (roleSector === 'gk')) return 32;
+  if (
+    (natSector === 'attack_flank' && roleSector === 'attack_flank')
+    || (natSector === 'defense_flank' && roleSector === 'defense_flank')
+    || (natSector === 'mid_att' && roleSector === 'mid_def')
+    || (natSector === 'mid_def' && roleSector === 'mid_att')
+    || (natSector === 'mid_att' && roleSector === 'attack_center')
+    || (natSector === 'attack_center' && roleSector === 'mid_att')
+  ) return 4;
+  if (
+    (natSector === 'defense_center' && roleSector === 'defense_flank')
+    || (natSector === 'defense_flank' && roleSector === 'defense_center')
+    || (natSector === 'defense_center' && roleSector === 'mid_def')
+    || (natSector === 'mid_def' && roleSector === 'defense_center')
+    || (natSector === 'attack_flank' && roleSector === 'attack_center')
+    || (natSector === 'attack_center' && roleSector === 'attack_flank')
+    || (natSector === 'defense_flank' && roleSector === 'attack_flank')
+  ) return 8;
+  return 16;
+}

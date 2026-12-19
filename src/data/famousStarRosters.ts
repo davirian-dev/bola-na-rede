@@ -3,6 +3,7 @@
 // Messi, Cristiano Ronaldo, Neymar Jr e os maiores craques dos clubes famosos
 // ==============================================================================
 
+import { calibrateAttributes } from '@/lib/ovrModel';
 import { Player, Position, PlayerAttributes } from '@/types/game';
 import { calculateOverall, calculateMarketValue, calculateWeeklyWage } from '@/lib/calculations';
 import { signatureTraitForStar } from '@/engine/starPower';
@@ -1227,8 +1228,8 @@ export function injectFamousStars(clubId: string, currentRoster: Player[]): Play
     injectedIndices.add(targetIndex);
 
     if (targetIndex >= 0 && targetIndex < updatedRoster.length) {
-      const attrs = star.attrs as PlayerAttributes;
-      const overall = star.overall || calculateOverall(star.position, attrs);
+      const overall = star.overall || calculateOverall(star.position, star.attrs as PlayerAttributes);
+      const attrs = calibrateAttributes(star.position, star.attrs as PlayerAttributes, overall);
       const marketValue = calculateMarketValue(overall, star.potential, star.age);
       const wage = calculateWeeklyWage(overall, false);
 

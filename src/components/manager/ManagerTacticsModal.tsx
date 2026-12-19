@@ -6,6 +6,15 @@ import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { TacticalFormation, ManagerTacticsPhilosophy, Player, Position } from '@/types/game';
 import { X, Sparkles, Shield, ChevronDown, ChevronUp, Zap, Target, Flame } from 'lucide-react';
+import {
+  assignLineupToFormation,
+  formationMatchup,
+  formationOfClub,
+  formationsBeatenBy,
+  formationsThatBeat,
+} from '@/engine/formationEngine';
+import { calculatePositionPenalty } from '@/engine/positionEngine';
+import { selectLineup } from '@/engine/managerEngine';
 
 interface ManagerTacticsModalProps {
   isOpen: boolean;
@@ -14,82 +23,54 @@ interface ManagerTacticsModalProps {
 
 // Coordenadas táticas no campinho SVG (0 a 100 em X e Y)
 const FORMATION_COORDINATES: Record<TacticalFormation, { role: Position; x: number; y: number }[]> = {
+  // Ordem idêntica às vagas do motor (getFormationRoles): prancheta e
+  // partida enxergam o mesmo encaixe e a mesma penalidade fora de posição.
   '4-3-3': [
-    { role: 'GOL', x: 50, y: 88 },
-    { role: 'LE', x: 15, y: 70 },
-    { role: 'ZAG', x: 38, y: 72 },
-    { role: 'ZAG', x: 62, y: 72 },
-    { role: 'LD', x: 85, y: 70 },
-    { role: 'VOL', x: 50, y: 52 },
-    { role: 'MEI', x: 32, y: 40 },
-    { role: 'MEI', x: 68, y: 40 },
+    { role: 'GOL', x: 50, y: 88 }, { role: 'LD', x: 85, y: 70 },
+    { role: 'ZAG', x: 62, y: 72 }, { role: 'ZAG', x: 38, y: 72 },
+    { role: 'LE', x: 15, y: 70 }, { role: 'VOL', x: 50, y: 52 },
+    { role: 'MC', x: 32, y: 40 }, { role: 'MEI', x: 68, y: 40 },
+    { role: 'PD', x: 80, y: 20 }, { role: 'ATA', x: 50, y: 15 },
     { role: 'PE', x: 20, y: 20 },
-    { role: 'ATA', x: 50, y: 15 },
-    { role: 'PD', x: 80, y: 20 },
   ],
   '4-4-2': [
-    { role: 'GOL', x: 50, y: 88 },
-    { role: 'LE', x: 15, y: 70 },
-    { role: 'ZAG', x: 38, y: 72 },
-    { role: 'ZAG', x: 62, y: 72 },
-    { role: 'LD', x: 85, y: 70 },
-    { role: 'MEI', x: 18, y: 45 },
-    { role: 'VOL', x: 40, y: 48 },
-    { role: 'VOL', x: 60, y: 48 },
-    { role: 'MEI', x: 82, y: 45 },
+    { role: 'GOL', x: 50, y: 88 }, { role: 'LD', x: 85, y: 70 },
+    { role: 'ZAG', x: 62, y: 72 }, { role: 'ZAG', x: 38, y: 72 },
+    { role: 'LE', x: 15, y: 70 }, { role: 'PD', x: 82, y: 45 },
+    { role: 'MC', x: 60, y: 48 }, { role: 'MC', x: 40, y: 48 },
+    { role: 'PE', x: 18, y: 45 }, { role: 'ATA', x: 62, y: 18 },
     { role: 'ATA', x: 38, y: 18 },
-    { role: 'ATA', x: 62, y: 18 },
   ],
   '4-2-3-1': [
-    { role: 'GOL', x: 50, y: 88 },
-    { role: 'LE', x: 15, y: 70 },
-    { role: 'ZAG', x: 38, y: 72 },
-    { role: 'ZAG', x: 62, y: 72 },
-    { role: 'LD', x: 85, y: 70 },
-    { role: 'VOL', x: 38, y: 54 },
-    { role: 'VOL', x: 62, y: 54 },
-    { role: 'PE', x: 22, y: 35 },
-    { role: 'MEI', x: 50, y: 32 },
-    { role: 'PD', x: 78, y: 35 },
+    { role: 'GOL', x: 50, y: 88 }, { role: 'LD', x: 85, y: 70 },
+    { role: 'ZAG', x: 62, y: 72 }, { role: 'ZAG', x: 38, y: 72 },
+    { role: 'LE', x: 15, y: 70 }, { role: 'VOL', x: 62, y: 54 },
+    { role: 'VOL', x: 38, y: 54 }, { role: 'PD', x: 78, y: 35 },
+    { role: 'MEI', x: 50, y: 32 }, { role: 'PE', x: 22, y: 35 },
     { role: 'ATA', x: 50, y: 16 },
   ],
   '3-5-2': [
-    { role: 'GOL', x: 50, y: 88 },
-    { role: 'ZAG', x: 25, y: 72 },
-    { role: 'ZAG', x: 50, y: 74 },
-    { role: 'ZAG', x: 75, y: 72 },
-    { role: 'LE', x: 12, y: 46 },
-    { role: 'VOL', x: 36, y: 50 },
-    { role: 'MEI', x: 50, y: 40 },
-    { role: 'VOL', x: 64, y: 50 },
-    { role: 'LD', x: 88, y: 46 },
-    { role: 'ATA', x: 38, y: 18 },
+    { role: 'GOL', x: 50, y: 88 }, { role: 'ZAG', x: 25, y: 72 },
+    { role: 'ZAG', x: 50, y: 74 }, { role: 'ZAG', x: 75, y: 72 },
+    { role: 'LD', x: 88, y: 46 }, { role: 'VOL', x: 36, y: 50 },
+    { role: 'MC', x: 50, y: 40 }, { role: 'MC', x: 64, y: 50 },
+    { role: 'LE', x: 12, y: 46 }, { role: 'ATA', x: 38, y: 18 },
     { role: 'ATA', x: 62, y: 18 },
   ],
   '5-3-2': [
-    { role: 'GOL', x: 50, y: 88 },
-    { role: 'LE', x: 12, y: 68 },
-    { role: 'ZAG', x: 32, y: 72 },
-    { role: 'ZAG', x: 50, y: 74 },
-    { role: 'ZAG', x: 68, y: 72 },
-    { role: 'LD', x: 88, y: 68 },
-    { role: 'VOL', x: 35, y: 46 },
-    { role: 'MEI', x: 50, y: 40 },
-    { role: 'VOL', x: 65, y: 46 },
-    { role: 'ATA', x: 38, y: 18 },
+    { role: 'GOL', x: 50, y: 88 }, { role: 'LD', x: 88, y: 68 },
+    { role: 'ZAG', x: 32, y: 72 }, { role: 'ZAG', x: 50, y: 74 },
+    { role: 'ZAG', x: 68, y: 72 }, { role: 'LE', x: 12, y: 68 },
+    { role: 'MC', x: 35, y: 46 }, { role: 'MC', x: 50, y: 40 },
+    { role: 'MC', x: 65, y: 46 }, { role: 'ATA', x: 38, y: 18 },
     { role: 'ATA', x: 62, y: 18 },
   ],
   '4-1-4-1': [
-    { role: 'GOL', x: 50, y: 88 },
-    { role: 'LE', x: 15, y: 70 },
-    { role: 'ZAG', x: 38, y: 72 },
-    { role: 'ZAG', x: 62, y: 72 },
-    { role: 'LD', x: 85, y: 70 },
-    { role: 'VOL', x: 50, y: 56 },
-    { role: 'PE', x: 18, y: 38 },
-    { role: 'MEI', x: 38, y: 38 },
-    { role: 'MEI', x: 62, y: 38 },
-    { role: 'PD', x: 82, y: 38 },
+    { role: 'GOL', x: 50, y: 88 }, { role: 'LD', x: 85, y: 70 },
+    { role: 'ZAG', x: 62, y: 72 }, { role: 'ZAG', x: 38, y: 72 },
+    { role: 'LE', x: 15, y: 70 }, { role: 'VOL', x: 50, y: 56 },
+    { role: 'PD', x: 82, y: 38 }, { role: 'MC', x: 62, y: 38 },
+    { role: 'MC', x: 38, y: 38 }, { role: 'PE', x: 18, y: 38 },
     { role: 'ATA', x: 50, y: 16 },
   ],
 };
@@ -106,6 +87,9 @@ export const ManagerTacticsModal: React.FC<ManagerTacticsModalProps> = ({ isOpen
   } = useGameStore();
 
   const [openFaq, setOpenFaq] = useState<string | null>(null);
+  const [selectedSlot, setSelectedSlot] = useState<number | null>(null);
+  const allFixtures = useGameStore((st) => st.allFixtures);
+  const currentWeek = useGameStore((st) => st.currentWeek);
 
   if (!isOpen || !managerProfile) return null;
 
@@ -130,6 +114,39 @@ export const ManagerTacticsModal: React.FC<ManagerTacticsModalProps> = ({ isOpen
     .filter((p): p is Player => Boolean(p));
 
   const coords = FORMATION_COORDINATES[currentFormation] || FORMATION_COORDINATES['4-3-3'];
+  // Encaixe real nas vagas: mesmo cálculo da partida (fora de posição perde).
+  const assignments = assignLineupToFormation(
+    titulares.length >= 11 ? titulares.slice(0, 11) : selectLineup(club),
+    currentFormation,
+  );
+  const nextFixture = (allFixtures || [])
+    .filter((f) => !f.isPlayed && f.week >= currentWeek
+      && (f.homeClubId === club.id || f.awayClubId === club.id))
+    .sort((a, b) => a.week - b.week)[0];
+  const nextOpponent = nextFixture
+    ? clubs[nextFixture.homeClubId === club.id ? nextFixture.awayClubId : nextFixture.homeClubId]
+    : undefined;
+  const nextMatchup = nextOpponent
+    ? formationMatchup(currentFormation, formationOfClub(nextOpponent))
+    : undefined;
+
+  const pickForSlot = (slotIndex: number, candidate: Player) => {
+    const ids = assignments.map((a) => a.player.id);
+    const currentIdx = ids.indexOf(candidate.id);
+    if (currentIdx >= 0 && currentIdx !== slotIndex) {
+      // Já é titular: troca de vaga com quem estava nela.
+      [ids[slotIndex], ids[currentIdx]] = [ids[currentIdx], ids[slotIndex]];
+    } else {
+      ids[slotIndex] = candidate.id;
+    }
+    useGameStore.setState((prev) => ({
+      clubs: {
+        ...prev.clubs,
+        [club.id]: { ...prev.clubs[club.id], lineup: ids },
+      },
+    }));
+    setSelectedSlot(null);
+  };
 
   const captain = titulares.find(p => p.id === club.captainPlayerId) || titulares[0];
   const penaltyTaker = titulares.find(p => p.id === club.penaltyTakerPlayerId) || titulares[1] || titulares[0];
@@ -223,6 +240,18 @@ export const ManagerTacticsModal: React.FC<ManagerTacticsModalProps> = ({ isOpen
                   Auto
                 </button>
               </div>
+              <p className="text-[11px] leading-snug text-zinc-400">
+                Pedra-papel-tesoura: {currentFormation} vence{' '}
+                <strong className="text-emerald-400">{formationsBeatenBy(currentFormation).join(' e ')}</strong>,
+                perde de{' '}
+                <strong className="text-rose-400">{formationsThatBeat(currentFormation).join(' e ')}</strong>{' '}
+                (±0,8 de força no confronto).
+              </p>
+              {nextOpponent && nextMatchup && (
+                <p className={`text-[11px] font-semibold ${nextMatchup.verdict === 'vantagem' ? 'text-emerald-400' : nextMatchup.verdict === 'desvantagem' ? 'text-rose-400' : 'text-zinc-400'}`}>
+                  Próximo: {nextOpponent.name} ({formationOfClub(nextOpponent)}) — {nextMatchup.label}
+                </p>
+              )}
             </div>
 
             {/* Postura Tática */}
@@ -367,33 +396,77 @@ export const ManagerTacticsModal: React.FC<ManagerTacticsModalProps> = ({ isOpen
 
                 {/* 11 Jogadores em Campo */}
                 {coords.map((slot, index) => {
-                  const player = titulares[index];
-                  const ovr = player ? player.overall : '--';
+                  const assignment = assignments[index];
+                  const player = assignment?.player;
+                  const ovr = assignment ? assignment.effectiveOverall : '--';
+                  const penalty = assignment?.penalty || 0;
                   const name = player ? player.name.split(' ')[0] : slot.role;
 
                   return (
-                    <div
+                    <button
                       key={index}
-                      className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer transition hover:scale-110 group z-10"
+                      type="button"
+                      onClick={() => setSelectedSlot(selectedSlot === index ? null : index)}
+                      aria-label={`Vaga ${slot.role}: ${player?.name || 'vazia'}${penalty ? `, fora de posição -${penalty}` : ''}. Toque para trocar.`}
+                      className={`absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center cursor-pointer transition hover:scale-110 group z-10 ${selectedSlot === index ? 'scale-110' : ''}`}
                       style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
                     >
-                      {/* Círculo / Camisa do Atleta */}
-                      <div className="w-8 h-8 rounded-full bg-emerald-500 text-zinc-950 font-black text-xs flex items-center justify-center shadow-lg border-2 border-zinc-900 group-hover:border-white group-hover:bg-emerald-400 transition">
+                      <div className={`w-8 h-8 rounded-full font-black text-xs flex items-center justify-center shadow-lg border-2 transition ${penalty >= 8 ? 'bg-rose-500 text-white border-rose-200' : penalty > 0 ? 'bg-amber-400 text-zinc-950 border-amber-200' : 'bg-emerald-500 text-zinc-950 border-zinc-900 group-hover:border-white group-hover:bg-emerald-400'}`}>
                         {ovr}
                       </div>
-                      {/* Nome e Posição */}
                       <div className="mt-0.5 px-1.5 py-0.5 rounded bg-zinc-950/80 border border-zinc-800 text-[9px] font-bold text-white whitespace-nowrap shadow-sm text-center leading-tight">
                         <span className="text-emerald-400 mr-0.5">{slot.role}</span>
                         {name}
+                        {penalty > 0 && <span className="text-rose-400"> -{penalty}</span>}
                       </div>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
 
               <span className="text-[11px] text-zinc-400 mt-2 text-center">
-                Visualização tática dos 11 titulares em campo na formação {currentFormation}.
+                Toque numa vaga para trocar o titular. Número = OVR efetivo na vaga
+                (fora de posição perde de verdade na partida).
               </span>
+              {selectedSlot !== null && coords[selectedSlot] && (
+                <div className="w-full max-w-[480px] mt-3 bg-zinc-900/70 border border-emerald-500/30 rounded-xl p-3">
+                  <p className="text-xs font-bold text-white mb-2">
+                    Quem joga de {coords[selectedSlot].role}?
+                  </p>
+                  <div className="max-h-56 overflow-y-auto space-y-1">
+                    {[...roster]
+                      .filter((cand) => !cand.isInjured && !cand.isSuspended)
+                      .map((cand) => ({
+                        cand,
+                        evalRes: calculatePositionPenalty(cand.position, coords[selectedSlot].role, cand.overall),
+                      }))
+                      .sort((a, b) => b.evalRes.effectiveOverall - a.evalRes.effectiveOverall)
+                      .slice(0, 14)
+                      .map(({ cand, evalRes }) => (
+                        <button
+                          key={cand.id}
+                          type="button"
+                          onClick={() => pickForSlot(selectedSlot, cand)}
+                          className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-zinc-950/80 border border-zinc-800 hover:border-emerald-500/60 text-left transition"
+                        >
+                          <span className="text-xs font-semibold text-white truncate">
+                            <span className="text-emerald-400 mr-1">{cand.position}</span>
+                            {cand.name}
+                            {assignments.some((a) => a.player.id === cand.id) && (
+                              <span className="text-zinc-500"> · titular</span>
+                            )}
+                          </span>
+                          <span className="text-xs font-black text-zinc-200 shrink-0">
+                            {evalRes.effectiveOverall}
+                            {evalRes.penalty > 0 && (
+                              <span className="text-rose-400 font-bold"> (-{evalRes.penalty})</span>
+                            )}
+                          </span>
+                        </button>
+                      ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Painel Lateral: Cobradores Oficiais & Banco de 7 Reservas */}
