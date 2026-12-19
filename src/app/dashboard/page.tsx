@@ -14,10 +14,6 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { OverallBadge } from '@/components/game/OverallBadge';
-import { ControversyModal } from '@/components/game/ControversyModal';
-import { RoundResultModal } from '@/components/game/RoundResultModal';
-import { TransferOfferModal } from '@/components/game/TransferOfferModal';
-import { NSSPlayerShopModal } from '@/components/game/NSSPlayerShopModal';
 import type { DefenseVariant } from '@/components/match/DefenseMinigame';
 import type { GoalkeeperVariant } from '@/components/match/GoalkeeperMinigame';
 import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
@@ -39,29 +35,34 @@ const DefenseMinigame = lazyComponent(() => import('@/components/match/DefenseMi
 const GoalkeeperMinigame = lazyComponent(() => import('@/components/match/GoalkeeperMinigame').then((m) => ({ default: m.GoalkeeperMinigame })), 'goleiro pro');
 const AvatarCreatorModal = lazyComponent(() => import('@/components/game/AvatarCreatorModal').then((m) => ({ default: m.AvatarCreatorModal })), 'editor de avatar');
 const CareerCardGenerator = lazyComponent(() => import('@/components/share/CareerCardGenerator').then((m) => ({ default: m.CareerCardGenerator })), 'card de carreira');
-import { CareerShareCardModal } from '@/components/game/CareerShareCardModal';
+// Modais sob demanda: chunk só baixa na primeira abertura (gate no JSX).
+const ControversyModal = lazyComponent(() => import('@/components/game/ControversyModal').then((m) => ({ default: m.ControversyModal })), 'coletiva');
+const RoundResultModal = lazyComponent(() => import('@/components/game/RoundResultModal').then((m) => ({ default: m.RoundResultModal })), 'resultado da rodada');
+const TransferOfferModal = lazyComponent(() => import('@/components/game/TransferOfferModal').then((m) => ({ default: m.TransferOfferModal })), 'proposta de transferência');
+const NSSPlayerShopModal = lazyComponent(() => import('@/components/game/NSSPlayerShopModal').then((m) => ({ default: m.NSSPlayerShopModal })), 'loja do atleta');
+const CareerShareCardModal = lazyComponent(() => import('@/components/game/CareerShareCardModal').then((m) => ({ default: m.CareerShareCardModal })), 'cartinha da carreira');
+const TorcidaFeedModal = lazyComponent(() => import('@/components/game/TorcidaFeedModal').then((m) => ({ default: m.TorcidaFeedModal })), 'rede da torcida');
+const AchievementsModal = lazyComponent(() => import('@/components/game/AchievementsModal').then((m) => ({ default: m.AchievementsModal })), 'conquistas');
+const NationalTeamModal = lazyComponent(() => import('@/components/game/NationalTeamModal').then((m) => ({ default: m.NationalTeamModal })), 'seleção');
+const DilemmaModal = lazyComponent(() => import('@/components/game/DilemmaModal').then((m) => ({ default: m.DilemmaModal })), 'dilema');
+const TrophyRoomModal = lazyComponent(() => import('@/components/game/TrophyRoomModal').then((m) => ({ default: m.TrophyRoomModal })), 'sala de troféus');
+const VIPStadiumWeatherModal = lazyComponent(() => import('@/components/game/VIPStadiumWeatherModal').then((m) => ({ default: m.VIPStadiumWeatherModal })), 'estádio VIP');
+const TacticsBoard = lazyComponent(() => import('@/components/game/TacticsBoard').then((m) => ({ default: m.TacticsBoard })), 'prancheta tática', true);
+const RetirementLegacy = lazyComponent(() => import('@/components/game/RetirementLegacy').then((m) => ({ default: m.RetirementLegacy })), 'legado', true);
+const ManagerRosterModal = lazyComponent(() => import('@/components/manager/ManagerRosterModal').then((m) => ({ default: m.ManagerRosterModal })), 'elenco do treinador');
+const ManagerTacticsModal = lazyComponent(() => import('@/components/manager/ManagerTacticsModal').then((m) => ({ default: m.ManagerTacticsModal })), 'táticas do treinador');
+const ManagerTrainingModal = lazyComponent(() => import('@/components/manager/ManagerTrainingModal').then((m) => ({ default: m.ManagerTrainingModal })), 'treino do treinador');
+const ManagerTransferModal = lazyComponent(() => import('@/components/manager/ManagerTransferModal').then((m) => ({ default: m.ManagerTransferModal })), 'mercado do treinador');
+const ManagerFinancesModal = lazyComponent(() => import('@/components/manager/ManagerFinancesModal').then((m) => ({ default: m.ManagerFinancesModal })), 'finanças do treinador');
+const ManagerCareerModal = lazyComponent(() => import('@/components/manager/ManagerCareerModal').then((m) => ({ default: m.ManagerCareerModal })), 'carreira do treinador');
+const ManagerDeepModal = lazyComponent(() => import('@/components/manager/ManagerDeepModal').then((m) => ({ default: m.ManagerDeepModal })), 'gestão do treinador');
+const TacticalBoardMinigame = lazyComponent(() => import('@/components/manager/TacticalBoardMinigame').then((m) => ({ default: m.TacticalBoardMinigame })), 'prancheta');
+const ManagerSpeechMinigame = lazyComponent(() => import('@/components/manager/ManagerSpeechMinigame').then((m) => ({ default: m.ManagerSpeechMinigame })), 'preleção');
 import { SaveBackupPanel } from '@/components/game/SaveBackupPanel';
 import { SimulateSeasonButton, SimulateUntilDecisionButton, YearSummaryModal } from '@/components/game/SeasonSkip';
 import { CareerStoryPanel, InterviewModal } from '@/components/game/CareerStoryPanel';
-import { TorcidaFeedModal } from '@/components/game/TorcidaFeedModal';
-import { AchievementsModal } from '@/components/game/AchievementsModal';
-import { NationalTeamModal } from '@/components/game/NationalTeamModal';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
-import { DilemmaModal } from '@/components/game/DilemmaModal';
-import { TrophyRoomModal } from '@/components/game/TrophyRoomModal';
-import { RetirementLegacy } from '@/components/game/RetirementLegacy';
-import { VIPStadiumWeatherModal } from '@/components/game/VIPStadiumWeatherModal';
 import { QuickTutorial } from '@/components/onboarding/QuickTutorial';
-import { TacticsBoard } from '@/components/game/TacticsBoard';
-import { ManagerRosterModal } from '@/components/manager/ManagerRosterModal';
-import { ManagerTacticsModal } from '@/components/manager/ManagerTacticsModal';
-import { ManagerTrainingModal } from '@/components/manager/ManagerTrainingModal';
-import { ManagerDeepModal } from '@/components/manager/ManagerDeepModal';
-import { ManagerTransferModal } from '@/components/manager/ManagerTransferModal';
-import { ManagerFinancesModal } from '@/components/manager/ManagerFinancesModal';
-import { ManagerCareerModal } from '@/components/manager/ManagerCareerModal';
-import { TacticalBoardMinigame } from '@/components/manager/TacticalBoardMinigame';
-import { ManagerSpeechMinigame } from '@/components/manager/ManagerSpeechMinigame';
 import { playWhistle, playKick, playGoal } from '@/lib/soundEffects';
 import { LIFESTYLE_CATALOG } from '@/data/lifestyleSeed';
 import { DIVISION_LABEL, COMPETITION_LABEL } from '@/data/divisionTabs';
@@ -161,7 +162,18 @@ export default function DashboardPage() {
   const trophies = useGameStore((s) => s.trophies);
 
   const mounted = useIsMounted();
-  const [activeTab, setActiveTab] = useState<'overview' | 'roster' | 'table' | 'life'>('overview');
+  const [activeTab, setActiveTabState] = useState<'overview' | 'roster' | 'table' | 'life'>('overview');
+  // Continuar de onde parou: restaura a aba após montar (sem hydration mismatch).
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('bnr_dashboard_tab');
+      if (saved === 'roster' || saved === 'table' || saved === 'life') setActiveTabState(saved);
+    } catch { /* sem storage, segue */ }
+  }, []);
+  const setActiveTab = (tab: 'overview' | 'roster' | 'table' | 'life') => {
+    setActiveTabState(tab);
+    try { localStorage.setItem('bnr_dashboard_tab', tab); } catch { /* sem storage, segue */ }
+  };
   const [advancing, setAdvancing] = useState(false);
   const [meetingToast, setMeetingToast] = useState<{ message: string; success: boolean } | null>(null);
   const [isControversyModalOpen, setIsControversyModalOpen] = useState(false);
@@ -3146,10 +3158,12 @@ export default function DashboardPage() {
       {/* ============================================================ */}
       {/* MODAL 4: LOJA DO ATLETA (NEW STAR SOCCER) */}
       {/* ============================================================ */}
+      {isShopModalOpen && (
       <NSSPlayerShopModal
         isOpen={isShopModalOpen}
         onClose={() => setIsShopModalOpen(false)}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 5: MINIGAMES LIVRES DE TREINO (NSS) */}
@@ -3432,6 +3446,7 @@ export default function DashboardPage() {
       )}
 
       {/* Modal de Resultados da Rodada (Simulação Rápida / Pós-Jogo) */}
+      {roundResultModalOpen && (
       <RoundResultModal
         isOpen={!!roundResultModalOpen}
         onClose={() => setRoundResultModalOpen(false)}
@@ -3440,51 +3455,64 @@ export default function DashboardPage() {
           setIsControversyModalOpen(true);
         }}
       />
+      )}
 
       {/* Modal de Proposta de Transferência (Mercado da Bola) */}
+      {(isTransferModalOpen || (!!pendingTransferOffer && transferDismissedKey !== `${pendingTransferOffer.fromClubId}-${pendingTransferOffer.weeklyWageOffer}`)) && (
       <TransferOfferModal
         isOpen={isTransferModalOpen || (!!pendingTransferOffer && transferDismissedKey !== `${pendingTransferOffer.fromClubId}-${pendingTransferOffer.weeklyWageOffer}`)}
         onClose={() => { setIsTransferModalOpen(false); if (pendingTransferOffer) setTransferDismissedKey(`${pendingTransferOffer.fromClubId}-${pendingTransferOffer.weeklyWageOffer}`); }}
       />
+      )}
 
       {/* Modal de Coletiva Polêmica */}
+      {isControversyModalOpen && (
       <ControversyModal 
         isOpen={isControversyModalOpen} 
         onClose={() => setIsControversyModalOpen(false)} 
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 6: CARTINHA DA CARREIRA (PNG INSTAGRAM/WHATSAPP) */}
       {/* ============================================================ */}
+      {isShareCardOpen && (
       <CareerShareCardModal
         isOpen={isShareCardOpen}
         onClose={() => setIsShareCardOpen(false)}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 7: REDE SOCIAL DA TORCIDA (TWITTER/COMENTÁRIOS) */}
       {/* ============================================================ */}
+      {isTorcidaFeedOpen && (
       <TorcidaFeedModal
         isOpen={isTorcidaFeedOpen}
         onClose={() => setIsTorcidaFeedOpen(false)}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 8: HALL DA FAMA & CONQUISTAS (BADGES BRASFOOT) */}
       {/* ============================================================ */}
+      {isAchievementsOpen && (
       <AchievementsModal
         isOpen={isAchievementsOpen}
         onClose={() => setIsAchievementsOpen(false)}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 9: SELEÇÃO BRASILEIRA (CONVOCAÇÃO & AMARELINHA) */}
       {/* ============================================================ */}
+      {isNationalTeamOpen && (
       <NationalTeamModal
         isOpen={isNationalTeamOpen}
         onClose={() => setIsNationalTeamOpen(false)}
         tier={mode === 'player' && playerProfile?.isYouthTeam ? 'sub_20' : 'senior'}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 10: EDITOR DE AVATAR (VISUAL DO JOGADOR/TREINADOR) */}
@@ -3500,79 +3528,103 @@ export default function DashboardPage() {
       {/* ============================================================ */}
       {/* MODAIS DO MODO TREINADOR (6 TELAS OFICIAIS COMPLETAS) */}
       {/* ============================================================ */}
+      {isManagerRosterOpen && (
       <ManagerRosterModal
         isOpen={isManagerRosterOpen}
         onClose={() => setIsManagerRosterOpen(false)}
       />
+      )}
 
+      {isManagerTacticsOpen && (
       <ManagerTacticsModal
         isOpen={isManagerTacticsOpen}
         onClose={() => setIsManagerTacticsOpen(false)}
       />
+      )}
 
+      {isManagerTrainingOpen && (
       <ManagerTrainingModal
         isOpen={isManagerTrainingOpen}
         onClose={() => setIsManagerTrainingOpen(false)}
       />
+      )}
 
+      {isManagerTransferMarketOpen && (
       <ManagerTransferModal
         isOpen={isManagerTransferMarketOpen}
         onClose={() => setIsManagerTransferMarketOpen(false)}
       />
+      )}
 
+      {isManagerFinancesOpen && (
       <ManagerFinancesModal
         isOpen={isManagerFinancesOpen}
         onClose={() => setIsManagerFinancesOpen(false)}
       />
+      )}
 
+      {isManagerCareerOpen && (
       <ManagerCareerModal
         isOpen={isManagerCareerOpen}
         onClose={() => setIsManagerCareerOpen(false)}
       />
+      )}
 
+      {isManagerDeepOpen && (
       <ManagerDeepModal
         isOpen={isManagerDeepOpen}
         onClose={() => setIsManagerDeepOpen(false)}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MINIJOGOS OFICIAIS DO TREINADOR: PRANCHETA E PRELEÇÃO        */}
       {/* ============================================================ */}
+      {isTacticalBoardOpen && (
       <TacticalBoardMinigame
         isOpen={isTacticalBoardOpen}
         onClose={() => setIsTacticalBoardOpen(false)}
       />
+      )}
 
+      {isManagerSpeechOpen && (
       <ManagerSpeechMinigame
         isOpen={isManagerSpeechOpen}
         onClose={() => setIsManagerSpeechOpen(false)}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 11: DILEMAS, COLETIVAS E ENTREVISTAS COM CONSEQUÊNCIAS */}
       {/* ============================================================ */}
       <InterviewModal />
+      {pendingDilemma && (
       <DilemmaModal
         isOpen={!!pendingDilemma}
         dilemma={pendingDilemma}
         onClose={dismissDilemma}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 12: SALA DE TROFÉUS & RANKING HISTÓRICO DE CAMPEÕES */}
       {/* ============================================================ */}
+      {isTrophyRoomOpen && (
       <TrophyRoomModal
         isOpen={isTrophyRoomOpen}
         onClose={() => setIsTrophyRoomOpen(false)}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAL 13: PERSONALIZAÇÃO DE ESTÁDIO & CLIMA VIP (PRO)        */}
       {/* ============================================================ */}
+      {isStadiumModalOpen && (
       <VIPStadiumWeatherModal
         isOpen={isStadiumModalOpen}
         onClose={() => setIsStadiumModalOpen(false)}
       />
+      )}
 
       {/* Tutorial Inicial Rápido de 60 Segundos */}
       <QuickTutorial

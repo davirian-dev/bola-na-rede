@@ -63,3 +63,40 @@ describe('polimento sem função nova (18/12/2026)', () => {
     expect(tut).toContain('nextButtonRef.current?.focus()');
   });
 });
+
+describe('fatiar dashboard sem função nova (18/12/2026 noite)', () => {
+  it('modais sob demanda fora do import estático e com gate de abertura', () => {
+    const dash = read('src/app/dashboard/page.tsx');
+    for (const name of [
+      'NSSPlayerShopModal', 'TrophyRoomModal', 'ManagerRosterModal',
+      'ManagerTransferModal', 'ManagerFinancesModal', 'TacticsBoard',
+      'AchievementsModal', 'DilemmaModal', 'RoundResultModal',
+    ]) {
+      expect(dash).not.toMatch(new RegExp(`import \\{ ${name} \\} from`));
+      expect(dash).toContain(`const ${name} = lazyComponent(`);
+    }
+    // Gate: modal fechado nem monta (chunk não baixa no load).
+    expect(dash).toContain('{isShopModalOpen && (');
+    expect(dash).toContain('{isTrophyRoomOpen && (');
+    expect(dash).toContain('{pendingDilemma && (');
+  });
+
+  it('supabase só baixa sob demanda', () => {
+    const client = read('src/lib/supabase/client.ts');
+    expect(client).not.toContain("from '@supabase/ssr';\nimport type");
+    expect(client).toContain("await import('@supabase/ssr')");
+    expect(client).toContain('export async function getSupabase');
+  });
+
+  it('lazyComponent tem cache e placeholder inline', () => {
+    const lazy = read('src/components/lazyComponent.tsx');
+    expect(lazy).toContain('let cached');
+    expect(lazy).toContain('inline = false');
+  });
+
+  it('dashboard lembra a aba (continuar de onde parou)', () => {
+    const dash = read('src/app/dashboard/page.tsx');
+    expect(dash).toContain("localStorage.getItem('bnr_dashboard_tab')");
+    expect(dash).toContain("localStorage.setItem('bnr_dashboard_tab', tab)");
+  });
+});

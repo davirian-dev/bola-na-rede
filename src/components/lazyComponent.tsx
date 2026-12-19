@@ -12,9 +12,12 @@ import React, { useEffect, useState } from 'react';
 export function lazyComponent<C extends React.FunctionComponent<any>>(
   loader: () => Promise<{ default: C }>,
   label: string,
+  inline = false,
 ): C {
+  // Cache por componente: reabrir não pisca o placeholder de novo.
+  let cached: C | null = null;
   function Lazy(props: React.ComponentProps<C>) {
-    const [Component, setComponent] = useState<C | null>(null);
+    const [Component, setComponent] = useState<C | null>(() => cached);
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
 
@@ -22,6 +25,7 @@ export function lazyComponent<C extends React.FunctionComponent<any>>(
       let cancelled = false;
       loader()
         .then((mod) => {
+          cached = mod.default;
           if (!cancelled) setComponent(() => mod.default);
         })
         .catch(() => {
@@ -40,7 +44,9 @@ export function lazyComponent<C extends React.FunctionComponent<any>>(
         role="status"
         aria-live="polite"
         aria-label={failed ? `Falha ao carregar ${label}` : `Carregando ${label}`}
-        className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-black/85 p-4 text-center text-white"
+        className={inline
+          ? 'flex min-h-40 flex-col items-center justify-center gap-2 rounded-3xl border border-border bg-card p-4 text-center'
+          : 'fixed inset-0 z-50 flex flex-col items-center justify-center gap-2 bg-black/85 p-4 text-center text-white'}
       >
         {failed ? (
           <>

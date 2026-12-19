@@ -2,7 +2,6 @@
 // BOLA NA REDE: CARREIRA - RESILIENT SUPABASE CLIENT (src/lib/supabase/client.ts)
 // ==============================================================================
 
-import { createBrowserClient } from '@supabase/ssr';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 let client: SupabaseClient | null = null;
@@ -22,7 +21,9 @@ export function isSupabaseConfigured(): boolean {
   }
 }
 
-export function getSupabase(): SupabaseClient | null {
+// Lazy: @supabase/ssr só baixa quando nuvem/ranking/login é usado,
+// fora do JS inicial do dashboard (celular fraco).
+export async function getSupabase(): Promise<SupabaseClient | null> {
   if (typeof window === 'undefined') return null;
 
   if (!isSupabaseConfigured()) {
@@ -30,6 +31,7 @@ export function getSupabase(): SupabaseClient | null {
   }
 
   if (!client) {
+    const { createBrowserClient } = await import('@supabase/ssr');
     client = createBrowserClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!

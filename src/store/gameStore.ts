@@ -4037,7 +4037,7 @@ export const useGameStore = create<GameStore>()(
           return { success: false, message: 'Supabase não configurado no servidor.' };
         }
 
-        const supabase = getSupabase();
+        const supabase = await getSupabase();
         if (!supabase) {
           return { success: false, message: 'Falha ao inicializar conexão com o banco de dados.' };
         }
@@ -4104,7 +4104,7 @@ export const useGameStore = create<GameStore>()(
       },
 
       loadSaveFromSupabase: async (saveId) => {
-        const supabase = getSupabase();
+        const supabase = await getSupabase();
         if (!supabase) {
           return { success: false, message: 'Banco de dados não disponível.' };
         }
@@ -4207,7 +4207,7 @@ export const useGameStore = create<GameStore>()(
           ? (state.playerProfile?.clubId ? (state.clubs[state.playerProfile.clubId]?.name || 'Base Sub-20') : 'Base') 
           : (state.managerProfile?.clubId ? (state.clubs[state.managerProfile.clubId]?.name || 'Clube') : 'Clube');
 
-        const supabase = getSupabase();
+        const supabase = await getSupabase();
         if (supabase) {
           try {
             const { data: { user } } = await supabase.auth.getUser();
@@ -4246,7 +4246,7 @@ export const useGameStore = create<GameStore>()(
       fetchOnlineLeaderboard: async (modeFilter) => {
         const state = get();
         const selectedMode = modeFilter || state.mode;
-        const supabase = getSupabase();
+        const supabase = await getSupabase();
 
         let realEntries: OnlineLeaderboardEntry[] = [];
         if (supabase) {

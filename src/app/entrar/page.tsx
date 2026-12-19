@@ -88,7 +88,7 @@ export default function LandingAuthPage() {
       return;
     }
 
-    const supabase = getSupabase();
+    const supabase = await getSupabase();
     if (!supabase) {
       setErrorMessage('Erro ao inicializar conexão com o banco.');
       return;
@@ -131,7 +131,7 @@ export default function LandingAuthPage() {
       return;
     }
 
-    const supabase = getSupabase();
+    const supabase = await getSupabase();
     if (!supabase) {
       setErrorMessage('Erro ao inicializar conexão com o banco.');
       return;
