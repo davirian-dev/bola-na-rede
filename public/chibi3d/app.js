@@ -1570,12 +1570,12 @@
     if (f) loadBody(URL.createObjectURL(f), f.name);
   });
   glbBack.onclick = function () { setGlbMode(false); };
-  var HAIR_URL = { cornrows: "assets/hair-cornrows.glb", fade: "assets/hair-degrade.glb",
-                   moicano: "assets/hair-moicano.glb" };
+  var HAIR_URL = { cornrows: "/chibi3d/assets/hair-cornrows.glb", fade: "/chibi3d/assets/hair-degrade.glb",
+                   moicano: "/chibi3d/assets/hair-moicano.glb" };
   window.__loadHair = function (key) {
     if (!hairGlb[key] && HAIR_URL[key]) { hairGlb[key] = new THREE.Group(); loadHair(key, HAIR_URL[key]); }
   };
-  loadBody(qs.get("glb") || "assets/corpo-base.glb", qs.get("glb") ? "exemplo" : "corpo TRELLIS.2");
+  loadBody(qs.get("glb") || "/chibi3d/assets/corpo-base.glb", qs.get("glb") ? "exemplo" : "corpo TRELLIS.2");
   if (state.hair !== "none") window.__loadHair(state.hair);
   applyAge();
 
