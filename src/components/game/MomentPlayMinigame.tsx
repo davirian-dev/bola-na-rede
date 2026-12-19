@@ -15,6 +15,8 @@ import { useGameStore } from '@/store/gameStore';
 import { packFor } from '@/engine/positionPacks';
 import { drawChibiSprite, useChibiPack } from '@/components/game/ChibiCharacter';
 import { chibiFrame } from '@/engine/chibiV4';
+import { sound } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
 import {
   MOMENT_TYPES,
   PASS_TYPES,
@@ -342,6 +344,9 @@ export function MomentPlayMinigame({
       setLastResult(result);
       setPhase('animating');
       setFeedback('Bola a caminho…');
+      // Sensação do lance: chute sai com som e vibração curta.
+      sound.playKickPower(Math.round(power * 100));
+      haptic(HAPTIC.kick);
     },
     [activeTypeId, attempt, attribute, combo, mode, opponentOverall, playMode, power, seed, stage],
   );
@@ -357,6 +362,9 @@ export function MomentPlayMinigame({
       () => {
         const result = stateRef.current.result;
         if (!result) return;
+        if (result.outcome === 'goal') { sound.playGoal(); haptic(HAPTIC.goal); }
+        else if (result.success) { sound.playCheer(); haptic(HAPTIC.tap); }
+        else { sound.playWhistle(); haptic(HAPTIC.miss); }
         // Recordes de distância/velocidade + mapa de calor (vitrine/perfil)
         recordMomentRecord({
           kind: result.kind,
@@ -416,6 +424,9 @@ export function MomentPlayMinigame({
         distanceM: result.reached * 8, speedKmh: 0, impactX: 0, impactY: 0,
         chain: result.reached,
       });
+      if (result.outcome === 'goal') { sound.playGoal(); haptic(HAPTIC.goal); }
+      else if (result.success) { sound.playCheer(); haptic(HAPTIC.tap); }
+      else { sound.playWhistle(); haptic(HAPTIC.miss); }
       setSwipeResult(result);
       stateRef.current.phase = 'result';
       setPhase('result');

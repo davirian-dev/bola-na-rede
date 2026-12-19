@@ -42,7 +42,7 @@ import { MomentPlayMinigame, type MomentPlayResult } from '@/components/game/Mom
 import { DribbleMinigame } from '@/components/match/DribbleMinigame';
 import { GoalkeeperMinigame } from '@/components/match/GoalkeeperMinigame';
 import { DefenseMinigame } from '@/components/match/DefenseMinigame';
-import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigame';
+import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
 import { TacticalBoardMinigame } from '@/components/manager/TacticalBoardMinigame';
 import { ManagerSpeechMinigame } from '@/components/manager/ManagerSpeechMinigame';
 import { ChibiCharacter, drawChibiSprite, useChibiPack } from '@/components/game/ChibiCharacter';

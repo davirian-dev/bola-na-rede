@@ -1,5 +1,6 @@
 'use client';
 
+import { useShotWatchdog } from '@/hooks/useShotWatchdog';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
@@ -73,6 +74,9 @@ export function NSSPenaltyMinigame({
   const [isDraggingBall, setIsDraggingBall] = useState<boolean>(false);
 
   // Referências físicas (declaradas antes dos effects)
+  // Watchdog: rAF/física travada não congela o lance.
+  useShotWatchdog(shotResult === 'shooting', () => { setShotResult('out'); setFeedbackText('Pra fora! Lance encerrado.'); });
+
   const gameStateRef = useRef({
     ball: { 
       x: 200, 

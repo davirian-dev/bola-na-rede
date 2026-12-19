@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ChevronRight, ChevronLeft, X } from 'lucide-react';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
@@ -39,6 +39,7 @@ const STEPS = [
 export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
+  const nextButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -73,13 +74,27 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
     }
   };
 
+// Acessibilidade: foco no botão principal ao abrir e setas navegam.
+  useEffect(() => {
+    if (!isOpen) return;
+    nextButtonRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') handleNext();
+      if (e.key === 'ArrowLeft') handlePrev();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // handleNext/handlePrev dependem do passo atual; re-registra a cada passo.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, currentStep]);
+
   if (!isOpen) return null;
 
   const step = STEPS[currentStep];
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bnr-card relative w-full max-w-md border-emerald-500/40 rounded-[1.75rem] p-5 sm:p-6 shadow-2xl flex flex-col items-center text-center space-y-4">
+      <div role="dialog" aria-modal="true" aria-labelledby="bnr-tutorial-title" className="bnr-card relative w-full max-w-md border-emerald-500/40 rounded-[1.75rem] p-5 sm:p-6 shadow-2xl flex flex-col items-center text-center space-y-4">
         {/* Botão fechar */}
         <button
           onClick={handleDismiss}
@@ -90,7 +105,7 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
         </button>
 
         {/* Indicador de Passos */}
-        <div className="flex gap-1.5 mb-1">
+        <div className="flex gap-1.5 mb-1" role="progressbar" aria-label="Progresso do tutorial" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={currentStep + 1}>
           {STEPS.map((_, i) => (
             <div
               key={i}
@@ -111,7 +126,7 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
           <span className="bnr-eyebrow">
             Passo {currentStep + 1} de {STEPS.length}
           </span>
-          <h2 className="font-display text-xl md:text-2xl font-black text-foreground">{step.title}</h2>
+          <h2 id="bnr-tutorial-title" className="font-display text-xl md:text-2xl font-black text-foreground">{step.title}</h2>
           <p className="text-sm text-muted-foreground font-semibold">{step.subtitle}</p>
         </div>
 
@@ -134,6 +149,7 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
           )}
 
           <button
+            ref={nextButtonRef}
             onClick={handleNext}
             className="px-5 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-sm shadow-md transition flex items-center gap-1.5 active:scale-95"
           >

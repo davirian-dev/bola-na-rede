@@ -17,21 +17,28 @@ import { OverallBadge } from '@/components/game/OverallBadge';
 import { ControversyModal } from '@/components/game/ControversyModal';
 import { RoundResultModal } from '@/components/game/RoundResultModal';
 import { TransferOfferModal } from '@/components/game/TransferOfferModal';
-import { LiveMatchModal } from '@/components/game/LiveMatchModal';
 import { NSSPlayerShopModal } from '@/components/game/NSSPlayerShopModal';
-import { NSSPenaltyMinigame } from '@/components/game/NSSPenaltyMinigame';
-import { NSSFreeKickMinigame } from '@/components/game/NSSFreeKickMinigame';
-import { NSSLongShotMinigame } from '@/components/game/NSSLongShotMinigame';
-import { NSSInsideBoxMinigame } from '@/components/game/NSSInsideBoxMinigame';
-import { NSSHeaderMinigame } from '@/components/game/NSSHeaderMinigame';
-import { NSSDefenseMinigame } from '@/components/game/NSSDefenseMinigame';
-import { NSSPassMinigame } from '@/components/game/NSSPassMinigame';
-import { MomentPlayMinigame } from '@/components/game/MomentPlayMinigame';
-import { FreestyleMinigame } from '@/components/game/FreestyleMinigame';
-import { DribbleMinigame } from '@/components/match/DribbleMinigame';
-import { DefenseMinigame, DefenseVariant } from '@/components/match/DefenseMinigame';
-import { GoalkeeperMinigame, GoalkeeperVariant } from '@/components/match/GoalkeeperMinigame';
+import type { DefenseVariant } from '@/components/match/DefenseMinigame';
+import type { GoalkeeperVariant } from '@/components/match/GoalkeeperMinigame';
 import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
+import { lazyComponent } from '@/components/lazyComponent';
+
+// Pesados e sob demanda: fora do JS inicial do dashboard (celular fraco).
+const LiveMatchModal = lazyComponent(() => import('@/components/game/LiveMatchModal').then((m) => ({ default: m.LiveMatchModal })), 'partida ao vivo');
+const MomentPlayMinigame = lazyComponent(() => import('@/components/game/MomentPlayMinigame').then((m) => ({ default: m.MomentPlayMinigame })), 'lance decisivo');
+const FreestyleMinigame = lazyComponent(() => import('@/components/game/FreestyleMinigame').then((m) => ({ default: m.FreestyleMinigame })), 'freestyle');
+const NSSPenaltyMinigame = lazyComponent(() => import('@/components/game/NSSPenaltyMinigame').then((m) => ({ default: m.NSSPenaltyMinigame })), 'pênalti');
+const NSSFreeKickMinigame = lazyComponent(() => import('@/components/game/NSSFreeKickMinigame').then((m) => ({ default: m.NSSFreeKickMinigame })), 'falta');
+const NSSLongShotMinigame = lazyComponent(() => import('@/components/game/NSSLongShotMinigame').then((m) => ({ default: m.NSSLongShotMinigame })), 'bomba de longe');
+const NSSInsideBoxMinigame = lazyComponent(() => import('@/components/game/NSSInsideBoxMinigame').then((m) => ({ default: m.NSSInsideBoxMinigame })), 'cara a cara');
+const NSSHeaderMinigame = lazyComponent(() => import('@/components/game/NSSHeaderMinigame').then((m) => ({ default: m.NSSHeaderMinigame })), 'cabeceio');
+const NSSDefenseMinigame = lazyComponent(() => import('@/components/game/NSSDefenseMinigame').then((m) => ({ default: m.NSSDefenseMinigame })), 'desarme');
+const NSSPassMinigame = lazyComponent(() => import('@/components/game/NSSPassMinigame').then((m) => ({ default: m.NSSPassMinigame })), 'passe');
+const DribbleMinigame = lazyComponent(() => import('@/components/match/DribbleMinigame').then((m) => ({ default: m.DribbleMinigame })), 'drible 1v1');
+const DefenseMinigame = lazyComponent(() => import('@/components/match/DefenseMinigame').then((m) => ({ default: m.DefenseMinigame })), 'defesa pro');
+const GoalkeeperMinigame = lazyComponent(() => import('@/components/match/GoalkeeperMinigame').then((m) => ({ default: m.GoalkeeperMinigame })), 'goleiro pro');
+const AvatarCreatorModal = lazyComponent(() => import('@/components/game/AvatarCreatorModal').then((m) => ({ default: m.AvatarCreatorModal })), 'editor de avatar');
+const CareerCardGenerator = lazyComponent(() => import('@/components/share/CareerCardGenerator').then((m) => ({ default: m.CareerCardGenerator })), 'card de carreira');
 import { CareerShareCardModal } from '@/components/game/CareerShareCardModal';
 import { SaveBackupPanel } from '@/components/game/SaveBackupPanel';
 import { SimulateSeasonButton, SimulateUntilDecisionButton, YearSummaryModal } from '@/components/game/SeasonSkip';
@@ -40,13 +47,11 @@ import { TorcidaFeedModal } from '@/components/game/TorcidaFeedModal';
 import { AchievementsModal } from '@/components/game/AchievementsModal';
 import { NationalTeamModal } from '@/components/game/NationalTeamModal';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
-import { AvatarCreatorModal } from '@/components/game/AvatarCreatorModal';
 import { DilemmaModal } from '@/components/game/DilemmaModal';
 import { TrophyRoomModal } from '@/components/game/TrophyRoomModal';
 import { RetirementLegacy } from '@/components/game/RetirementLegacy';
 import { VIPStadiumWeatherModal } from '@/components/game/VIPStadiumWeatherModal';
 import { QuickTutorial } from '@/components/onboarding/QuickTutorial';
-import { CareerCardGenerator } from '@/components/share/CareerCardGenerator';
 import { TacticsBoard } from '@/components/game/TacticsBoard';
 import { ManagerRosterModal } from '@/components/manager/ManagerRosterModal';
 import { ManagerTacticsModal } from '@/components/manager/ManagerTacticsModal';
@@ -3484,11 +3489,13 @@ export default function DashboardPage() {
       {/* ============================================================ */}
       {/* MODAL 10: EDITOR DE AVATAR (VISUAL DO JOGADOR/TREINADOR) */}
       {/* ============================================================ */}
+      {isAvatarCreatorOpen && (
       <AvatarCreatorModal
         isOpen={isAvatarCreatorOpen}
         onClose={() => setIsAvatarCreatorOpen(false)}
         initialAvatar={mode === 'player' ? playerProfile?.avatar : managerProfile?.avatar}
       />
+      )}
 
       {/* ============================================================ */}
       {/* MODAIS DO MODO TREINADOR (6 TELAS OFICIAIS COMPLETAS) */}

@@ -1,5 +1,6 @@
 'use client';
 
+import { useShotWatchdog } from '@/hooks/useShotWatchdog';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
@@ -65,6 +66,9 @@ export function NSSPassMinigame({
   const [power, setPower] = useState<number>(55); // Barra de Força 10% a 100%
 
   // Estado da simulação física em Canvas2D (declarado antes dos effects)
+  // Watchdog: rAF/física travada não congela o lance.
+  useShotWatchdog(passResult === 'passing', () => { setPassResult('out'); });
+
   const simRef = useRef({
     ball: { x: 200, y: 290, vx: 0, vy: 0, moving: false, radius: 7 },
     passer: { x: 200, y: 300, radius: 10 },

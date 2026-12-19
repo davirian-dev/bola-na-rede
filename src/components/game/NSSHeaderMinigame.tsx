@@ -1,5 +1,6 @@
 'use client';
 
+import { useShotWatchdog } from '@/hooks/useShotWatchdog';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
@@ -72,6 +73,9 @@ export function NSSHeaderMinigame({
     onGoalRef.current = onScoreGoal;
     onMissRef.current = onMiss;
   }, [onScoreGoal, onMiss]);
+
+  // Watchdog: rAF/física travada não congela o lance.
+  useShotWatchdog(headerState === 'jumping', () => { setHeaderState('out'); setFeedbackText('Passou da bola! Lance encerrado.'); });
 
   const simRef = useRef({
     state: 'incoming' as 'incoming' | 'jumping' | 'goal' | 'saved' | 'out',
