@@ -79,6 +79,17 @@ export function QuickStartClient() {
     window.location.href = mode === 'manager' ? '/new-career?mode=manager' : '/new-career';
   };
 
+  // Primeiro minuto: 1 toque cria a carreira rápida e cai direto no lance.
+  const playNow = () => {
+    const state = useGameStore.getState();
+    const decision = decideQuickStart(state);
+    if (decision.action === 'create') {
+      state.setGuestMode(true);
+      state.startPlayerCareer(decision.params);
+    }
+    router.push('/dashboard?primeiro=1');
+  };
+
   const quickFreestyle = () => {
     if (!hasCareer) {
       const state = useGameStore.getState();
@@ -144,6 +155,16 @@ export function QuickStartClient() {
           <div role="alert" className="rounded-2xl border border-red-500/60 bg-card p-3 text-xs font-bold">{error}</div>
         )}
 
+        {!hasCareer && (
+          <button type="button" onClick={playNow}
+            className="w-full rounded-3xl bg-emerald-500 text-emerald-950 p-4 text-left font-black min-h-16 flex items-center gap-3 shadow-lg shadow-emerald-500/25">
+            <span className="grid place-items-center w-11 h-11 shrink-0 rounded-2xl bg-emerald-950/15"><Play className="w-6 h-6 fill-current" /></span>
+            <span className="flex-1 min-w-0">Jogar agora
+            <span className="block text-xs font-bold opacity-80">Carreira pronta em 1 toque, direto pro lance. Personaliza depois.</span></span>
+            <ChevronRight className="w-5 h-5 shrink-0" />
+          </button>
+        )}
+
         {hasCareer && (
           <button type="button" onClick={() => router.push('/dashboard')}
             className="w-full rounded-3xl bg-emerald-500 text-emerald-950 p-4 text-left font-black min-h-16 flex items-center gap-3 shadow-lg shadow-emerald-500/25">
@@ -173,6 +194,7 @@ export function QuickStartClient() {
           <ChevronRight className="w-5 h-5 shrink-0 text-muted-foreground" />
         </button>
 
+        {(hasCareer || slots.some(Boolean)) && (
         <section aria-label="Slots de carreira" className="space-y-2">
           <h2 className="bnr-eyebrow flex items-center gap-1.5"><Save className="w-3.5 h-3.5" /> Suas carreiras neste aparelho</h2>
           {slots.map((meta, i) => {
@@ -200,6 +222,7 @@ export function QuickStartClient() {
             );
           })}
         </section>
+        )}
 
         {confirmNew && (
           <div role="alertdialog" aria-label="Confirmar sobrescrever slot" className="rounded-2xl border border-amber-500/50 bg-card p-4 space-y-3">

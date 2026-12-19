@@ -8,6 +8,7 @@ import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
 import { CheckCircle2, XCircle, Flame, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
 import { FrameClock } from '@/lib/frameClock';
 import {
   drawPitchBackground,
@@ -170,7 +171,7 @@ export function NSSInsideBoxMinigame({
             s.state = 'goal';
             s.netStretch = 10;
             setBoxState('goal');
-            sound.playGoal();
+            sound.playGoal(); haptic(HAPTIC.goal);
             if (s.option === 'chip') {
               setFeedbackText('CAVADINHA DE ANTOLOGIA! Encobriu o goleiro com frieza absurda! 🔥');
             } else if (s.option === 'corner') {
@@ -188,7 +189,7 @@ export function NSSInsideBoxMinigame({
           } else {
             s.state = 'saved';
             setBoxState('saved');
-            sound.playWoodwork();
+            sound.playWoodwork(); haptic(HAPTIC.miss);
             setFeedbackText('MILAGRE DO GOLEIRO! Fechou o ângulo e salvou no reflexo!');
             onMissRef.current?.();
           }

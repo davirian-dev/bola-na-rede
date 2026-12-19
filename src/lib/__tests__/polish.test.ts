@@ -100,3 +100,42 @@ describe('fatiar dashboard sem função nova (18/12/2026 noite)', () => {
     expect(dash).toContain("localStorage.setItem('bnr_dashboard_tab', tab)");
   });
 });
+
+describe('lacunas fechadas: primeiro minuto, sensação, voltar, compartilhar', () => {
+  it('primeiro minuto: Jogar agora em 1 toque e lance direto, tutorial não bloqueia', () => {
+    const jogar = read('src/app/jogar/QuickStartClient.tsx');
+    expect(jogar).toContain('Jogar agora');
+    expect(jogar).toContain("router.push('/dashboard?primeiro=1')");
+    const dash = read('src/app/dashboard/page.tsx');
+    expect(dash).toContain("get('primeiro') === '1'");
+    expect(dash).toContain("setTrainingType('moment_play')");
+    expect(dash).toContain('suppressAutoOpen={isFirstPlay}');
+    const landing = read('src/app/landing.ts');
+    expect(landing).not.toContain('href=\\"/entrar\\"');
+  });
+
+  it('sensação: freestyle tem som e NSS vibram no gol/erro', () => {
+    const free = read('src/components/game/FreestyleMinigame.tsx');
+    expect(free).toContain('sound.playPoint()');
+    expect(free).toContain('sound.playGoal(); haptic(HAPTIC.goal)');
+    for (const f of ['NSSPenaltyMinigame', 'NSSFreeKickMinigame', 'NSSHeaderMinigame', 'NSSInsideBoxMinigame', 'NSSLongShotMinigame', 'NSSPassMinigame', 'NSSDefenseMinigame']) {
+      expect(read(`src/components/game/${f}.tsx`)).toContain('haptic(HAPTIC.');
+    }
+  });
+
+  it('voltar amanhã: objetivo de hoje e sequência no dashboard, sem push fingido', () => {
+    const dash = read('src/app/dashboard/page.tsx');
+    expect(dash).toContain('Objetivo de hoje');
+    expect(dash).toContain('bnr_return_loop');
+    expect(dash).toContain('sem spam');
+  });
+
+  it('compartilhar: cartinha alcançável e freestyle pela folha nativa', () => {
+    const dash = read('src/app/dashboard/page.tsx');
+    expect(dash).toContain('onClick={() => setIsShareCardOpen(true)}');
+    expect(dash).toContain('Compartilhar carreira');
+    const free = read('src/components/game/FreestyleMinigame.tsx');
+    expect(free).toContain('shareResultText({');
+    expect(free).not.toContain('https://wa.me/?text=');
+  });
+});

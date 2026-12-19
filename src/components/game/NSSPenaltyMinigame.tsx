@@ -12,6 +12,7 @@ import {
   Target
 } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
 import { dampFactor, FrameClock } from '@/lib/frameClock';
 import { getCommentary } from '@/engine/commentary';
 import { 
@@ -407,7 +408,7 @@ export function NSSPenaltyMinigame({
           setShotResult('woodwork');
           b.screenShake = 8;
           setFeedbackText(getCommentary('shot_woodwork', actorName, oppClub));
-          sound.playWoodwork();
+          sound.playWoodwork(); haptic(HAPTIC.miss);
           onMiss?.();
         } else if (inGoalX && inGoalY && b.z < 40) {
           // GOL!
@@ -422,7 +423,7 @@ export function NSSPenaltyMinigame({
             setFeedbackText('⚽ GOOOOOOOOOL! NA GAVETA! QUE PINTURA!');
           }
           confetti({ particleCount: 75, spread: 65, origin: { y: 0.6 } });
-          sound.playGoal();
+          sound.playGoal(); haptic(HAPTIC.goal);
           onScoreGoal?.(1.5);
         } else if (b.y <= 8 || b.x < -20 || b.x > width + 20) {
           // Pra Fora! Animação contínua até sair pela linha de fundo

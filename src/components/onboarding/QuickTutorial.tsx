@@ -6,6 +6,8 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 interface QuickTutorialProps {
   forceOpen?: boolean;
+  /** Primeiro lance: não bloqueia a entrada; tutorial aparece na próxima visita. */
+  suppressAutoOpen?: boolean;
   onClose?: () => void;
 }
 
@@ -36,7 +38,7 @@ const STEPS = [
   },
 ];
 
-export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps) {
+export function QuickTutorial({ forceOpen = false, suppressAutoOpen = false, onClose }: QuickTutorialProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
@@ -44,11 +46,11 @@ export function QuickTutorial({ forceOpen = false, onClose }: QuickTutorialProps
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const seen = localStorage.getItem('bnr_tutorial_seen');
-    if (!seen || forceOpen) {
+    if (forceOpen || (!seen && !suppressAutoOpen)) {
       const timer = setTimeout(() => setIsOpen(true), 0);
       return () => clearTimeout(timer);
     }
-  }, [forceOpen]);
+  }, [forceOpen, suppressAutoOpen]);
 
   const handleDismiss = () => {
     setIsOpen(false);

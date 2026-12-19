@@ -63,6 +63,7 @@ import { SimulateSeasonButton, SimulateUntilDecisionButton, YearSummaryModal } f
 import { CareerStoryPanel, InterviewModal } from '@/components/game/CareerStoryPanel';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
 import { QuickTutorial } from '@/components/onboarding/QuickTutorial';
+import { dailyObjective, nextReturnLoop, type ReturnLoopState } from '@/lib/returnLoop';
 import { playWhistle, playKick, playGoal } from '@/lib/soundEffects';
 import { LIFESTYLE_CATALOG } from '@/data/lifestyleSeed';
 import { DIVISION_LABEL, COMPETITION_LABEL } from '@/data/divisionTabs';
@@ -208,6 +209,10 @@ export default function DashboardPage() {
   const [trainingFeedback, setTrainingFeedback] = useState<string | null>(null);
   const initRanRef = React.useRef(false);
   const freestyleOpenedRef = React.useRef(false);
+  const firstPlayOpenedRef = React.useRef(false);
+  const [returnStreak, setReturnStreak] = useState(1);
+  const [isFirstPlay, setIsFirstPlay] = useState(false);
+  const closeTraining = () => { setIsTrainingModalOpen(false); setIsFirstPlay(false); };
 
   // Treino em minigame: limite semanal de ganhos, sem gol de carreira.
   const handleTrainingResult = (params: Parameters<typeof applyMinigameResult>[0]) => {
@@ -240,7 +245,7 @@ export default function DashboardPage() {
   // Fila de modais inline: Escape/voltar fecham só o topo (ver lib/modalStack).
   useModalDismiss(Boolean(promotionModalOpen), closePromotionModal);
   useModalDismiss(Boolean(seasonSummaryModalOpen && lastSeasonSummary), closeSeasonSummaryModal);
-  useModalDismiss(isTrainingModalOpen, () => setIsTrainingModalOpen(false));
+  useModalDismiss(isTrainingModalOpen, () => closeTraining());
 
   useEffect(() => {
     if (!mounted) return;
@@ -258,6 +263,26 @@ export default function DashboardPage() {
       initRanRef.current = true;
       initDatabaseIfEmpty();
     }
+    // Voltar amanhã: sequência de dias neste aparelho (sem push fingido).
+    try {
+      const raw = localStorage.getItem('bnr_return_loop');
+      const prev = raw ? (JSON.parse(raw) as ReturnLoopState) : null;
+      const next = nextReturnLoop(prev, new Date());
+      localStorage.setItem('bnr_return_loop', JSON.stringify(next));
+      queueMicrotask(() => setReturnStreak(next.streak));
+    } catch { /* sequência é enfeite: nunca trava o jogo */ }
+
+    // Primeiro minuto: /dashboard?primeiro=1 abre direto o lance decisivo.
+    if (typeof window !== 'undefined'
+      && new URLSearchParams(window.location.search).get('primeiro') === '1'
+      && !firstPlayOpenedRef.current) {
+      firstPlayOpenedRef.current = true;
+      setIsFirstPlay(true);
+      setTrainingType('moment_play');
+      setIsTrainingModalOpen(true);
+      window.history.replaceState(null, '', '/dashboard');
+    }
+
     // Freestyle rápido da tela de entrada: /dashboard?treino=freestyle
     if (typeof window !== 'undefined'
       && new URLSearchParams(window.location.search).get('treino') === 'freestyle'
@@ -461,6 +486,35 @@ export default function DashboardPage() {
               </p>
               </>
             )}
+          </div>
+
+          {/* Voltar amanhã: objetivo curto de hoje + sequência + compartilhar */}
+          <div className="bnr-card border-amber-500/40 p-3.5 flex items-center gap-3">
+            <span className="grid place-items-center w-10 h-10 shrink-0 rounded-2xl bg-amber-500/15 text-lg" aria-hidden>🎯</span>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
+                Objetivo de hoje{returnStreak > 1 ? ` • ${returnStreak} dias seguidos 🔥` : ''}
+              </p>
+              <p className="text-sm font-bold leading-snug">
+                {dailyObjective({
+                  hasMatchThisWeek,
+                  opponentName: nextFixture ? (nextFixture.homeClubId === activeClubId ? awayClub?.name : homeClub?.name) : null,
+                  currentWeek,
+                  trainingGainsLeft: playerProfile && playerProfile.trainingGainsWeek === currentWeek && playerProfile.trainingGainsSeasonYear === seasonYear
+                    ? Math.max(0, 3 - (playerProfile.trainingGainsThisWeek || 0))
+                    : 3,
+                  retired: Boolean(playerProfile?.retired),
+                })}
+              </p>
+              <p className="text-[11px] text-muted-foreground font-semibold">Amanhã tem rodada nova. Instala o app pra voltar em 1 toque — sem spam.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsShareCardOpen(true)}
+              className="shrink-0 min-h-11 px-3 rounded-xl bg-[#25D366] text-zinc-950 font-black text-xs cursor-pointer transition-transform active:scale-95"
+            >
+              Compartilhar carreira
+            </button>
           </div>
 
           {/* Navegação Rápida de Abas do Dashboard */}
@@ -3177,16 +3231,16 @@ export default function DashboardPage() {
                   <span className="text-xl">⚽</span>
                   <div>
                     <h3 className="font-display text-base sm:text-lg font-black text-foreground">
-                      Centro de Treinamento • Todos os Minigames
+                      {isFirstPlay ? 'Teu primeiro lance 🎯' : 'Centro de Treinamento • Todos os Minigames'}
                     </h3>
                     <span className="text-[10px] text-muted-foreground uppercase font-bold">
-                      Pratique os 14 fundamentos (inclui freestyle na praia): até 3 ganhos de atributo por semana (treino não conta gol/assistência de carreira)
+                      {isFirstPlay ? 'Arraste pra mirar, solte pra executar. Depois disso a carreira é tua.' : 'Pratique os 14 fundamentos (inclui freestyle na praia): até 3 ganhos de atributo por semana (treino não conta gol/assistência de carreira)'}
                     </span>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsTrainingModalOpen(false)}
+                  onClick={() => closeTraining()}
                   className="p-1.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground text-xs cursor-pointer"
                 >
                   ✕
@@ -3198,6 +3252,7 @@ export default function DashboardPage() {
                 {trainingFeedback}
               </p>
             )}
+            {!isFirstPlay && (
             <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { id: 'arena2d', label: '🏟️ Arena 2D' },
@@ -3244,6 +3299,7 @@ export default function DashboardPage() {
                   🎙️ Preleção
                 </button>
               </div>
+            )}
             </div>
 
             {trainingType === 'arena2d' ? (
@@ -3259,7 +3315,7 @@ export default function DashboardPage() {
                       trainingSkill: viaPass ? 'passing' : 'shooting',
                     })
                   }
-                  onClose={() => setIsTrainingModalOpen(false)}
+                  onClose={() => closeTraining()}
                 />
               </div>
             ) : trainingType === 'moment_play' || trainingType === 'continuity_play' || trainingType === 'swipe_play' ? (
@@ -3280,7 +3336,7 @@ export default function DashboardPage() {
                     trainingSkill: res.pass ? 'passing' : 'shooting',
                   })
                 }
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'freestyle' ? (
               <FreestyleMinigame
@@ -3304,51 +3360,51 @@ export default function DashboardPage() {
                   const applied = applyFreestyleResult(res);
                   setTrainingFeedback(applied.message);
                 }}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'penalty' ? (
               <NSSPenaltyMinigame
                 mode="training"
                 onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.3, trainingSkill: 'shooting' })}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'free_kick' ? (
               <NSSFreeKickMinigame
                 mode="training"
                 onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.5, trainingSkill: 'shooting' })}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'long_shot' ? (
               <NSSLongShotMinigame
                 onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'inside_box' ? (
               <NSSInsideBoxMinigame
                 onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'header' ? (
               <NSSHeaderMinigame
                 onScoreGoal={() => handleTrainingResult({ goalsScored: 1, ratingBonus: 0.4, trainingSkill: 'shooting' })}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'pass' ? (
               <NSSPassMinigame
                 mode="training"
                 onCompletePass={() => handleTrainingResult({ goalsScored: 0, assistsProvided: 1, ratingBonus: 0.2, trainingSkill: 'passing' })}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'dribble' ? (
               <DribbleMinigame
                 mode="training"
                 onDribbleSuccess={(_type, bonus) => handleTrainingResult({ goalsScored: 0, ratingBonus: bonus, trainingSkill: 'dribbling' })}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'nss_defense' ? (
               <NSSDefenseMinigame
                 onDefendSuccess={(bonus) => handleTrainingResult({ goalsScored: 0, ratingBonus: bonus, trainingSkill: 'physical' })}
-                onClose={() => setIsTrainingModalOpen(false)}
+                onClose={() => closeTraining()}
               />
             ) : trainingType === 'defense_pro' ? (
               <div className="p-4 rounded-2xl bg-secondary/40 border border-border text-center space-y-3">
@@ -3629,6 +3685,7 @@ export default function DashboardPage() {
       {/* Tutorial Inicial Rápido de 60 Segundos */}
       <QuickTutorial
         forceOpen={isTutorialOpen}
+        suppressAutoOpen={isFirstPlay}
         onClose={() => setIsTutorialOpen(false)}
       />
 

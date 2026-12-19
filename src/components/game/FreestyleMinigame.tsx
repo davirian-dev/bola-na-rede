@@ -27,6 +27,9 @@ import { chibiFrame, chibiPackForQuality } from '@/engine/chibiV4';
 import { ChibiCharacter, chibiImage, drawChibiSprite, ensureChibiAssets } from '@/components/game/ChibiCharacter';
 import { EquilibrioState, equilibrioVerdict, equilibrioZone, gearForShells, newEquilibrio, startPose, stepEquilibrio } from '@/engine/equilibrio';
 import { ensureEtapaBTextures, etapaBGroundTexture } from '@/lib/etapaBTextures';
+import { sound } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
+import { shareResultText } from '@/lib/shareResult';
 
 interface Props {
   seed: string;
@@ -165,6 +168,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       if (beatBonus) g.score += beatBonus;
       g.message = `${judgedAlt.label} • ${partner} devolveu • vento ${altinhaWind(seed, g.tricks) > 0 ? '→' : '←'} • ${phys.label} (${phys.heightM}m)${beatBonus ? ` • na batida +${beatBonus}` : ''}`;
       g.invulnUntil = now + 500; g.trickUntil = now + 450;
+      sound.playPoint();
       return;
     }
     const trick = trickForDirection(direction, shells, fast, g.tricks);
@@ -191,6 +195,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     }
     g.invulnUntil = now + 550;
     g.trickUntil = now + 550;
+    sound.playPoint();
     if (haptics && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(judged.repeated ? 12 : 28);
     if (direction === 'left') g.x = Math.max(-1, g.x - 0.28);
     if (direction === 'right') g.x = Math.min(1, g.x + 0.28);
@@ -311,7 +316,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
             const chance = mode === 'rua' ? ruaShotChance({ dribbling, chain: g.chain, specialActive: now < g.specialUntil, styleScore: g.score }) : duelShotChance({ dribbling, chain: g.chain, lastTrickId: g.lastTrickId, mode });
             const roll = Math.random();
             if (roll < chance) {
-              g.goals += 1; g.score += 500;
+              g.goals += 1; g.score += 500; sound.playGoal(); haptic(HAPTIC.goal);
               g.message = `${narrationLine('goal', seed, g.shots)} Você ${g.goals} x ${g.cpuGoals} CPU`;
               celebrateAt.current = now;
             } else {
@@ -587,7 +592,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
             {mode === 'torneio' && (hud.score <= opponent.targetScore || tournamentRound >= 3) && (
               <button type="button" onClick={() => { setTournamentRound(0); const next = run + 1; setRun(next); reset('torneio', next); }} className="px-3 py-2 rounded-xl bg-amber-400 text-zinc-950 text-xs font-black cursor-pointer">Novo campeonato (oitavas)</button>
             )}
-            <a href={`https://wa.me/?text=${encodeURIComponent(replayShareText(custom.nickname, hud.score, hud.judge?.total ?? 0))}`} target="_blank" rel="noreferrer" className="px-3 py-2 rounded-xl bg-emerald-500 text-white text-xs font-black">Compartilhar no WhatsApp</a>
+            <button type="button" onClick={() => void shareResultText({ title: 'Freestyle no Bola na Rede', text: replayShareText(custom.nickname, hud.score, hud.judge?.total ?? 0) })} className="px-3 py-2 rounded-xl bg-[#25D366] text-zinc-950 text-xs font-black cursor-pointer">Compartilhar no WhatsApp</button>
           </div>
         </div>
       )}

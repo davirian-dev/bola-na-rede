@@ -6,6 +6,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Shield, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
 import { FrameClock } from '@/lib/frameClock';
 import { drawPitchBackground, drawCartoonPlayer, drawStyledBall } from '@/lib/minigameCanvas';
 import { Division } from '@/types/game';
@@ -194,14 +195,14 @@ export function NSSDefenseMinigame({
       s.state = 'success';
       setDefenseState('success');
       sound.playKick();
-      sound.playCheer();
+      sound.playCheer(); haptic(HAPTIC.goal);
       setFeedbackText('DESARME PERFEITO! Bote limpo na bola sem cometer falta! 🛡️');
       onSuccessRef.current?.(0.45);
     } else if (dist <= sweetRadius + 36) {
       s.state = 'foul';
       setDefenseState('foul');
       sound.playWhistle();
-      sound.playCardSound();
+      sound.playCardSound(); haptic(HAPTIC.miss);
       setFeedbackText('FALTA TÁTICA! Chegou atrasado e derrubou o atacante!');
       onFailRef.current?.();
     } else {

@@ -7,6 +7,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { Flame, CheckCircle2, XCircle, ShieldAlert, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
 import { FrameClock } from '@/lib/frameClock';
 import { BallImpactSelector, BallImpact } from './BallImpactSelector';
 import {
@@ -176,7 +177,7 @@ export function NSSLongShotMinigame({
           s.shake = 5;
           setShotResult('blocked');
           setFeedbackText('BLOQUEADO! A bomba explodiu na marcação!');
-          sound.playWoodwork();
+          sound.playWoodwork(); haptic(HAPTIC.miss);
           onMissRef.current?.();
         } else if (s.ball.y <= goalBottom) {
           const hitPost =
@@ -190,14 +191,14 @@ export function NSSLongShotMinigame({
             s.shake = 9;
             setShotResult('out');
             setFeedbackText('NO TRAVESSÃO / TRAVE! Quase um golaço histórico!');
-            sound.playWoodwork();
+            sound.playWoodwork(); haptic(HAPTIC.miss);
             onMissRef.current?.();
           } else if (distToGk < 22 * Math.max(0.75, Math.min(1.28, balanceRef.current.keeperSpeedMult)) && s.ball.z < 40) {
             s.state = 'saved';
             s.shake = 4;
             setShotResult('saved');
             setFeedbackText('DEFESAÇA! O goleiro voou para espalmar o foguete!');
-            sound.playWoodwork();
+            sound.playWoodwork(); haptic(HAPTIC.miss);
             onMissRef.current?.();
           } else if (isInsideWidth && isInsideHeight) {
             s.state = 'goal';
@@ -205,7 +206,7 @@ export function NSSLongShotMinigame({
             s.shake = 8;
             setShotResult('goal');
             setFeedbackText('POMBO SEM ASA! Bomba indefensável no ângulo! 🔥');
-            sound.playGoal();
+            sound.playGoal(); haptic(HAPTIC.goal);
             confetti({
               particleCount: 85,
               spread: 90,

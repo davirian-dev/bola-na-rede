@@ -8,6 +8,7 @@ import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
 import { CheckCircle2, XCircle, ArrowUp, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
 import { FrameClock } from '@/lib/frameClock';
 import {
   drawPitchBackground,
@@ -181,14 +182,14 @@ export function NSSHeaderMinigame({
             s.state = 'saved';
             setHeaderState('saved');
             setFeedbackText('MILAGRE! O goleiro voou no reflexo e espalmou a cabeçada!');
-            sound.playWoodwork();
+            sound.playWoodwork(); haptic(HAPTIC.miss);
             onMissRef.current?.();
           } else if (isInside) {
             s.state = 'goal';
             s.netStretch = 10;
             setHeaderState('goal');
             setFeedbackText(`TESTADA MORTÍFERA! ${athleteHeight}cm de puro perigo aéreo guardando na rede! ⚽`);
-            sound.playGoal();
+            sound.playGoal(); haptic(HAPTIC.goal);
             confetti({
               particleCount: 80,
               spread: 90,

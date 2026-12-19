@@ -7,6 +7,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
 import { playWhistle, playGoal, playKick } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
 import { FrameClock } from '@/lib/frameClock';
 import { renderBallWithShadow } from '@/engine/ballPhysics';
 import { drawCartoonPlayer, drawGoalWithNet } from '@/lib/minigameCanvas';
@@ -309,7 +310,7 @@ export function NSSPassMinigame({
             setAttempts((a) => a + 1);
             setSuccesses((s) => s + 1);
             setFeedbackText(`⚽ GOLAÇO! ${teammateName} recebeu em posição 100% legal e mandou no fundo da rede!`);
-            playGoal();
+            playGoal(); haptic(HAPTIC.goal);
             confetti({
               particleCount: 50,
               spread: 70,

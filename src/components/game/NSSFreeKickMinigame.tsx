@@ -7,6 +7,7 @@ import React, { useRef, useEffect, useState, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { Flame, CheckCircle2, XCircle, RotateCcw } from 'lucide-react';
 import { sound } from '@/lib/soundEffects';
+import { haptic, HAPTIC } from '@/lib/haptics';
 import { FrameClock } from '@/lib/frameClock';
 import { BallImpactSelector, BallImpact } from './BallImpactSelector';
 import { MatchWeatherType } from '@/types/game';
@@ -183,7 +184,7 @@ export function NSSFreeKickMinigame({
           s.shake = 5;
           setShotResult('blocked');
           setFeedbackText('Na barreira! A falta explodiu nos defensores!');
-          sound.playWoodwork();
+          sound.playWoodwork(); haptic(HAPTIC.miss);
           onMissRef.current?.();
         } else if (s.ball.y <= goalBottom) {
           const hitPost =
@@ -197,14 +198,14 @@ export function NSSFreeKickMinigame({
             s.shake = 9;
             setShotResult('woodwork');
             setFeedbackText('NO ÂNGULO DA TRAVE! Explodiu no ferro!');
-            sound.playWoodwork();
+            sound.playWoodwork(); haptic(HAPTIC.miss);
             onMissRef.current?.();
           } else if (distToGk < 22 * Math.max(0.72, Math.min(1.3, balanceRef.current.keeperSpeedMult)) && s.ball.z < 46) {
             s.state = 'saved';
             s.shake = 4;
             setShotResult('saved');
             setFeedbackText('DEFESA ESPETACULAR! O goleiro voou e espalmou a falta!');
-            sound.playWoodwork();
+            sound.playWoodwork(); haptic(HAPTIC.miss);
             onMissRef.current?.();
           } else if (isInsideWidth && isInsideHeight) {
             s.state = 'goal';
@@ -212,7 +213,7 @@ export function NSSFreeKickMinigame({
             s.shake = 6;
             setShotResult('goal');
             setFeedbackText('GOLAÇO DE FALTA! Bola na gaveta com efeito indefensável! 🔥');
-            sound.playGoal();
+            sound.playGoal(); haptic(HAPTIC.goal);
             confetti({
               particleCount: 80,
               spread: 80,
