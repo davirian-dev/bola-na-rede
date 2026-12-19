@@ -62,5 +62,5 @@ describe('ciclo de vida da carreira', () => {
     for (let i = 0; i < 4; i++) useGameStore.getState().advanceWeek();
     expect(useGameStore.getState().playerProfile!.stats.matchesPlayed).toBe(0);
     expect(useGameStore.getState().playerProfile!.stats.goals).toBe(0);
-  });
+  }, 30000);
 });

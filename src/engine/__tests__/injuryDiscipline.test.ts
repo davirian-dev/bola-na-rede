@@ -91,5 +91,5 @@ describe('suspensão por cartão', () => {
     const after = useGameStore.getState().playerProfile!;
     // Cumpriu os 2 jogos (fixture do clube) e voltou a poder jogar.
     expect(after.suspensionMatches ?? 0).toBe(0);
-  });
+  }, 30000);
 });

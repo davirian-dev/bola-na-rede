@@ -8,6 +8,7 @@ import {
   generateAnnualCalendar,
   isSlotId,
   recomputeStandings,
+  STATE_CHAMPIONSHIPS,
 } from './calendar';
 import { simulateWeekMatches } from './quickSim';
 import { aggregateSeasonScorers, awardConsequences, calculateSeasonAwards, updateClubRankings, checkAndUnlockEpicSkills } from './awardsEngine';
@@ -146,15 +147,47 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       newDiv = 'C';
     }
 
-    // Envelhecimento dos jogadores (+1 ano)
-    const agePlayer = (p: Player): Player => ({
-      ...p,
-      age: p.age + 1,
-      contractWeeks: Math.max(0, p.contractWeeks - 48),
-    });
-
-    const newRoster = club.roster.map(agePlayer);
-    const newYouth = club.youthRoster.map(agePlayer);
+    // Envelhecimento (+1 ano) com declínio e aposentadoria NPC: veterano
+    // caía nunca (Fábio aos 60 com mesmo OVR). 32+ perde OVR, 40+ (ou 38+
+    // fraco) aposenta e a vaga é reposta por jovem da base do clube.
+    // Jogador do usuário fica fora: o perfil dele tem motor próprio.
+    const isUserEntry = (p: Player) => p.id.startsWith('player-user-') || p.id.startsWith('player-heir-');
+    const agePlayer = (p: Player): Player => {
+      const age = p.age + 1;
+      const decline = isUserEntry(p) ? 0 : age >= 38 ? 3 : age >= 35 ? 2 : age >= 32 ? 1 : 0;
+      return {
+        ...p,
+        age,
+        overall: Math.max(45, p.overall - decline),
+        contractWeeks: Math.max(0, p.contractWeeks - 48),
+      };
+    };
+    const retiredNpc = (p: Player) => !isUserEntry(p) && (p.age >= 40 || (p.age >= 38 && p.overall < 65));
+    let intake = 0;
+    const youthIntake = (): Player => {
+      intake += 1;
+      const overall = Math.max(48, Math.min(68, Math.round(38 + club.reputation * 0.32) + (intake % 5)));
+      return {
+        id: `${club.id}-intake-${currentYear}-${intake}`,
+        name: `Garoto da Base ${club.shortName} ${intake}`,
+        age: 17, position: 'MC', overall, potential: Math.min(92, overall + 18),
+        attributes: Object.fromEntries(
+          ['pace','dribbling','tackling','defending','attacking','finishing','passing','positioning','heading','crossing','shooting','jumping','playmaker','elasticity']
+            .map((k) => [k, overall]),
+        ) as unknown as Player['attributes'], energy: 90, morale: 70,
+        marketValue: 300000, wage: 1500, contractWeeks: 144, isYouth: true,
+        stats: { goals: 0, assists: 0, matches: 0, averageRating: 6 },
+      } as Player;
+    };
+    const agedRoster = club.roster.map(agePlayer);
+    const agedYouth = club.youthRoster.map(agePlayer);
+    // Base estourada de idade: 22+ sobe pro profissional ou sai.
+    const promoted = agedYouth.filter((p) => p.age >= 22 && (isUserEntry(p) || p.overall >= 62));
+    const newYouth = agedYouth.filter((p) => p.age < 22 || (isUserEntry(p) && p.age < 24));
+    const survivors = agedRoster.filter((p) => !retiredNpc(p));
+    const newRoster = [...survivors, ...promoted.filter((p) => !survivors.some((q) => q.id === p.id))];
+    while (newRoster.length < Math.min(23, agedRoster.length)) newRoster.push(youthIntake());
+    while (newYouth.length < Math.min(8, agedYouth.length)) newYouth.push(youthIntake());
 
     updatedClubs[club.id] = {
       ...club,
@@ -194,6 +227,15 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
   checkUserTitle(champEuropa, 'Campeão da Champions League', 'league', 'EUROPA');
   if (champLibertadores) checkUserTitle(champLibertadores, 'Campeão da Libertadores', 'cup');
   checkUserTitle(champCopa, 'Campeão da Copa do Brasil', 'cup');
+  // Estadual: campeão sai da final do estado do clube do usuário.
+  if (userClubId) {
+    const stateFinal = fixtures.find((f) => f.competition === 'estadual' && f.stage === 'final'
+      && f.isPlayed && f.winnerClubId === userClubId);
+    if (stateFinal) {
+      const champName = STATE_CHAMPIONSHIPS.find((st) => st.uf === stateFinal.group)?.name || 'Estadual';
+      checkUserTitle(completed.clubs[userClubId], `Campeão ${champName}`, 'cup');
+    }
+  }
   if (state.mode === 'player' && state.playerProfile?.isYouthTeam) {
     checkUserTitle(champSub20, 'Campeão da Copa Sub-20', 'league');
   }

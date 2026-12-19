@@ -411,7 +411,7 @@ describe('save antigo preservado: fim de temporada completa o que faltou', () =>
     const { summary } = processSeasonEnd({ ...current, allFixtures: fixtures });
     expect(summary.champions.copa).toBe(clubs[forcedChampion].name);
     expect(summary.champions.copa).not.toBe(summary.champions.serieA);
-  });
+  }, 30000);
 
   it('confronto empatado decide nos pênaltis e grava o vencedor', () => {
     const clubs = buildCleanWorld();

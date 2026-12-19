@@ -120,6 +120,7 @@ export type CompetitionType =
   | 'serie_d' 
   | 'sub_20' 
   | 'copa_brasil'
+  | 'estadual'
   | 'champions_league'
   | 'premier_league'
   | 'championship'
@@ -730,6 +731,8 @@ export interface ManagerCareerProfile {
   boardWarningWeek?: number;
   dismissed?: boolean;
   dismissedReason?: string;
+  /** Histórico de empregos do treinador (clube, ano, motivo da saída). */
+  jobHistory?: { clubId: string; clubName: string; seasonYear: number; reason: string }[];
   deepTrainingFocus?: string;
   deepTrainingWeek?: number;
   deepTrainingRepeat?: number;

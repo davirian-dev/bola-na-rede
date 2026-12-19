@@ -47,7 +47,10 @@ export function QuickStartClient() {
   }, []);
 
   useEffect(() => {
-    if (useGameStore.persist.hasHydrated()) { refresh(); return; }
+    if (useGameStore.persist.hasHydrated()) {
+      const raf = requestAnimationFrame(refresh);
+      return () => cancelAnimationFrame(raf);
+    }
     const unsub = useGameStore.persist.onFinishHydration(() => { unsub(); refresh(); });
     // Sem spinner eterno: se a hidratação travar, abre a tela mesmo assim.
     const timeout = setTimeout(() => { unsub(); refresh(); }, 8000);

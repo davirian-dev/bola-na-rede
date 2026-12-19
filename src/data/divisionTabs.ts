@@ -43,7 +43,7 @@ export const DIVISION_COMPETITION: Record<Division, CompetitionType> = {
 
 export const COMPETITION_LABEL: Partial<Record<CompetitionType, string>> = {
   serie_a: 'Brasileirão Série A', serie_b: 'Brasileirão Série B', serie_c: 'Brasileirão Série C',
-  serie_d: 'Brasileirão Série D', sub_20: 'Copinha / Sub-20', copa_brasil: 'Copa do Brasil',
+  serie_d: 'Brasileirão Série D', sub_20: 'Copinha / Sub-20', copa_brasil: 'Copa do Brasil', estadual: '🏟️ Estadual',
   champions_league: '👑 Champions League', libertadores: '🏆 Libertadores',
   premier_league: 'Premier League', championship: 'Championship', la_liga: 'La Liga',
   segunda_division: 'La Liga 2', serie_a_ita: 'Serie A ITA', serie_b_ita: 'Serie B ITA',

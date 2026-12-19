@@ -32,8 +32,8 @@ describe('dados reais integrados', () => {
   const clubs = buildWorld();
   const byDivision = (div: string) => Object.values(clubs).filter((c) => c.division === div);
 
-  it('contagens da base: 425 times/seleções, 1672 jogadores, 176 lendas, 101 técnicos', () => {
-    expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 176, coaches: 101, youthBases: 20 });
+  it('contagens da base: 425 times/seleções, 1672 jogadores, 176 lendas, 102 técnicos', () => {
+    expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 176, coaches: 102, youthBases: 20 });
     expect(REAL_COUNTS.legends).toBe(REAL_LEGENDS.length);
     expect(REAL_COUNTS.coaches).toBe(REAL_COACHES.length + REAL_COACH_LEGENDS.length);
   });

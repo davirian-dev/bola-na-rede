@@ -28,9 +28,10 @@ export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL
  */
 // '-papeis1': capitão/batedores reais (pênalti/falta/escanteio) aplicados
 // na migração — dispara uma vez, depois a escolha do usuário fica.
+// '-tecnico2': técnico do Santos (Vojvoda) entra no seed.
 // '-tecnico1': OVR/estilo do técnico entram no clube (antes descartados) e
 // passam a pesar na força do time e no treino.
-export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1-tecnico1`;
+export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1-tecnico2`;
 
 /**
  * IDs legados (seeds pré-dados-reais) que NÃO sobrevivem no mundo limpo,

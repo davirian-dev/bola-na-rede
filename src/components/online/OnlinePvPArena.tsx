@@ -125,6 +125,11 @@ const OPPONENT_POOL: OpponentData[] = [
   { id: 'opp-14', name: 'André "Lenda" Barros', clubName: 'Vasco', clubShortName: 'VAS', primaryColor: '#000000', secondaryColor: '#ffffff', overall: 86, elo: 1600, division: 'Diamante', avatarIcon: '👑' },
 ];
 
+/** Rolagem do lance (fora do render): true = goleiro não espalmou. */
+function rollSave(saveChance: number): boolean {
+  return Math.random() > saveChance;
+}
+
 export function OnlinePvPArena() {
   const mode = useGameStore((s) => s.mode);
   const playerProfile = useGameStore((s) => s.playerProfile);
@@ -241,7 +246,7 @@ export function OnlinePvPArena() {
     const oppSide = pickRandomOppSide();
     // Rival forte bate melhor: mesmo acertando o canto, nem sempre espalma.
     const saveChance = Math.max(0.55, Math.min(0.9, 0.85 - ((currentOpponent?.overall ?? 75) - 70) * 0.02));
-    const oppScores = oppSide !== side || Math.random() > saveChance;
+    const oppScores = oppSide !== side || rollSave(saveChance);
 
     setTimeout(() => {
       const updatedOpp = [...oppScoreBoard];

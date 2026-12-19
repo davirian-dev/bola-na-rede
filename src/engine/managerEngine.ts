@@ -359,7 +359,7 @@ export interface BoardEvaluation {
 
 /**
  * Confiança da diretoria reage a resultado, posição × objetivo e caixa.
- * Abaixo de 25: ultimato. Abaixo de 12 (ou caixa muito negativo com
+ * Abaixo de 25: ultimato. Abaixo de 10 (ou caixa muito negativo com
  * confiança baixa): demissão de verdade — o cargo acaba.
  */
 export function evaluateBoard(input: {
@@ -376,25 +376,30 @@ export function evaluateBoard(input: {
   const objective = boardObjectiveFor(club);
   let confidence = manager.boardConfidence ?? 70;
 
-  if (input.won) confidence += 3.5;
-  else if (input.drew) confidence += 0.5;
-  else confidence -= 4.5;
+  // Calibragem pós-simulação: gigante em 14º pressiona, mas não demite na
+  // 1ª temporada com campanha mediana (11V/14E/10D caía pra 11 e demitia).
+  // Resultado pesa, posição × objetivo só cobra depois da semana 8 e a
+  // confiança regride devagar pra 55 (paciência, não memória infinita).
+  if (input.won) confidence += 2.6;
+  else if (input.drew) confidence += 0.4;
+  else confidence -= 3.0;
 
-  if (input.position !== undefined && input.tableSize) {
+  if (input.position !== undefined && input.tableSize && input.week >= 8) {
     const gap = input.position - objective.targetPosition;
-    if (gap <= 0) confidence += 1.2;
-    else if (gap >= 8) confidence -= 2.4;
-    else if (gap >= 4) confidence -= 1.2;
+    if (gap <= 0) confidence += 0.8;
+    else if (gap >= 8) confidence -= 1.2;
+    else if (gap >= 4) confidence -= 0.6;
     const relegationZone = input.position > input.tableSize - 4;
-    if (relegationZone && input.week >= 14) confidence -= 2;
+    if (relegationZone && input.week >= 16) confidence -= 1.2;
   }
-  if (input.budget < 0) confidence -= 3;
+  if (input.budget < 0) confidence -= 2;
   if (manager.archetype === 'pragmatic') confidence += 0.4; // diretoria paciente
+  confidence += (55 - confidence) * 0.02;
 
   confidence = clamp(Math.round(confidence * 10) / 10, 0, 100);
 
-  const dismissed = confidence < 12 || (confidence < 20 && input.budget < -5_000_000);
-  const warning = !dismissed && confidence < 28
+  const dismissed = confidence < 10 || (confidence < 16 && input.budget < -5_000_000);
+  const warning = !dismissed && confidence < 25
     ? `Ultimato da diretoria: confiança em ${Math.round(confidence)}%. Objetivo: ${objective.label}. Resultados ruins seguidos custam o cargo.`
     : undefined;
 
@@ -406,4 +411,17 @@ export function evaluateBoard(input: {
       ? `A diretoria do ${club.name} demitiu ${manager.name}: confiança em ${Math.round(confidence)}% e objetivo (${objective.label}) fora de alcance.`
       : undefined,
   };
+}
+
+/** Torcida reage a resultado e clássico, com regressão pra 60: gigante em
+ *  14º não fica com 96% de aprovação só pelo legado do técnico. */
+export function evaluateFans(input: {
+  current: number; won: boolean; drew: boolean; isDerby?: boolean;
+}): number {
+  let fans = input.current;
+  if (input.won) fans += input.isDerby ? 4.1 : 1.6;
+  else if (input.drew) fans -= input.isDerby ? 1.2 : 0.4;
+  else fans -= input.isDerby ? 4.4 : 2.4;
+  fans += (60 - fans) * 0.015;
+  return Math.max(10, Math.min(100, Math.round(fans * 10) / 10));
 }

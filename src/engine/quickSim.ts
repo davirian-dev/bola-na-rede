@@ -451,6 +451,7 @@ export function simulateWeekMatches(
     serie_d: {},
     sub_20: {},
     copa_brasil: {},
+    estadual: {},
     champions_league: {},
     premier_league: {},
     championship: {},

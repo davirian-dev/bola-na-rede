@@ -44,6 +44,33 @@ export const STAGE_LABEL: Record<string, string> = {
   final: 'Final',
 };
 
+
+/** Estaduais principais: mata-mata curto no começo do ano (semanas 2/4/6,
+ *  jogo único), como o calendário brasileiro real — congestiona com o
+ *  início do Brasileirão igual Copa/Libertadores já congestionam. */
+export const STATE_CHAMPIONSHIPS: { uf: string; name: string; clubIds: string[] }[] = [
+  { uf: 'SP', name: 'Paulistão', clubIds: ['pal', 'cor', 'sao', 'san', 'mirassol', 'red', 'pon', 'novorizontino'] },
+  { uf: 'RJ', name: 'Carioca', clubIds: ['fla', 'flu', 'bot', 'vas', 'vol', 'madureira', 'port_rj'] },
+  { uf: 'MG', name: 'Mineiro', clubIds: ['cam', 'cru', 'ame', 'athletic', 'tombense', 'pouso_alegre'] },
+  { uf: 'RS', name: 'Gaúcho', clubIds: ['gre', 'int', 'juventude', 'cax', 'ypir', 'brasil_pel', 'sao_jose_rs'] },
+  { uf: 'BA', name: 'Baiano', clubIds: ['bah', 'vit', 'jacuipense', 'atletico_de_alagoinhas'] },
+  { uf: 'PR', name: 'Paranaense', clubIds: ['cap', 'coritiba', 'operario_pr', 'londrina'] },
+  { uf: 'SC', name: 'Catarinense', clubIds: ['chapecoense', 'ava', 'fig', 'criciuma'] },
+  { uf: 'PE', name: 'Pernambucano', clubIds: ['sport', 'nautico', 'sanfe', 'retro', 'central_pe'] },
+  { uf: 'CE', name: 'Cearense', clubIds: ['fortaleza', 'cea', 'flo', 'ferroviario', 'iguatu'] },
+  { uf: 'GO', name: 'Goiano', clubIds: ['goi', 'atletico_go', 'vil', 'anapolis', 'aparecidense'] },
+  { uf: 'AL', name: 'Alagoano', clubIds: ['crb', 'csa_al', 'asa_al'] },
+  { uf: 'PA', name: 'Paraense', clubIds: ['remo', 'paysandu', 'agu_mar', 'tuna_luso'] },
+  { uf: 'PB', name: 'Paraibano', clubIds: ['botafogo_pb', 'treze_pb', 'sousa_pb'] },
+  { uf: 'RN', name: 'Potiguar', clubIds: ['america_de_natal', 'abc_rn'] },
+  { uf: 'SE', name: 'Sergipano', clubIds: ['con', 'sergipe_se', 'itabaiana', 'lagarto_se'] },
+  { uf: 'MA', name: 'Maranhense', clubIds: ['maranhao', 'sampaio_correa', 'moto_club', 'imperatriz'] },
+  { uf: 'AM', name: 'Amazonense', clubIds: ['amazonas', 'manaus_am', 'nacional_am'] },
+  { uf: 'MT', name: 'Mato-Grossense', clubIds: ['cuiaba', 'operario_vg', 'mixto', 'uniao_rondonopolis'] },
+  { uf: 'DF', name: 'Candango', clubIds: ['brasiliense', 'gama', 'ceilandia', 'capital_df'] },
+  { uf: 'MS', name: 'Sul-Mato-Grossense', clubIds: ['operario_ms'] },
+];
+
 export const KNOCKOUT_STAGES = ['16avos', 'oitavas', 'quartas', 'semi', 'final'] as const;
 
 export function isSlotId(id: string | undefined): boolean {
@@ -550,6 +577,7 @@ function knockoutFixtures(
   competition: CompetitionType,
   division: Division | undefined,
   schedule: number[][],
+  bracketKey?: string,
 ): Fixture[] {
   const fixtures: Fixture[] = [];
   let slots = initialSlots;
@@ -559,7 +587,7 @@ function knockoutFixtures(
     const nextSlots: Slot[] = [];
     for (let i = 0; i < slots.length; i += 2) {
       const tieIndex = i / 2;
-      const tieId = `${competition}-${stage}-${tieIndex}`;
+      const tieId = `${competition}${bracketKey ? `-${bracketKey}` : ''}-${stage}-${tieIndex}`;
       const home = slots[i];
       const away = slots[i + 1];
       fixtures.push({
@@ -568,6 +596,7 @@ function knockoutFixtures(
         competition,
         division,
         stage,
+        group: bracketKey,
         tieId,
         leg: 1,
         homeClubId: home.id,
@@ -584,6 +613,7 @@ function knockoutFixtures(
           competition,
           division,
           stage,
+          group: bracketKey,
           tieId,
           leg: 2,
           homeClubId: away.id,
@@ -954,6 +984,25 @@ export function generateAnnualCalendar(
     fixtures: copaFixtures,
   };
   allFixtures.push(...copaFixtures);
+
+  // --- Estaduais: mata-mata jogo único semanas 2 (quartas, se 8/6 clubes
+  // com bye implícito via potência de 2), 4 (semi) e 6 (final). Estados
+  // com 2-3 clubes no mundo fazem final direta/semifinal curta.
+  for (const state of STATE_CHAMPIONSHIPS) {
+    const ids = existing(state.clubIds);
+    if (ids.length < 2) continue;
+    const size = ids.length >= 8 ? 8 : ids.length >= 4 ? 4 : 2;
+    const seeded = ids.slice(0, size);
+    const slots: Slot[] = [];
+    for (let i = 0; i < seeded.length / 2; i++) {
+      slots.push(
+        { id: seeded[i], label: clubs[seeded[i]]?.name || seeded[i] },
+        { id: seeded[seeded.length - 1 - i], label: clubs[seeded[seeded.length - 1 - i]]?.name || '' },
+      );
+    }
+    const schedule = size === 8 ? [[2], [4], [6]] : size === 4 ? [[4], [6]] : [[6]];
+    allFixtures.push(...knockoutFixtures(slots, 'estadual', undefined, schedule, state.uf));
+  }
 
   allFixtures.sort((a, b) => a.week - b.week || a.id.localeCompare(b.id));
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -165,16 +165,24 @@ export default function DashboardPage() {
   const trophies = useGameStore((s) => s.trophies);
 
   const mounted = useIsMounted();
-  const [activeTab, setActiveTabState] = useState<'overview' | 'roster' | 'table' | 'life'>('overview');
-  // Continuar de onde parou: restaura a aba após montar (sem hydration mismatch).
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem('bnr_dashboard_tab');
-      if (saved === 'roster' || saved === 'table' || saved === 'life') setActiveTabState(saved);
-    } catch { /* sem storage, segue */ }
-  }, []);
+  // Continuar de onde parou: aba lembrada no aparelho (sem hydration mismatch).
+  const [tabOverride, setTabOverride] = useState<'overview' | 'roster' | 'table' | 'life' | null>(null);
+  const savedTab = useSyncExternalStore(
+    (onChange) => {
+      window.addEventListener('storage', onChange);
+      return () => window.removeEventListener('storage', onChange);
+    },
+    () => {
+      try {
+        const saved = localStorage.getItem('bnr_dashboard_tab');
+        return saved === 'roster' || saved === 'table' || saved === 'life' ? saved : 'overview';
+      } catch { return 'overview'; }
+    },
+    () => 'overview' as const,
+  );
+  const activeTab = tabOverride ?? savedTab;
   const setActiveTab = (tab: 'overview' | 'roster' | 'table' | 'life') => {
-    setActiveTabState(tab);
+    setTabOverride(tab);
     try { localStorage.setItem('bnr_dashboard_tab', tab); } catch { /* sem storage, segue */ }
   };
   const [advancing, setAdvancing] = useState(false);

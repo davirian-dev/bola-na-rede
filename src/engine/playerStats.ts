@@ -58,7 +58,7 @@ export interface PlayerStatsSummary {
 const COMPETITION_LABEL: Record<string, string> = {
   serie_a: 'Brasileirão Série A', serie_b: 'Brasileirão Série B',
   serie_c: 'Brasileirão Série C', serie_d: 'Brasileirão Série D',
-  sub_20: 'Sub-20 / Copinha', copa_brasil: 'Copa do Brasil',
+  sub_20: 'Sub-20 / Copinha', copa_brasil: 'Copa do Brasil', estadual: 'Estadual',
   champions_league: 'Liga dos Campeões (Europa)', libertadores: 'Copa Continental da América',
   selecoes: 'Mundial de Seleções',
 };

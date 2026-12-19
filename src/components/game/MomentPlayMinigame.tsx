@@ -291,8 +291,7 @@ export function MomentPlayMinigame({
 
   const pendingMatchResult = useRef<MomentPlayResult | null>(null);
 
-  const finishContinuity = useCallback(
-    (scored: boolean, totalPoints: number, stagesDone: number, label: string) => {
+  const finishContinuity = (scored: boolean, totalPoints: number, stagesDone: number, label: string) => {
       const rating = continuityRating(totalPoints, stagesDone, sequence.length, scored);
       setPhase('result');
       stateRef.current.phase = 'result';
@@ -321,11 +320,8 @@ export function MomentPlayMinigame({
           playMode: 'continuity',
         };
       }
-    },
-    [mode, reportResult, sequence.length],
-  );
-  const execute = useCallback(
-    (pressureFactor = 1) => {
+  };
+  const execute = (pressureFactor = 1) => {
       if (stateRef.current.phase !== 'idle' || playMode === 'swipe') return;
       const attemptSeed =
         playMode === 'continuity'
@@ -354,9 +350,7 @@ export function MomentPlayMinigame({
       // Sensação do lance: chute sai com som e vibração curta.
       sound.playKickPower(Math.round(power * 100));
       haptic(HAPTIC.kick);
-    },
-    [activeTypeId, attempt, attribute, combo, mode, opponentOverall, playMode, power, preferredFoot, seed, stage],
-  );
+  };
   const executeRef = useRef(execute);
   useEffect(() => {
     executeRef.current = execute;
@@ -450,11 +444,10 @@ export function MomentPlayMinigame({
       if (mode === 'training') reportResult(playResult);
       else pendingMatchResult.current = playResult;
     },
-    [mode, reportResult, swipe],
+    [mode, reportResult, swipe.teammates, swipe.defenders],
   );
 
-  const resetAttempt = useCallback(
-    (nextMode?: MomentPlayMode) => {
+  const resetAttempt = (nextMode?: MomentPlayMode) => {
       // Clutch é lance único: depois de executar, nada reseta o momento.
       if (mode === 'match_clutch' && stateRef.current.phase !== 'idle') return;
       if (nextMode) setPlayMode(nextMode);
@@ -470,16 +463,14 @@ export function MomentPlayMinigame({
       stateRef.current.phase = 'idle';
       stateRef.current.reported = false;
       pendingMatchResult.current = null;
-      stateRef.current.stageDeadline = performance.now() + stageTimeLimit(0) * 1000;
+      stateRef.current.stageDeadline = 0; // efeito da pressão arma o prazo
       setPhase('idle');
       setFeedback(
         (nextMode ?? playMode) === 'swipe'
           ? 'Encoste e deslize sem soltar, passando pelos companheiros até o gol. Ou use as setas.'
           : 'Arraste pra mirar e solte pra executar — ou use os botões abaixo.',
       );
-    },
-    [mode, playMode],
-  );
+  };
 
   // Pressão da continuidade: estourar o tempo força a decisão (erro x1,8).
   useEffect(() => {

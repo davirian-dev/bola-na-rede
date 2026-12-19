@@ -27,6 +27,25 @@ export const CLUB_RANKING_POINTS = {
 export interface SeasonScorerAggregate {
   playerId: string; name: string; clubId: string; clubName: string;
   goals: number; assists: number; matches: number; isUser: boolean;
+  /** Gols ponderados pelo peso da competição (Série D/estadual < elite). */
+  weightedGoals: number; weightedAssists: number;
+}
+
+/** Peso da competição nos prêmios: gol na elite vale mais que na Série D. */
+export function competitionAwardWeight(competition: string): number {
+  switch (competition) {
+    case 'champions_league': case 'libertadores': return 1.1;
+    case 'premier_league': case 'la_liga': case 'serie_a_ita': case 'bundesliga':
+    case 'ligue_1': case 'primeira_liga_pt': case 'eredivisie_nl': return 1.0;
+    case 'serie_a': case 'argentina_primera': case 'liga_mx': case 'mls': case 'saudi_pro': return 0.92;
+    case 'copa_brasil': return 0.9;
+    case 'serie_b': case 'championship': case 'segunda_division': case 'serie_b_ita':
+    case 'bundesliga_2': case 'ligue_2': return 0.78;
+    case 'serie_c': return 0.62;
+    case 'serie_d': return 0.45;
+    case 'estadual': return 0.35;
+    default: return 0.7;
+  }
 }
 
 /**
@@ -40,7 +59,7 @@ export function aggregateSeasonScorers(state: GameState): SeasonScorerAggregate[
   const ensure = (playerId: string, name: string, clubId: string) => {
     let cur = byId.get(playerId);
     if (!cur) {
-      cur = { playerId, name, clubId, clubName: clubName(clubId), goals: 0, assists: 0, matches: 0,
+      cur = { playerId, name, clubId, clubName: clubName(clubId), goals: 0, assists: 0, matches: 0, weightedGoals: 0, weightedAssists: 0,
         isUser: playerId === state.playerProfile?.id };
       byId.set(playerId, cur);
     }
@@ -54,11 +73,12 @@ export function aggregateSeasonScorers(state: GameState): SeasonScorerAggregate[
     const appeared = new Set<string>(Object.keys(fixture.ratings || {}));
     for (const scorer of fixture.scorers || []) {
       const cur = ensure(scorer.playerId, scorer.playerName, scorer.clubId);
-      cur.goals += 1; cur.clubId = scorer.clubId; cur.clubName = clubName(scorer.clubId);
+      cur.goals += 1; cur.weightedGoals += competitionAwardWeight(fixture.competition);
+      cur.clubId = scorer.clubId; cur.clubName = clubName(scorer.clubId);
       appeared.add(scorer.playerId);
       if (scorer.assistPlayerId) {
         const assist = ensure(scorer.assistPlayerId, scorer.assistPlayerName || 'Jogador', scorer.clubId);
-        assist.assists += 1;
+        assist.assists += 1; assist.weightedAssists += competitionAwardWeight(fixture.competition);
         appeared.add(scorer.assistPlayerId);
       }
     }
@@ -74,6 +94,8 @@ export function aggregateSeasonScorers(state: GameState): SeasonScorerAggregate[
       for (const scorer of scorers || []) {
         const cur = ensure(scorer.playerId, scorer.playerName, scorer.clubId);
         cur.goals += scorer.goals || 0; cur.assists += scorer.assists || 0;
+        cur.weightedGoals += (scorer.goals || 0) * competitionAwardWeight(competition);
+        cur.weightedAssists += (scorer.assists || 0) * competitionAwardWeight(competition);
         cur.matches += scorer.matches || 0; cur.clubName = scorer.clubName;
       }
     }
@@ -86,6 +108,8 @@ export function aggregateSeasonScorers(state: GameState): SeasonScorerAggregate[
       clubName: state.clubs[profile.clubId]?.name || cur?.clubName || 'Clube',
       goals: Math.max(cur?.goals || 0, profile.stats.goals || 0),
       assists: Math.max(cur?.assists || 0, profile.stats.assists || 0),
+      weightedGoals: Math.max(cur?.weightedGoals || 0, (profile.stats.goals || 0) * 0.7),
+      weightedAssists: Math.max(cur?.weightedAssists || 0, (profile.stats.assists || 0) * 0.7),
       matches: Math.max(cur?.matches || 0, profile.stats.matchesPlayed || 0),
       isUser: true,
     });
@@ -94,7 +118,8 @@ export function aggregateSeasonScorers(state: GameState): SeasonScorerAggregate[
     ? [...byId.values()].filter((s) => !s.isUser)
     : [...byId.values()];
   return senior.sort((a, b) =>
-    b.goals - a.goals || b.assists - a.assists || a.matches - b.matches || a.name.localeCompare(b.name));
+    b.weightedGoals - a.weightedGoals || b.weightedAssists - a.weightedAssists
+    || b.goals - a.goals || a.matches - b.matches || a.name.localeCompare(b.name));
 }
 
 export interface AwardConsequences {
@@ -201,7 +226,7 @@ export function calculateSeasonAwards(
     candidatePool.push({
       name: scorer.name, club,
       statsLabel: `${scorer.goals} gols · ${scorer.assists} assistências · Nota ${rating.toFixed(1)}`,
-      votesPoints: Math.round(scorer.goals * 3.5 + scorer.assists * 2.8 + rating * 9 + overall * 0.45 + titleBonus),
+      votesPoints: Math.round(scorer.weightedGoals * 3.5 + scorer.weightedAssists * 2.8 + rating * 9 + overall * 0.45 + titleBonus),
       isUser: false, avatarIcon: '⚽',
     });
   }
@@ -332,10 +357,19 @@ export function calculateSeasonAwards(
   // 3. REVELAÇÃO DA BASE (SUB-20): candidatos reais da base/elenco jovem
   // da temporada (idade, OVR, produção e nota). Antes eram 3 nomes fixos —
   // Estêvão ganhava a revelação todo ano, até aos 40.
+  // Revelação é prêmio de estreia: quem já venceu não concorre de novo
+  // (filho de lenda vencia 5 anos seguidos) e craque já estabelecido
+  // (OVR 80+) disputa Bola de Ouro, não revelação.
+  const normName = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const pastYouthWinners = new Set(
+    (state.seasonAwardsHistory || []).map((a) => a.bestYouth?.[0]?.name).filter(Boolean).map((n) => normName(n as string)),
+  );
+  const youthEligible = (name: string, age: number, overall: number) =>
+    age <= 20 && overall < 80 && !pastYouthWinners.has(normName(name));
   const youthPool: { name: string; club: Club; votesPoints: number; statsLabel: string; isUser: boolean }[] = [];
   for (const club of Object.values(state.clubs || {})) {
     for (const player of [...(club.youthRoster || []), ...(club.roster || [])]) {
-      if ((player.age ?? 99) > 20) continue;
+      if (!youthEligible(player.name, player.age ?? 99, player.overall)) continue;
       const goals = player.stats?.goals || 0;
       const assists = player.stats?.assists || 0;
       const rating = player.stats?.averageRating || 6;
@@ -348,7 +382,8 @@ export function calculateSeasonAwards(
       });
     }
   }
-  if (state.mode === 'player' && state.playerProfile?.isYouthTeam
+  if (state.mode === 'player' && state.playerProfile
+      && youthEligible(state.playerProfile.name, state.playerProfile.age, state.playerProfile.overall)
       && !youthPool.some((c) => c.isUser)) {
     const p = state.playerProfile;
     const club = state.clubs[p.clubId] || champions.champSub20;

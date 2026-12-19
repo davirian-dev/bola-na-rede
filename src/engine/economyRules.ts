@@ -132,7 +132,7 @@ export interface TransferInterest {
  */
 export function checkClubInterest(
   club: Club,
-  athlete: { overall: number; weeklyWage: number; currentClubId?: string; reputation?: number }
+  athlete: { overall: number; weeklyWage: number; currentClubId?: string; reputation?: number; age?: number }
 ): TransferInterest {
   if (club.isNationalTeam || club.division === 'SELECOES') {
     return { interested: false, reason: 'Seleção nacional não contrata por sondagem.' };
@@ -140,14 +140,18 @@ export function checkClubInterest(
   if (athlete.currentClubId && club.id === athlete.currentClubId) {
     return { interested: false, reason: 'Clube atual.' };
   }
-  const minOverall = clubMinOverallForInterest(club) - Math.min(6, Math.floor(Math.max(0, (athlete.reputation ?? 0) - 40) / 10)); // fama/legado abre portas
+  // Late game: veterano famoso ainda recebe proposta (experiência/vestiário
+  // valem), mesmo com OVR caindo — sem isso carreira morre sem mercado aos 34+.
+  const veteranBonus = (athlete.age ?? 0) >= 34 ? 4 : (athlete.age ?? 0) >= 32 ? 2 : 0;
+  const minOverall = clubMinOverallForInterest(club) - veteranBonus
+    - Math.min(6, Math.floor(Math.max(0, (athlete.reputation ?? 0) - 40) / 10)); // fama/legado abre portas
   if (athlete.overall < minOverall) {
     return {
       interested: false,
       reason: `${club.name} só sonda atletas de OVR ${minOverall}+ (seu OVR é ${athlete.overall}).`,
     };
   }
-  if (athlete.weeklyWage >= clubWageCap(club)) {
+  if (athlete.weeklyWage >= clubWageCap(club) * ((athlete.age ?? 0) >= 34 ? 1.3 : 1)) {
     return {
       interested: false,
       reason: `${club.name} não consegue cobrir seu salário atual.`,
@@ -181,6 +185,12 @@ export const TRAINING_WEEKLY_GAIN_LIMIT = 3;
 /** Freestyle: limiar p/ recompensa semanal (atributo via pool de treino). */
 export const FREESTYLE_REWARD_SCORE = 6000;
 export const FREESTYLE_REWARD_CHAIN = 6;
+/** Meta do freestyle sobe com a divisão: estrela da elite não farma recompensa
+ *  com score de pelada; jogador da Série D não precisa de score de craque. */
+export function freestyleRewardScoreForDivision(division?: Division | string): number {
+  const rank = divisionRank((division || 'D') as Division);
+  return Math.round(FREESTYLE_REWARD_SCORE * [0, 0.8, 0.9, 1, 1.15, 1.3][rank] / 100) * 100;
+}
 
 export const TRAINING_SKILL_TO_ATTRIBUTE: Record<string, string> = {
   shooting: 'finishing',

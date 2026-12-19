@@ -1,31 +1,39 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 const STORAGE_KEY = 'bolanarede_lgpd_consent';
 
+const subscribeConsent = (onChange: () => void) => {
+  window.addEventListener('storage', onChange);
+  return () => window.removeEventListener('storage', onChange);
+};
+
 export function LgpdBanner() {
-  const [visible, setVisible] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const needsConsent = useSyncExternalStore(
+    subscribeConsent,
+    () => !localStorage.getItem(STORAGE_KEY),
+    () => false,
+  );
+  const visible = needsConsent && !dismissed;
 
   useEffect(() => {
-    if (!localStorage.getItem(STORAGE_KEY)) {
-      setVisible(true);
-      document.body.classList.add('lgpd-open');
-    }
+    if (visible) document.body.classList.add('lgpd-open');
     return () => document.body.classList.remove('lgpd-open');
-  }, []);
+  }, [visible]);
 
   function accept() {
     localStorage.setItem(STORAGE_KEY, 'accepted');
     (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.('consent', 'update', { analytics_storage: 'granted' });
-    setVisible(false);
+    setDismissed(true);
     document.body.classList.remove('lgpd-open');
   }
 
   function decline() {
     localStorage.setItem(STORAGE_KEY, 'declined');
     (window as unknown as { gtag?: (...a: unknown[]) => void }).gtag?.('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied' });
-    setVisible(false);
+    setDismissed(true);
     document.body.classList.remove('lgpd-open');
   }
 

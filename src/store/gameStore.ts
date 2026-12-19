@@ -86,7 +86,7 @@ import { suspensionForCards } from '@/engine/injuryDiscipline';
 import { evaluateRoleMerit, reviewUserRoles, ROLE_ICON, ROLE_LABEL, TeamRoleKind } from '@/engine/roleMerit';
 import { coachTrainingBonusChance } from '@/engine/coachImpact';
 import { resolveTeamRoles } from '@/engine/teamRoles';
-import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, weeklyClubFinances } from '@/engine/managerEngine';
+import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, evaluateFans, weeklyClubFinances } from '@/engine/managerEngine';
 import { evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
 import { isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
 import {
@@ -135,11 +135,13 @@ import {
   TRAINING_SKILL_TO_ATTRIBUTE,
   TRAINING_WEEKLY_GAIN_LIMIT,
   FREESTYLE_REWARD_SCORE,
+  freestyleRewardScoreForDivision,
   FREESTYLE_REWARD_CHAIN,
   trainingAttributeCap,
   TRANSFER_PROBE_COOLDOWN_WEEKS,
 } from '@/engine/economyRules';
 import { CELEBRATIONS } from '@/engine/freestyle';
+import { decideSimulatedTransfer } from '@/engine/transferDecision';
 import { accumulatePositionStats, applyPositionSwitch, emptyPositionStats, packFor } from '@/engine/positionPacks';
 import { LegendArchetypeId } from '@/types/game';
 
@@ -320,6 +322,7 @@ const defaultTopScorers: Record<CompetitionType, TopScorer[]> = {
   serie_d: [],
   sub_20: [],
   copa_brasil: [],
+  estadual: [],
   champions_league: [],
   premier_league: [],
   championship: [],
@@ -519,6 +522,33 @@ async function runLongSimulation(
       }
 
       if (!completedSeason && get().managerProfile?.dismissed) break;
+      if (mode === 'season' && !completedSeason) {
+        // Simular o ano inteiro delega a decisão: sondagem na janela e
+        // proposta decidida pelo mérito (salto aceita, lateral recusa).
+        // Jogando semana a semana nada muda — o modal continua do Davi.
+        if (!get().pendingTransferOffer && Math.random() < 0.35) {
+          get().triggerTransferOffer();
+        }
+        const offer = get().pendingTransferOffer;
+        if (offer) {
+          const now = get();
+          const profile = now.mode === 'player' ? now.playerProfile : now.managerProfile;
+          const currentClub = profile ? now.clubs[profile.clubId] : undefined;
+          const targetClub = now.clubs[offer.fromClubId];
+          const decision = decideSimulatedTransfer({
+            mode: now.mode,
+            currentDivision: currentClub?.division,
+            currentReputation: currentClub?.reputation ?? 50,
+            targetDivision: targetClub?.division || offer.division,
+            targetReputation: targetClub?.reputation ?? 50,
+            currentWage: now.playerProfile?.weeklyWage,
+            wageOffer: offer.weeklyWageOffer,
+            isYouthTeam: now.playerProfile?.isYouthTeam,
+          });
+          if (decision.accept) get().acceptTransferOffer();
+          else get().rejectTransferOffer();
+        }
+      }
       if (mode === 'decision' && !completedSeason) {
         // Sondagem de mercado durante o avanço: proposta vira pausa,
         // respeitando janela/cooldown/interesse real (triggerTransferOffer).
@@ -1227,7 +1257,7 @@ export const useGameStore = create<GameStore>()(
         if (prev.lastSessionId === sessionId) return { success: true, message: 'Sessão de freestyle já registrada.' };
         const safeScore = Math.max(0, Math.min(20000, Math.floor(score || 0)));
         const safeChain = Math.max(0, Math.min(99, Math.floor(bestChain || 0)));
-        const eligible = safeScore >= FREESTYLE_REWARD_SCORE || safeChain >= FREESTYLE_REWARD_CHAIN;
+        const eligible = safeScore >= freestyleRewardScoreForDivision(state.clubs[player.clubId]?.division) || safeChain >= FREESTYLE_REWARD_CHAIN;
         const rewardedThisWeek = prev.lastRewardWeek === state.currentWeek && prev.lastRewardSeasonYear === state.seasonYear;
         const sameShellWeek = prev.shellsWeek === state.currentWeek && prev.shellsWeekSeasonYear === state.seasonYear;
         const shellsEarnedThisWeek = sameShellWeek ? (prev.shellsEarnedThisWeek || 0) : 0;
@@ -1486,7 +1516,7 @@ export const useGameStore = create<GameStore>()(
             clubs: updatedClubs,
             playerProfile: updatedPlayer,
             pendingTransferOffer: undefined,
-            newsFeed: [newsItem, ...state.newsFeed],
+            newsFeed: [newsItem, ...state.newsFeed].slice(0, 60),
             lastSavedAt: new Date().toISOString(),
           });
         } else if (state.mode === 'manager' && state.managerProfile) {
@@ -1494,6 +1524,14 @@ export const useGameStore = create<GameStore>()(
             ...state.managerProfile,
             clubId: targetClub.id,
             reputation: Math.min(99, state.managerProfile.reputation + 5),
+            // Demitido que aceita novo clube volta ao comando de verdade.
+            dismissed: false,
+            dismissedReason: undefined,
+            boardWarning: undefined,
+            boardConfidence: Math.max(55, state.managerProfile.boardConfidence ?? 60),
+            boardTrust: Math.max(55, state.managerProfile.boardConfidence ?? 60),
+            fansConfidence: Math.max(50, state.managerProfile.fansConfidence ?? 60),
+            fanApproval: Math.max(50, state.managerProfile.fanApproval ?? 60),
           };
 
           const newsItem: NewsItem = {
@@ -1514,7 +1552,7 @@ export const useGameStore = create<GameStore>()(
           set({
             managerProfile: updatedManager,
             pendingTransferOffer: undefined,
-            newsFeed: [newsItem, ...state.newsFeed],
+            newsFeed: [newsItem, ...state.newsFeed].slice(0, 60),
             lastSavedAt: new Date().toISOString(),
           });
         }
@@ -1570,6 +1608,7 @@ export const useGameStore = create<GameStore>()(
             weeklyWage: isPlayerMode ? currentWage : 0,
             currentClubId,
             reputation: state.playerProfile?.reputation,
+            age: state.playerProfile?.age,
           });
           return interest.interested;
         });
@@ -2068,11 +2107,11 @@ export const useGameStore = create<GameStore>()(
         // Filho nasce jovem: base 16 anos + genes nos atributos fortes do pai.
         (Object.keys(attrs) as (keyof typeof attrs)[]).forEach((k) => {
           const v = attrs[k] as number | undefined;
-          if (typeof v === 'number') (attrs as Record<string, number>)[k] = Math.max(38, Math.min(72, Math.round(48 + (v - 55) * 0.35)));
+          if (typeof v === 'number') (attrs as Record<string, number>)[k] = Math.max(36, Math.min(66, Math.round(44 + (v - 55) * 0.28)));
         });
         Object.entries(heir.attributeBoosts).forEach(([k, boost]) => {
           const cur = (attrs as Record<string, number | undefined>)[k];
-          if (typeof cur === 'number') (attrs as Record<string, number>)[k] = Math.min(78, cur + (boost || 0));
+          if (typeof cur === 'number') (attrs as Record<string, number>)[k] = Math.min(72, cur + (boost || 0));
         });
         const overall = calculateOverall(parent.position, attrs);
         const childProfile: PlayerCareerProfile = {
@@ -2785,7 +2824,7 @@ export const useGameStore = create<GameStore>()(
           signedFreeAgentIds: isFreeAgent
             ? [...(state.signedFreeAgentIds || []), canonical.id]
             : state.signedFreeAgentIds,
-          newsFeed: [newsItem, ...(newsFeed || [])],
+          newsFeed: [newsItem, ...(newsFeed || [])].slice(0, 60),
           lastSavedAt: new Date().toISOString(),
         });
 
@@ -2839,7 +2878,7 @@ export const useGameStore = create<GameStore>()(
               lineup: (club.lineup || []).filter((id) => id !== playerId),
             },
           },
-          newsFeed: [newsItem, ...(newsFeed || [])],
+          newsFeed: [newsItem, ...(newsFeed || [])].slice(0, 60),
           lastSavedAt: new Date().toISOString(),
         });
 
@@ -3502,9 +3541,10 @@ export const useGameStore = create<GameStore>()(
 
             const squadMorale = Math.max(15, Math.min(100,
               (updatedManagerProfile.squadMorale ?? 65) + (isWin ? 3 : isDraw ? 0 : -3)));
-            const fanApproval = Math.max(10, Math.min(100,
-              (updatedManagerProfile.fanApproval ?? updatedManagerProfile.fansConfidence ?? 70)
-              + (isWin ? 2 : isDraw ? 0 : -2) + (isDerby && isWin ? 3 : 0)));
+            const fanApproval = evaluateFans({
+              current: updatedManagerProfile.fanApproval ?? updatedManagerProfile.fansConfidence ?? 70,
+              won: isWin, drew: isDraw, isDerby,
+            });
 
             updatedManagerProfile = {
               ...updatedManagerProfile,
@@ -3532,7 +3572,14 @@ export const useGameStore = create<GameStore>()(
               tacticalFamiliarity: Math.min(100, (updatedManagerProfile.tacticalFamiliarity ?? 55) + 0.8),
             };
 
-            if (board.dismissed) {
+            if (board.dismissed && !state.managerProfile?.dismissed) {
+              updatedManagerProfile = {
+                ...updatedManagerProfile,
+                jobHistory: [...(updatedManagerProfile.jobHistory || []), {
+                  clubId: mgrClub.id, clubName: mgrClub.name,
+                  seasonYear: state.seasonYear, reason: board.dismissedReason || 'Demitido pela diretoria',
+                }].slice(-12),
+              };
               boardNews = {
                 id: `news-board-dismissed-${Date.now()}`,
                 week: state.currentWeek,
@@ -3691,6 +3738,7 @@ export const useGameStore = create<GameStore>()(
                   weeklyWage: updatedPlayerProfile.weeklyWage,
                   currentClubId: updatedPlayerProfile.clubId,
                   reputation: updatedPlayerProfile.reputation,
+                  age: updatedPlayerProfile.age,
                 }).interested
               : false;
             if (scoutClub && scoutInterest && !cooldownActive && isTransferWindowOpen(nextWeek)) {
