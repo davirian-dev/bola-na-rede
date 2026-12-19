@@ -9,6 +9,8 @@ import { EPIC_SKILLS_CATALOG } from '@/data/epicSkillsSeed';
 import { Division } from '@/types/game';
 import { DIVISION_TABS, DIVISION_LABEL, normalizeSearch } from '@/data/divisionTabs';
 import { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS } from '@/data/realWorldSeed';
+import { legendAttributes, legendSignatureLabel } from '@/engine/starPower';
+import type { Position } from '@/types/game';
 import { 
   Trophy, 
   Crown, 
@@ -783,7 +785,8 @@ export default function RankingPage() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {REAL_LEGENDS.map(([name, era, pos, rating]) => (
                 <div key={name} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-secondary/60 border border-border">
-                  <div><div className="text-sm font-bold">{name}</div><div className="text-[11px] text-muted-foreground">{era} · {pos}</div></div>
+                  <div><div className="text-sm font-bold">{name}</div><div className="text-[11px] text-muted-foreground">{era} · {pos}</div>
+                  <div className="text-[11px] text-amber-300 font-semibold">✨ {legendSignatureLabel(name,pos as Position,rating)} · {Object.entries(legendAttributes(pos as Position,rating,name)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`${k} ${v}`).join(' · ')}</div></div>
                   <span className="text-amber-400 font-black">{rating}</span>
                 </div>
               ))}

@@ -15,6 +15,7 @@ import {
 } from '@/types/game';
 import { calculateOverall } from '@/lib/calculations';
 import { applyFractionalGain, AttributeKey, baseGrowthForAge } from './progression';
+import { signatureEffect } from './starPower';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -87,9 +88,27 @@ export function teamStrength(
   });
   const baseAverage = adjusted.reduce((a, b) => a + b, 0) / (adjusted.length || 1);
 
-  let attack = baseAverage;
-  let defense = baseAverage;
-  let effective = baseAverage;
+  // Assinatura de craque ROUBADA, mas com retorno decrescente no time:
+  // a maior pesa inteira, as outras 35%, teto 1.5 — um elenco de lendas
+  // destaca sem transformar a tabela em hierarquia determinística.
+  const sigTotal = (kind:'attack'|'defense') => {
+    const values = players.map((p)=>signatureEffect(p)[kind]).sort((a,b)=>b-a);
+    return Math.min(1.5, values.reduce((a,v,i)=>a + v * (i===0 ? 1 : 0.35), 0));
+  };
+  const sigAttack = sigTotal('attack');
+  const sigDefense = sigTotal('defense');
+  let attack = baseAverage + sigAttack;
+  let defense = baseAverage + sigDefense;
+  let effective = baseAverage + (sigAttack+sigDefense)/2;
+
+  // Capitão em campo: liderança (idade + OVR) segura o time — bônus
+  // pequeno e com teto, some se o capitão estiver fora da escalação.
+  const captain = players.find((p) => p.id === club.captainPlayerId);
+  if (captain) {
+    const leadership = Math.min(0.35, Math.max(0, (captain.age - 26) * 0.02 + (captain.overall - 72) * 0.01));
+    defense += leadership;
+    effective += leadership * 0.7;
+  }
 
   if (manager && manager.clubId === club.id) {
     const morale = clamp(manager.squadMorale ?? 65, 0, 100);

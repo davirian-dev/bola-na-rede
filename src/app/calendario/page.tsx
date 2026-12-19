@@ -5,6 +5,7 @@ import { useGameStore } from '@/store/gameStore';
 import { COMPETITION_LABEL } from '@/data/divisionTabs';
 import { CompetitionType } from '@/types/game';
 import { fixtureSideLabel, STAGE_LABEL } from '@/engine/calendar';
+import { seasonPhaseForWeek, nextTransferWindowLabel } from '@/engine/seasonPhases';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -79,7 +80,9 @@ export default function CalendarioPage() {
               </div>
               <p className="text-sm text-zinc-400 mt-1">
                 Rodada Atual: <span className="text-emerald-400 font-semibold">Semana {Math.min(currentWeek, 48)} de 48</span>
+                {' · '}{seasonPhaseForWeek(currentWeek).monthLabel} · {seasonPhaseForWeek(currentWeek).label}
               </p>
+              <p className="text-xs text-amber-300 mt-1">🪟 {nextTransferWindowLabel(currentWeek)} · 🏖️ Férias na virada da temporada</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

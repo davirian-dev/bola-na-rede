@@ -379,7 +379,7 @@ export function TacticsBoard({
         </div>
 
         {/* Seletores de Funções Especiais: Capitão, Cobrador de Pênalti e Falta */}
-        <div className="pt-3 border-t border-border/80 grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="pt-3 border-t border-border/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* 1. Capitão da Equipe (©️) */}
           <div className="p-2.5 rounded-xl bg-secondary/40 border border-border space-y-1">
             <label className="text-[10px] font-black uppercase text-amber-400 flex items-center gap-1">
@@ -441,6 +441,27 @@ export function TacticsBoard({
               {starters.map((p, idx) => (
                 <option key={p.id} value={p.id}>
                   #{idx + 1} {p.name} ({p.position} • Chute {p.attributes?.shooting || p.overall})
+                </option>
+              ))}
+            </select>
+          </div>
+          {/* 4. Cobrador Oficial de Escanteios (🚩) */}
+          <div className="p-2.5 rounded-xl bg-secondary/40 border border-border space-y-1">
+            <label className="text-[10px] font-black uppercase text-rose-400 flex items-center gap-1">
+              <span>🚩</span> Cobrador de Escanteios
+            </label>
+            <select
+              value={club.cornerTakerPlayerId || starters[7]?.id || starters[0]?.id || ''}
+              onChange={(e) => {
+                setClubTacticalRoles(club.id, { cornerTakerPlayerId: e.target.value });
+                const chosen = starters.find((p) => p.id === e.target.value);
+                setFeedback(`🚩 ${chosen?.name || 'Atleta'} é o cobrador oficial de escanteios!`);
+              }}
+              className="w-full text-xs font-bold bg-card border border-border rounded-lg p-1.5 text-foreground cursor-pointer focus:outline-none focus:border-rose-400"
+            >
+              {starters.map((p, idx) => (
+                <option key={p.id} value={p.id}>
+                  #{idx + 1} {p.name} ({p.position} • Cruzamento {p.attributes?.crossing || p.overall})
                 </option>
               ))}
             </select>
@@ -630,6 +651,9 @@ export function TacticsBoard({
                           )}
                           {(club.freeKickTakerPlayerId || starters[9]?.id) === player.id && (
                             <span className="text-[10px]" title="Cobrador de Faltas">☄️</span>
+                          )}
+                          {club.cornerTakerPlayerId === player.id && (
+                            <span className="text-[10px]" title="Cobrador de Escanteios">🚩</span>
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 flex-wrap">

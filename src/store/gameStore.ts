@@ -81,7 +81,10 @@ import { getPlayStyleGoldById } from '@/data/playStylesSeed';
 import { calculateMarketValue, calculateOverall } from '@/lib/calculations';
 import { generateAnnualCalendar } from '@/engine/calendar';
 import { simulateWeekMatches } from '@/engine/quickSim';
-import { applyMissionXp, nextAverageRating, progressPlayerAttributes, rollMatchInjury } from '@/engine/progression';
+import { applyMissionXp, nextAverageRating, progressPlayerAttributes, rollMatchInjuryDetail } from '@/engine/progression';
+import { suspensionForCards } from '@/engine/injuryDiscipline';
+import { evaluateRoleMerit, reviewUserRoles, ROLE_ICON, ROLE_LABEL, TeamRoleKind } from '@/engine/roleMerit';
+import { resolveTeamRoles } from '@/engine/teamRoles';
 import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, weeklyClubFinances } from '@/engine/managerEngine';
 import { evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
 import { isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
@@ -249,8 +252,8 @@ interface GameStoreActions {
   // Gestão Tática e Elenco (Modo Treinador e Jogador)
   setManagerFormation: (formation: TacticalFormation) => void;
   swapPlayersInRoster: (clubId: string, indexA: number, indexB: number) => void;
-  setClubTacticalRoles: (clubId: string, roles: { captainPlayerId?: string; penaltyTakerPlayerId?: string; freeKickTakerPlayerId?: string }) => void;
-  togglePlayerTacticalRole: (role: 'captain' | 'penalty' | 'freekick') => { success: boolean; message: string };
+  setClubTacticalRoles: (clubId: string, roles: { captainPlayerId?: string; penaltyTakerPlayerId?: string; freeKickTakerPlayerId?: string; cornerTakerPlayerId?: string }) => void;
+  togglePlayerTacticalRole: (role: 'captain' | 'penalty' | 'freekick' | 'corner') => { success: boolean; message: string };
   unlockEpicSkill: (skillId: string) => void;
 
   // Mercado de Transferências do Clube (Modo Treinador)
@@ -2544,6 +2547,7 @@ export const useGameStore = create<GameStore>()(
           captainPlayerId: roles.captainPlayerId !== undefined ? roles.captainPlayerId : club.captainPlayerId,
           penaltyTakerPlayerId: roles.penaltyTakerPlayerId !== undefined ? roles.penaltyTakerPlayerId : club.penaltyTakerPlayerId,
           freeKickTakerPlayerId: roles.freeKickTakerPlayerId !== undefined ? roles.freeKickTakerPlayerId : club.freeKickTakerPlayerId,
+          cornerTakerPlayerId: roles.cornerTakerPlayerId !== undefined ? roles.cornerTakerPlayerId : club.cornerTakerPlayerId,
         };
 
         let updatedPlayerProfile = playerProfile;
@@ -2551,6 +2555,7 @@ export const useGameStore = create<GameStore>()(
           const isUserCaptain = updatedClub.captainPlayerId === playerProfile.id;
           const isUserPenalty = updatedClub.penaltyTakerPlayerId === playerProfile.id;
           const isUserFreeKick = updatedClub.freeKickTakerPlayerId === playerProfile.id;
+          const isUserCorner = updatedClub.cornerTakerPlayerId === playerProfile.id;
 
           const currentEpics = playerProfile.unlockedEpicSkills || [];
           const newEpics = [...currentEpics];
@@ -2563,6 +2568,7 @@ export const useGameStore = create<GameStore>()(
             isCaptain: isUserCaptain,
             isPenaltyTaker: isUserPenalty,
             isFreeKickTaker: isUserFreeKick,
+            isCornerTaker: isUserCorner,
             unlockedEpicSkills: newEpics,
           };
         }
@@ -2583,84 +2589,81 @@ export const useGameStore = create<GameStore>()(
         const club = clubs[playerProfile.clubId];
         if (!club) return { success: false, message: 'Clube não encontrado.' };
 
-        let msg = '';
-        const currentEpics = playerProfile.unlockedEpicSkills || [];
-        const newEpics = [...currentEpics];
+        const kind: TeamRoleKind = role === 'freekick' ? 'freeKick' : role;
+        const field = {
+          captain: 'captainPlayerId',
+          penalty: 'penaltyTakerPlayerId',
+          freeKick: 'freeKickTakerPlayerId',
+          corner: 'cornerTakerPlayerId',
+        }[kind] as 'captainPlayerId' | 'penaltyTakerPlayerId' | 'freeKickTakerPlayerId' | 'cornerTakerPlayerId';
+        const flag = {
+          captain: 'isCaptain',
+          penalty: 'isPenaltyTaker',
+          freeKick: 'isFreeKickTaker',
+          corner: 'isCornerTaker',
+        }[kind] as 'isCaptain' | 'isPenaltyTaker' | 'isFreeKickTaker' | 'isCornerTaker';
+        const epic = {
+          captain: 'epic_faixa_capitao',
+          penalty: 'epic_cobrador_penalti',
+          freeKick: 'epic_cobrador_falta',
+          corner: undefined,
+        }[kind] as string | undefined;
+        const isOwner = Boolean(playerProfile[flag]) || club[field] === playerProfile.id;
+        const optOut = new Set(playerProfile.roleMeritOptOut || []);
 
-        if (role === 'captain') {
-          const newStatus = !playerProfile.isCaptain;
-          if (newStatus && playerProfile.overall < 58 && !playerProfile.isYouthTeam) {
-            return { success: false, message: 'O elenco ainda não te respeita o suficiente para ser o Capitão! Aumente seu Overall ou Moral.' };
+        if (!isOwner) {
+          // Mérito manda: só assume quem passou o dono atual e cumpre os gates.
+          const merit = evaluateRoleMerit(club, playerProfile, kind);
+          if (!merit.eligible) {
+            return {
+              success: false,
+              message: `${ROLE_ICON[kind]} Ainda não: ${merit.missing.join(' · ')}. Progresso ${merit.progress}%.`,
+            };
           }
-          if (newStatus && !newEpics.includes('epic_faixa_capitao')) newEpics.push('epic_faixa_capitao');
-
+          optOut.delete(kind);
+          const epics = [...(playerProfile.unlockedEpicSkills || [])];
+          if (epic && !epics.includes(epic)) epics.push(epic);
           set({
             playerProfile: {
               ...playerProfile,
-              isCaptain: newStatus,
-              unlockedEpicSkills: newEpics,
-              morale: Math.min(100, playerProfile.morale + 10),
-              relationshipManager: Math.min(100, (playerProfile.relationshipManager || 70) + 5),
+              [flag]: true,
+              unlockedEpicSkills: epics,
+              roleMeritOptOut: [...optOut],
+              morale: Math.min(100, playerProfile.morale + 5),
             },
-            clubs: {
-              ...clubs,
-              [club.id]: {
-                ...club,
-                captainPlayerId: newStatus ? playerProfile.id : (club.roster?.[0]?.id || undefined),
-              },
-            },
+            clubs: { ...clubs, [club.id]: { ...club, [field]: playerProfile.id } },
             lastSavedAt: new Date().toISOString(),
           });
-          msg = newStatus 
-            ? '©️ Você assumiu a braçadeira de Capitão da equipe! Liderança ativada com bônus de moral!' 
-            : 'Você passou a braçadeira de capitão para outro companheiro de equipe.';
-        } else if (role === 'penalty') {
-          const newStatus = !playerProfile.isPenaltyTaker;
-          if (newStatus && !newEpics.includes('epic_cobrador_penalti')) newEpics.push('epic_cobrador_penalti');
-
-          set({
-            playerProfile: {
-              ...playerProfile,
-              isPenaltyTaker: newStatus,
-              unlockedEpicSkills: newEpics,
-            },
-            clubs: {
-              ...clubs,
-              [club.id]: {
-                ...club,
-                penaltyTakerPlayerId: newStatus ? playerProfile.id : (club.roster?.[10]?.id || undefined),
-              },
-            },
-            lastSavedAt: new Date().toISOString(),
-          });
-          msg = newStatus 
-            ? '🎯 Você foi oficializado como Cobrador Oficial de Pênaltis! Na marca da cal, a bola é sua!' 
-            : 'Cobrador de pênaltis desmarcado.';
-        } else if (role === 'freekick') {
-          const newStatus = !playerProfile.isFreeKickTaker;
-          if (newStatus && !newEpics.includes('epic_cobrador_falta')) newEpics.push('epic_cobrador_falta');
-
-          set({
-            playerProfile: {
-              ...playerProfile,
-              isFreeKickTaker: newStatus,
-              unlockedEpicSkills: newEpics,
-            },
-            clubs: {
-              ...clubs,
-              [club.id]: {
-                ...club,
-                freeKickTakerPlayerId: newStatus ? playerProfile.id : (club.roster?.[9]?.id || undefined),
-              },
-            },
-            lastSavedAt: new Date().toISOString(),
-          });
-          msg = newStatus 
-            ? '☄️ Você é agora o Cobrador Oficial de Faltas! Especialista em bolas paradas na entrada da área!' 
-            : 'Cobrador de faltas desmarcado.';
+          return {
+            success: true,
+            message: `${ROLE_ICON[kind]} Mérito reconhecido: você é o novo ${ROLE_LABEL[kind]} da equipe!`,
+          };
         }
 
-        return { success: true, message: msg };
+        // Dispensar: papel volta pro dono real/melhor do elenco e a revisão
+        // semanal não devolve sozinha (opt-out).
+        optOut.add(kind);
+        const cleared = { ...club, [field]: undefined };
+        const resolvedId = resolveTeamRoles(cleared)[field];
+        set({
+          playerProfile: {
+            ...playerProfile,
+            [flag]: false,
+            roleMeritOptOut: [...optOut],
+          },
+          clubs: {
+            ...clubs,
+            [club.id]: {
+              ...club,
+              [field]: resolvedId && resolvedId !== playerProfile.id ? resolvedId : undefined,
+            },
+          },
+          lastSavedAt: new Date().toISOString(),
+        });
+        return {
+          success: true,
+          message: `Você dispensou o papel de ${ROLE_LABEL[kind]}. Ele volta pra quem o técnico escolher.`,
+        };
       },
 
       unlockEpicSkill: (skillId) => {
@@ -3046,6 +3049,42 @@ export const useGameStore = create<GameStore>()(
 
         const thisWeekFixtures = updatedFixtures.filter((f) => f.week === state.currentWeek);
 
+        // Disciplina NPC: quem estava suspenso cumpriu 1 jogo nesta semana;
+        // cartão desta rodada gera suspensão/acúmulo p/ a próxima (antes
+        // isSuspended nunca era setado — vermelho não tinha consequência).
+        {
+          const cardByPlayer = new Map<string, { clubId: string; yellows: number; secondYellowReds: number; directReds: number; directRedReasons: string[] }>();
+          for (const f of thisWeekFixtures) {
+            for (const c of f.cards || []) {
+              if (c.playerId === state.playerProfile?.id) continue; // usuário tratado no perfil
+              const entry = cardByPlayer.get(c.playerId) ?? {
+                clubId: c.clubId, yellows: 0, secondYellowReds: 0, directReds: 0, directRedReasons: [],
+              };
+              if (c.type === 'yellow') entry.yellows += 1;
+              else if (/segundo/i.test(c.reason || '')) entry.secondYellowReds += 1;
+              else { entry.directReds += 1; entry.directRedReasons.push(c.reason || ''); }
+              cardByPlayer.set(c.playerId, entry);
+            }
+          }
+          healedClubs = Object.fromEntries(Object.entries(healedClubs).map(([id, club]) => {
+            const applyList = (list: Player[]) => list.map((pl) => {
+              let suspension = Math.max(0, (pl.suspensionMatches ?? 0) - ((pl.suspensionMatches ?? 0) > 0 ? 1 : 0));
+              let accumulation = pl.yellowAccumulation ?? 0;
+              const tally = cardByPlayer.get(pl.id);
+              if (tally && tally.clubId === id) {
+                const result = suspensionForCards({ ...tally, yellowsThisMatch: tally.yellows, accumulatedYellowsBefore: accumulation });
+                suspension += result.suspensionMatches;
+                accumulation = result.accumulatedYellows;
+              }
+              if (suspension === (pl.suspensionMatches ?? 0) && accumulation === (pl.yellowAccumulation ?? 0)) return pl;
+              return { ...pl, suspensionMatches: suspension, isSuspended: suspension > 0, yellowAccumulation: accumulation };
+            });
+            const roster = applyList(club.roster || []);
+            const youthRoster = applyList(club.youthRoster || []);
+            return [id, { ...club, roster, youthRoster }];
+          }));
+        }
+
         // 3. EVOLUÇÃO DE ATRIBUTOS E PROMOÇÃO DO JOGADOR
         let updatedPlayerProfile = preSimPlayerProfile;
         let promoted = false;
@@ -3056,8 +3095,13 @@ export const useGameStore = create<GameStore>()(
             (f.homeClubId === updatedPlayerProfile?.clubId || f.awayClubId === updatedPlayerProfile?.clubId) &&
             (updatedPlayerProfile?.isYouthTeam ? f.isYouth || f.competition === 'sub_20' : !f.isYouth)
           );
-          // Lesionado não entra em campo: o clube joga, mas o jogo não conta p/ ele.
-          const userClubMatch = updatedPlayerProfile.isInjured ? undefined : userClubFixture;
+          // Lesionado/suspenso não entra em campo: o clube joga, mas o jogo
+          // não conta p/ ele. Suspensão cumpre 1 jogo por fixture do clube.
+          const userSuspended = (updatedPlayerProfile.suspensionMatches ?? 0) > 0;
+          const userClubMatch = updatedPlayerProfile.isInjured || userSuspended ? undefined : userClubFixture;
+          const suspensionAfterServing = userSuspended && userClubFixture && !updatedPlayerProfile.isInjured
+            ? Math.max(0, (updatedPlayerProfile.suspensionMatches ?? 0) - 1)
+            : (updatedPlayerProfile.suspensionMatches ?? 0);
 
           const userRating = userClubMatch?.ratings?.[updatedPlayerProfile.id];
 
@@ -3066,6 +3110,8 @@ export const useGameStore = create<GameStore>()(
           let assists = updatedPlayerProfile.stats.assists;
           let yellowCards = updatedPlayerProfile.stats.yellowCards || 0;
           let redCards = updatedPlayerProfile.stats.redCards || 0;
+          let suspensionMatches = suspensionAfterServing;
+          let yellowAccumulation = updatedPlayerProfile.yellowAccumulation ?? 0;
 
           if (userClubMatch) {
             matchesPlayed += 1;
@@ -3086,6 +3132,20 @@ export const useGameStore = create<GameStore>()(
             assists += userAssists;
             yellowCards += userYellows;
             redCards += userReds;
+
+            // Suspensão de verdade: vermelho fora do próximo, 3 amarelos idem.
+            const userCardEvents = (userClubMatch.cards || []).filter(
+              (c) => c.playerId === updatedPlayerProfile?.id,
+            );
+            const discipline = suspensionForCards({
+              yellowsThisMatch: userYellows,
+              secondYellowReds: userCardEvents.filter((c) => c.type === 'red' && /segundo/i.test(c.reason || '')).length,
+              directReds: userCardEvents.filter((c) => c.type === 'red' && !/segundo/i.test(c.reason || '')).length,
+              directRedReasons: userCardEvents.filter((c) => c.type === 'red').map((c) => c.reason || ''),
+              accumulatedYellowsBefore: yellowAccumulation,
+            });
+            suspensionMatches += discipline.suspensionMatches;
+            yellowAccumulation = discipline.accumulatedYellows;
           }
 
           // Estatísticas do pacote da posição + clean sheet de verdade
@@ -3237,15 +3297,19 @@ export const useGameStore = create<GameStore>()(
 
           // Lesão também no caminho simulado (antes só no modal interativo:
           // 0 lesões em 21 temporadas simuladas).
-          const injuryWeeksNew = userClubMatch && !prog.updatedProfile.isInjured
-            ? rollMatchInjury(prog.updatedProfile.age, Math.random(), Math.random())
+          const injuryNew = userClubMatch && !prog.updatedProfile.isInjured
+            ? rollMatchInjuryDetail(prog.updatedProfile.age, Math.random(), Math.random(), Math.random())
             : null;
           updatedPlayerProfile = {
             ...prog.updatedProfile,
-            ...(injuryWeeksNew
+            suspensionMatches,
+            yellowAccumulation,
+            ...(injuryNew
               ? {
                   isInjured: true,
-                  injuryWeeks: injuryWeeksNew,
+                  injuryWeeks: injuryNew.weeks,
+                  injuryType: injuryNew.label,
+                  injurySeverity: injuryNew.severity,
                   careerInjuries: (prog.updatedProfile.careerInjuries ?? 0) + 1,
                 }
               : {}),
@@ -3885,6 +3949,33 @@ export const useGameStore = create<GameStore>()(
               managerProfile: updatedManagerProfile,
             }),
           };
+        }
+
+        // Mérito de papel: técnico revisa capitão/batedores toda semana.
+        if (updatedPlayerProfile && healedClubs[updatedPlayerProfile.clubId]) {
+          const review = reviewUserRoles(
+            healedClubs[updatedPlayerProfile.clubId],
+            updatedPlayerProfile,
+          );
+          if (review.changes.length > 0) {
+            healedClubs = { ...healedClubs, [review.club.id]: review.club };
+            updatedPlayerProfile = review.profile;
+            for (const change of review.changes) {
+              weeklyNews.unshift({
+                id: `news-role-merit-${change.role}-${Date.now()}`,
+                week: state.currentWeek,
+                seasonYear: state.seasonYear,
+                category: 'achievement',
+                headline: change.kind === 'ganhou'
+                  ? `${ROLE_ICON[change.role]} ${updatedPlayerProfile.name} vira ${ROLE_LABEL[change.role]} por mérito`
+                  : `${ROLE_ICON[change.role]} ${updatedPlayerProfile.name} perde o papel de ${ROLE_LABEL[change.role]}`,
+                body: change.kind === 'ganhou'
+                  ? `Desempenho, atributo e confiança do técnico colocaram ele na frente${change.previousName ? ` de ${change.previousName}` : ''}.`
+                  : 'Queda de desempenho/confiança fez o técnico passar o papel pra outro jogador.',
+                clubId: updatedPlayerProfile.clubId,
+              });
+            }
+          }
         }
 
         set({

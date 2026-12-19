@@ -16,6 +16,7 @@ import { buildTeamOfYear } from './teamOfYear';
 import { emptyPositionStats } from './positionPacks';
 import { retirementFarewell, shouldRetireAfterSeason } from './freestyle';
 import { renegotiateWage } from './economyRules';
+import { applyVacationToPlayer } from './seasonPhases';
 
 export interface SeasonSummaryResult {
   nextState: Partial<GameState>;
@@ -238,7 +239,10 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     viceSub20Id,
   });
 
-  const finalClubs = rankingsResult.updatedClubs;
+  // Férias entre temporadas: elenco descansa, lesão encurta, cartão zera.
+  const finalClubs = Object.fromEntries(Object.entries(rankingsResult.updatedClubs).map(([id,club])=>[id,{
+    ...club, roster:(club.roster||[]).map(applyVacationToPlayer), youthRoster:(club.youthRoster||[]).map(applyVacationToPlayer),
+  }]));
 
   // 6. Regenera o calendário para o próximo ano (semana 1 do usuário garantida)
   const nextCalendar = generateAnnualCalendar(finalClubs, nextYear, {
@@ -271,6 +275,9 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     updatedPlayerProfile = {
       ...updatedPlayerProfile,
       age: updatedPlayerProfile.age + 1,
+      energy: Math.min(100, Math.max(88,(updatedPlayerProfile.energy??75)+28)),
+      morale: Math.min(100,(updatedPlayerProfile.morale??70)+8),
+      injuryWeeks: Math.max(0,(updatedPlayerProfile.injuryWeeks??0)-2),
       careerStats: {
         matchesPlayed: careerMatches,
         goals: prevCareer.goals + seasonStats.goals,

@@ -27,7 +27,8 @@ describe('ciclo de vida da carreira', () => {
     expect(rollMatchInjury(20, 0.5, 0.5)).toBeNull();
     const weeks = rollMatchInjury(20, 0.001, 0.99);
     expect(weeks).toBeGreaterThanOrEqual(1);
-    expect(weeks).toBeLessThanOrEqual(6);
+    // Catálogo ponderado: cauda grave (ligamento) passa de 6 semanas.
+    expect(weeks).toBeLessThanOrEqual(28);
   });
 
   it('aposentado não avança semana nem simula temporada', async () => {

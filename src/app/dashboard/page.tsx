@@ -18,6 +18,7 @@ import type { DefenseVariant } from '@/components/match/DefenseMinigame';
 import type { GoalkeeperVariant } from '@/components/match/GoalkeeperMinigame';
 import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
 import { lazyComponent } from '@/components/lazyComponent';
+import { evaluateAllRoleMerits, ROLE_ICON, ROLE_LABEL, TeamRoleKind } from '@/engine/roleMerit';
 
 // Pesados e sob demanda: fora do JS inicial do dashboard (celular fraco).
 const LiveMatchModal = lazyComponent(() => import('@/components/game/LiveMatchModal').then((m) => ({ default: m.LiveMatchModal })), 'partida ao vivo');
@@ -63,7 +64,7 @@ import { SimulateSeasonButton, SimulateUntilDecisionButton, YearSummaryModal } f
 import { CareerStoryPanel, InterviewModal } from '@/components/game/CareerStoryPanel';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
 import { QuickTutorial } from '@/components/onboarding/QuickTutorial';
-import { dailyObjective, nextReturnLoop, type ReturnLoopState } from '@/lib/returnLoop';
+import { canClaimReward, dailyObjective, dailyReward, dayKey, nextReturnLoop, objectiveDone, type ObjectiveBaseline, type ReturnLoopState } from '@/lib/returnLoop';
 import { playWhistle, playKick, playGoal } from '@/lib/soundEffects';
 import { LIFESTYLE_CATALOG } from '@/data/lifestyleSeed';
 import { DIVISION_LABEL, COMPETITION_LABEL } from '@/data/divisionTabs';
@@ -210,9 +211,46 @@ export default function DashboardPage() {
   const initRanRef = React.useRef(false);
   const freestyleOpenedRef = React.useRef(false);
   const firstPlayOpenedRef = React.useRef(false);
-  const [returnStreak, setReturnStreak] = useState(1);
+  const [returnLoop, setReturnLoop] = useState<ReturnLoopState>({ day: '', streak: 1 });
+  const returnStreak = returnLoop.streak;
   const [isFirstPlay, setIsFirstPlay] = useState(false);
   const closeTraining = () => { setIsTrainingModalOpen(false); setIsFirstPlay(false); };
+
+  // Recompensa do objetivo de hoje: só com objetivo cumprido, 1x/dia no
+  // aparelho (relê o localStorage pra travar duplo clique/aba e troca de slot).
+  const rewardToday = dailyReward(returnStreak);
+  const objectiveSnapshot: ObjectiveBaseline | null = playerProfile ? {
+    profileKey: `${playerProfile.name}|${playerProfile.clubId}`,
+    seasonYear,
+    week: currentWeek,
+    matchesPlayed: playerProfile.stats?.matchesPlayed ?? 0,
+    trainingGainsThisWeek: playerProfile.trainingGainsWeek === currentWeek
+      && playerProfile.trainingGainsSeasonYear === seasonYear
+      ? (playerProfile.trainingGainsThisWeek || 0) : 0,
+  } : null;
+  const objectiveFulfilled = Boolean(playerProfile && !playerProfile.retired && objectiveSnapshot
+    && objectiveDone(returnLoop.baseline, objectiveSnapshot));
+  const rewardClaimedToday = returnLoop.claimedDay === dayKey(new Date());
+  const claimDailyReward = () => {
+    try {
+      const raw = localStorage.getItem('bnr_return_loop');
+      const stored = raw ? (JSON.parse(raw) as ReturnLoopState) : returnLoop;
+      if (!canClaimReward(stored, new Date(), objectiveFulfilled)) return;
+      const reward = dailyReward(stored.streak);
+      useGameStore.setState((state) => state.playerProfile ? {
+        playerProfile: {
+          ...state.playerProfile,
+          bankBalance: (state.playerProfile.bankBalance || 0) + reward.money,
+          money: (state.playerProfile.bankBalance || 0) + reward.money,
+          morale: Math.min(100, (state.playerProfile.morale ?? 50) + reward.morale),
+          energy: Math.min(100, (state.playerProfile.energy ?? 50) + reward.energy),
+        },
+      } : state);
+      const next = { ...stored, claimedDay: dayKey(new Date()) };
+      localStorage.setItem('bnr_return_loop', JSON.stringify(next));
+      setReturnLoop(next);
+    } catch { /* recompensa nunca trava o jogo */ }
+  };
 
   // Treino em minigame: limite semanal de ganhos, sem gol de carreira.
   const handleTrainingResult = (params: Parameters<typeof applyMinigameResult>[0]) => {
@@ -264,12 +302,27 @@ export default function DashboardPage() {
       initDatabaseIfEmpty();
     }
     // Voltar amanhã: sequência de dias neste aparelho (sem push fingido).
+    // Foto do dia prova objetivo cumprido pra recompensa 1x/dia anti-farm.
     try {
       const raw = localStorage.getItem('bnr_return_loop');
       const prev = raw ? (JSON.parse(raw) as ReturnLoopState) : null;
       const next = nextReturnLoop(prev, new Date());
+      if (playerProfile && !playerProfile.retired && next.claimedDay !== next.day) {
+        const snap: ObjectiveBaseline = {
+          profileKey: `${playerProfile.name}|${playerProfile.clubId}`,
+          seasonYear,
+          week: currentWeek,
+          matchesPlayed: playerProfile.stats?.matchesPlayed ?? 0,
+          trainingGainsThisWeek: playerProfile.trainingGainsWeek === currentWeek
+            && playerProfile.trainingGainsSeasonYear === seasonYear
+            ? (playerProfile.trainingGainsThisWeek || 0) : 0,
+        };
+        if (!next.baseline || next.baseline.profileKey !== snap.profileKey || next.baseline.seasonYear !== seasonYear) {
+          next.baseline = snap;
+        }
+      }
       localStorage.setItem('bnr_return_loop', JSON.stringify(next));
-      queueMicrotask(() => setReturnStreak(next.streak));
+      queueMicrotask(() => setReturnLoop(next));
     } catch { /* sequência é enfeite: nunca trava o jogo */ }
 
     // Primeiro minuto: /dashboard?primeiro=1 abre direto o lance decisivo.
@@ -291,7 +344,7 @@ export default function DashboardPage() {
       setTrainingType('freestyle');
       setIsTrainingModalOpen(true);
     }
-  }, [mounted, playerProfile, managerProfile, router, initDatabaseIfEmpty]);
+  }, [mounted, playerProfile, managerProfile, router, initDatabaseIfEmpty, seasonYear, currentWeek]);
 
   // Dispara confetes se for promovido
   useEffect(() => {
@@ -341,7 +394,7 @@ export default function DashboardPage() {
     setTimeout(() => setNrgToast(null), 3500);
   };
 
-  const handleToggleRole = (role: 'captain' | 'penalty' | 'freekick') => {
+  const handleToggleRole = (role: 'captain' | 'penalty' | 'freekick' | 'corner') => {
     const res = togglePlayerTacticalRole(role);
     playKick();
     setRoleToast(res.message);
@@ -506,6 +559,21 @@ export default function DashboardPage() {
                   retired: Boolean(playerProfile?.retired),
                 })}
               </p>
+              {playerProfile && !playerProfile.retired && (rewardClaimedToday ? (
+                <p className="text-[11px] font-black text-emerald-400">✅ Recompensa de hoje resgatada. Amanhã tem outra — sequência maior, recompensa maior.</p>
+              ) : objectiveFulfilled ? (
+                <button
+                  type="button"
+                  onClick={claimDailyReward}
+                  className="mt-1.5 min-h-11 px-3 rounded-xl bg-amber-400 text-zinc-950 font-black text-xs cursor-pointer transition-transform active:scale-95"
+                >
+                  🎁 Resgatar: +R$ {rewardToday.money} • +{rewardToday.morale} moral • +{rewardToday.energy} energia
+                </button>
+              ) : (
+                <p className="text-[11px] text-muted-foreground font-semibold">
+                  Cumpre o objetivo (jogar ou treinar hoje) e resgata +R$ {rewardToday.money}, +{rewardToday.morale} moral e +{rewardToday.energy} energia — 1x por dia.
+                </p>
+              ))}
               <p className="text-[11px] text-muted-foreground font-semibold">Amanhã tem rodada nova. Instala o app pra voltar em 1 toque — sem spam.</p>
             </div>
             <button
@@ -2351,162 +2419,68 @@ export default function DashboardPage() {
                     );
                   })()}
 
-                  {/* SEÇÃO ESPECIAL: FUNÇÕES TÁTICAS OFICIAIS DO CRAQUE (Capitão, Pênalti & Falta) */}
-                  <div className="p-5 rounded-2xl bg-secondary/50 border border-border space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/80 pb-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-black uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
-                            <span>👑</span>
-                            Funções de Campo & Liderança da Equipe
+                  {/* FUNÇÕES TÁTICAS POR MÉRITO: capitão e batedores se ganham */}
+                  {currentClub && (() => {
+                    const merits = evaluateAllRoleMerits(currentClub, playerProfile);
+                    const cards: { role: TeamRoleKind; toggle: 'captain' | 'penalty' | 'freekick' | 'corner'; desc: string }[] = [
+                      { role: 'captain', toggle: 'captain', desc: 'Braçadeira e preleção. Exige confiança alta do técnico, rodagem e liderança acima do capitão atual.' },
+                      { role: 'penalty', toggle: 'penalty', desc: 'Pênalti a favor é teu. Exige finalização/chute acima do batedor atual e confiança do técnico.' },
+                      { role: 'freeKick', toggle: 'freekick', desc: 'Falta direta na entrada da área é tua. Exige chute/cruzamento acima do cobrador atual.' },
+                      { role: 'corner', toggle: 'corner', desc: 'Escanteio é teu. Exige cruzamento/passe acima do cobrador atual.' },
+                    ];
+                    return (
+                      <div className="p-5 rounded-2xl bg-secondary/50 border border-border space-y-4">
+                        <div className="border-b border-border/80 pb-3">
+                          <span className="text-xs font-black uppercase tracking-wider text-amber-400">
+                            👑 Funções de Campo — ganha por mérito
                           </span>
+                          <p className="text-xs text-muted-foreground mt-0.5">
+                            Atributo da função + desempenho + confiança do técnico, disputando com o dono atual.
+                            Atingiu, o técnico entrega na revisão da semana.
+                          </p>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          Assuma a braçadeira de capitão ou torne-se o cobrador oficial de bolas paradas da equipe.
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-                      {/* 1. Capitão da Equipe (©️) */}
-                      <div className={`p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
-                        playerProfile.isCaptain
-                          ? 'bg-amber-500/15 border-amber-500/50 shadow-md shadow-amber-500/10'
-                          : 'bg-card border-border'
-                      }`}>
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <span className="w-9 h-9 rounded-xl bg-amber-400 text-zinc-950 font-black flex items-center justify-center text-sm shadow-md">
-                              ©️
-                            </span>
-                            <div>
-                              <span className="text-[10px] font-black uppercase text-amber-400 block tracking-wider">
-                                Liderança Máxima
-                              </span>
-                              <h4 className="font-display text-sm font-black text-foreground">
-                                Capitão da Equipe
-                              </h4>
-                            </div>
-                          </div>
-                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
-                            playerProfile.isCaptain
-                              ? 'bg-amber-400 text-zinc-950 border-amber-300 font-black'
-                              : 'bg-secondary text-muted-foreground border-border'
-                          }`}>
-                            {playerProfile.isCaptain ? '✓ Ativo' : 'Disponível'}
-                          </span>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                          {cards.map(({ role, toggle, desc }) => {
+                            const merit = merits[role];
+                            const owner = merit.stage === 'dono';
+                            return (
+                              <div key={role} className={`p-4 rounded-2xl border flex flex-col justify-between gap-3 ${owner ? 'bg-amber-500/15 border-amber-500/50' : 'bg-card border-border'}`}>
+                                <div className="flex items-start justify-between gap-2">
+                                  <h4 className="font-display text-sm font-black text-foreground">
+                                    {ROLE_ICON[role]} {ROLE_LABEL[role]}
+                                  </h4>
+                                  <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${owner ? 'bg-amber-400 text-zinc-950 border-amber-300' : merit.stage === 'pronto' ? 'bg-emerald-500 text-zinc-950 border-emerald-400' : 'bg-secondary text-muted-foreground border-border'}`}>
+                                    {owner ? '✓ Teu' : merit.stage === 'pronto' ? 'Mérito atingido' : merit.stage === 'disputando' ? 'Disputando' : 'Longe'}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
+                                <div>
+                                  <div className="flex justify-between text-[11px] font-bold text-muted-foreground">
+                                    <span>Teu mérito {merit.score}</span>
+                                    <span>{owner ? 'Dono atual: você' : `Dono: ${merit.incumbentName || '—'} (${merit.incumbentScore})`}</span>
+                                  </div>
+                                  <div className="h-2 rounded-full bg-secondary overflow-hidden mt-1" role="progressbar" aria-valuenow={merit.progress} aria-valuemin={0} aria-valuemax={100} aria-label={`Progresso ${ROLE_LABEL[role]}`}>
+                                    <div className={`h-full rounded-full ${owner || merit.stage === 'pronto' ? 'bg-emerald-400' : 'bg-amber-400'}`} style={{ width: `${merit.progress}%` }} />
+                                  </div>
+                                  {!owner && merit.missing.length > 0 && (
+                                    <p className="text-[11px] text-muted-foreground mt-1.5">Falta: {merit.missing.join(' · ')}</p>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={!owner && !merit.eligible}
+                                  onClick={() => handleToggleRole(toggle)}
+                                  className={`w-full py-2 px-3 rounded-xl text-xs font-black transition-all shadow-sm ${owner ? 'bg-amber-400 hover:bg-amber-300 text-zinc-950 cursor-pointer active:scale-95' : merit.eligible ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 cursor-pointer active:scale-95' : 'bg-secondary text-muted-foreground border border-border opacity-60 cursor-not-allowed'}`}
+                                >
+                                  {owner ? 'Dispensar papel' : merit.eligible ? `Assumir por mérito (${merit.progress}%)` : `Progresso ${merit.progress}% — joga e treina pra subir`}
+                                </button>
+                              </div>
+                            );
+                          })}
                         </div>
-
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          Carrega a braçadeira, comanda as preleções no vestiário e garante +15% de poder de reação do time em desvantagem no placar.
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleRole('captain')}
-                          className={`w-full py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer shadow-sm active:scale-95 ${
-                            playerProfile.isCaptain
-                              ? 'bg-amber-400 hover:bg-amber-300 text-zinc-950'
-                              : 'bg-secondary hover:bg-secondary/80 text-foreground border border-border'
-                          }`}
-                        >
-                          {playerProfile.isCaptain ? '©️ Braçadeira Assumida (Desativar)' : 'Assumir Braçadeira de Capitão'}
-                        </button>
                       </div>
-
-                      {/* 2. Cobrador Oficial de Pênalti (🎯) */}
-                      <div className={`p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
-                        playerProfile.isPenaltyTaker
-                          ? 'bg-emerald-500/15 border-emerald-500/50 shadow-md shadow-emerald-500/10'
-                          : 'bg-card border-border'
-                      }`}>
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <span className="w-9 h-9 rounded-xl bg-emerald-500 text-zinc-950 font-black flex items-center justify-center text-sm shadow-md">
-                              🎯
-                            </span>
-                            <div>
-                              <span className="text-[10px] font-black uppercase text-emerald-400 block tracking-wider">
-                                Bola Parada (Cal)
-                              </span>
-                              <h4 className="font-display text-sm font-black text-foreground">
-                                Cobrador de Pênaltis
-                              </h4>
-                            </div>
-                          </div>
-                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
-                            playerProfile.isPenaltyTaker
-                              ? 'bg-emerald-500 text-zinc-950 border-emerald-400 font-black'
-                              : 'bg-secondary text-muted-foreground border-border'
-                          }`}>
-                            {playerProfile.isPenaltyTaker ? '✓ Ativo' : 'Disponível'}
-                          </span>
-                        </div>
-
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          Batedor número 1 da equipe. Todos os pênaltis marcados a favor do time são cobrados por você nos momentos decisivos.
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleRole('penalty')}
-                          className={`w-full py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer shadow-sm active:scale-95 ${
-                            playerProfile.isPenaltyTaker
-                              ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950'
-                              : 'bg-secondary hover:bg-secondary/80 text-foreground border border-border'
-                          }`}
-                        >
-                          {playerProfile.isPenaltyTaker ? '🎯 Cobrador Oficial (Desativar)' : 'Assumir Cobrança de Pênaltis'}
-                        </button>
-                      </div>
-
-                      {/* 3. Cobrador Oficial de Faltas (☄️) */}
-                      <div className={`p-4 rounded-2xl border transition-all flex flex-col justify-between gap-3 ${
-                        playerProfile.isFreeKickTaker
-                          ? 'bg-sky-500/15 border-sky-500/50 shadow-md shadow-sky-500/10'
-                          : 'bg-card border-border'
-                      }`}>
-                        <div className="flex items-start justify-between">
-                          <div className="flex items-center gap-2.5">
-                            <span className="w-9 h-9 rounded-xl bg-sky-500 text-zinc-950 font-black flex items-center justify-center text-sm shadow-md">
-                              ☄️
-                            </span>
-                            <div>
-                              <span className="text-[10px] font-black uppercase text-sky-400 block tracking-wider">
-                                Falta Direta
-                              </span>
-                              <h4 className="font-display text-sm font-black text-foreground">
-                                Cobrador de Faltas
-                              </h4>
-                            </div>
-                          </div>
-                          <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full border ${
-                            playerProfile.isFreeKickTaker
-                              ? 'bg-sky-500 text-zinc-950 border-sky-400 font-black'
-                              : 'bg-secondary text-muted-foreground border-border'
-                          }`}>
-                            {playerProfile.isFreeKickTaker ? '✓ Ativo' : 'Disponível'}
-                          </span>
-                        </div>
-
-                        <p className="text-xs text-muted-foreground leading-relaxed">
-                          Especialista em bolas paradas na meia-lua. Adiciona efeito folha seca e curva mortal por cima da barreira adversária.
-                        </p>
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleRole('freekick')}
-                          className={`w-full py-2 px-3 rounded-xl text-xs font-black transition-all cursor-pointer shadow-sm active:scale-95 ${
-                            playerProfile.isFreeKickTaker
-                              ? 'bg-sky-500 hover:bg-sky-400 text-zinc-950'
-                              : 'bg-secondary hover:bg-secondary/80 text-foreground border border-border'
-                          }`}
-                        >
-                          {playerProfile.isFreeKickTaker ? '☄️ Especialista Ativo (Desativar)' : 'Assumir Cobrança de Faltas'}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* SEÇÃO DE HABILIDADES ÉPICAS DESBLOQUEADAS */}
                   <div className="p-5 rounded-2xl bg-card border border-border space-y-4">

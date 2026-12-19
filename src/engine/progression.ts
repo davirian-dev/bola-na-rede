@@ -9,6 +9,7 @@
 import { PlayerAttributes, PlayerCareerProfile, TrainingFocus } from '@/types/game';
 import { calculateOverall } from '@/lib/calculations';
 import { packFor, trainingFocusMultiplier } from '@/engine/positionPacks';
+import { rollInjuryKind, weeklyRecoveryStep, type InjuryDetail } from '@/engine/injuryDiscipline';
 
 export type AttributeKey = keyof PlayerAttributes;
 
@@ -28,10 +29,21 @@ export function matchInjuryChance(age: number): number {
   return Math.min(0.06, 0.02 + Math.max(0, age - 30) * 0.004);
 }
 
-/** Rola lesão da partida: null = saiu inteiro; senão semanas de DM (1–6). */
-export function rollMatchInjury(age: number, roll: number, severityRoll: number): number | null {
+/**
+ * Rola lesão da partida com tipo/gravidade: null = saiu inteiro.
+ * Catálogo ponderado (contusão comum, ligamento raro e longo) em
+ * injuryDiscipline — antes era uniforme 1–6 semanas sem nome.
+ */
+export function rollMatchInjuryDetail(
+  age: number, roll: number, kindRoll: number, durationRoll: number,
+): InjuryDetail | null {
   if (roll >= matchInjuryChance(age)) return null;
-  return 1 + Math.floor(Math.min(0.999, Math.max(0, severityRoll)) * 6);
+  return rollInjuryKind(age, kindRoll, durationRoll);
+}
+
+/** Compat: só as semanas de DM. */
+export function rollMatchInjury(age: number, roll: number, severityRoll: number): number | null {
+  return rollMatchInjuryDetail(age, roll, severityRoll, severityRoll)?.weeks ?? null;
 }
 
 /** Curva por idade: jovem evolui rápido, auge mantém, veterano quase para. */
@@ -224,9 +236,9 @@ export function progressPlayerAttributes(
   const energyDelta = focus === 'rest' ? 35 : options?.playedMatch ? -4 : -1;
   newEnergy = Math.max(5, Math.min(100, newEnergy + energyDelta));
 
-  // Lesão conta semanas de verdade (antes nunca decrementava).
+  // Lesão conta semanas de verdade; fisio contratado acelera lesão longa.
   const injuryWeeks = profile.isInjured
-    ? Math.max(0, (profile.injuryWeeks ?? 1) - 1)
+    ? weeklyRecoveryStep(profile.injuryWeeks ?? 1, !!profile.staff?.physio)
     : profile.injuryWeeks;
 
   let promotedToSenior = false;
@@ -260,6 +272,8 @@ export function progressPlayerAttributes(
     )),
     isInjured: injuryWeeks !== undefined && injuryWeeks > 0 ? profile.isInjured : false,
     injuryWeeks,
+    injuryType: injuryWeeks !== undefined && injuryWeeks > 0 ? profile.injuryType : undefined,
+    injurySeverity: injuryWeeks !== undefined && injuryWeeks > 0 ? profile.injurySeverity : undefined,
     isYouthTeam: promotedToSenior ? false : profile.isYouthTeam,
     weeklyWage: promotedToSenior ? Math.max(3500, profile.weeklyWage * 3) : profile.weeklyWage,
     reputation: promotedToSenior ? Math.min(100, profile.reputation + 15) : profile.reputation,

@@ -5,6 +5,7 @@
 
 import { Player, Position, PlayerAttributes } from '@/types/game';
 import { calculateOverall, calculateMarketValue, calculateWeeklyWage } from '@/lib/calculations';
+import { signatureTraitForStar } from '@/engine/starPower';
 
 export interface FamousStarDef {
   name: string;
@@ -1241,7 +1242,7 @@ export function injectFamousStars(clubId: string, currentRoster: Player[]): Play
         attributes: attrs,
         overall,
         potential: star.potential,
-        signatureTraits: star.signatureTraits,
+        signatureTraits: star.signatureTraits || (()=>{const t=signatureTraitForStar(star.name,star.position,overall,attrs);return t?[t]:undefined;})(),
         marketValue,
         wage,
         isYouth: false,

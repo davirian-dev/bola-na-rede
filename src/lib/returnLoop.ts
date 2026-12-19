@@ -1,15 +1,30 @@
 // ==============================================================================
 // BOLA NA REDE: CARREIRA - VOLTAR AMANHÃ (objetivo curto + sequência de dias)
-// Sem recompensa inventada e sem push fingido: o objetivo sai do estado real
-// da carreira (próximo jogo / treino da semana) e a sequência só conta dias
-// em que a pessoa abriu o jogo neste aparelho.
+// Sem push fingido: o objetivo sai do estado real da carreira (próximo jogo /
+// treino da semana) e a sequência só conta dias em que a pessoa abriu o jogo
+// neste aparelho. A recompensa (pedido do Davi) só sai com objetivo cumprido
+// de verdade hoje — jogou partida ou treinou — 1x por dia neste aparelho,
+// valendo pra todos os slots: trocar de carreira não farma de novo.
 // ==============================================================================
+
+export interface ObjectiveBaseline {
+  /** Carreira dona da foto do dia (trocar de slot recaptura, não herda). */
+  profileKey: string;
+  seasonYear: number;
+  week: number;
+  matchesPlayed: number;
+  trainingGainsThisWeek: number;
+}
 
 export interface ReturnLoopState {
   /** Dia local YYYY-MM-DD da última visita. */
   day: string;
   /** Dias seguidos abrindo o jogo (inclui hoje). */
   streak: number;
+  /** Dia da última recompensa resgatada (anti-farm: 1x/dia no aparelho). */
+  claimedDay?: string;
+  /** Foto do estado na primeira visita do dia, pra provar objetivo cumprido. */
+  baseline?: ObjectiveBaseline;
 }
 
 /** Chave do dia no fuso do aparelho (não UTC: virada é meia-noite local). */
@@ -32,10 +47,47 @@ export function nextReturnLoop(prev: ReturnLoopState | null, today: Date): Retur
   const todayKey = dayKey(today);
   if (!prev || !prev.day) return { day: todayKey, streak: 1 };
   const diff = dayDiff(prev.day, todayKey);
-  if (diff === 0) return { day: todayKey, streak: Math.max(1, prev.streak || 1) };
-  if (diff === 1) return { day: todayKey, streak: Math.max(1, prev.streak || 1) + 1 };
+  if (diff === 0) {
+    return { day: todayKey, streak: Math.max(1, prev.streak || 1), claimedDay: prev.claimedDay, baseline: prev.baseline };
+  }
+  // Dia novo: foto do objetivo recaptura; claimedDay fica pra travar o 1x/dia.
+  if (diff === 1) return { day: todayKey, streak: Math.max(1, prev.streak || 1) + 1, claimedDay: prev.claimedDay };
   // Faltou um dia (ou relógio voltou): recomeça sem punição além da contagem.
-  return { day: todayKey, streak: 1 };
+  return { day: todayKey, streak: 1, claimedDay: prev.claimedDay };
+}
+
+export interface DailyReward {
+  money: number;
+  morale: number;
+  energy: number;
+}
+
+/**
+ * Recompensa balanceada: base pequena perto do salário da Série D
+ * (R$1.200/sem) e das missões (R$2–6 mil), bônus de sequência com teto
+ * no 7º dia — voltar todo dia ajuda, farmar não quebra a economia.
+ */
+export function dailyReward(streak: number): DailyReward {
+  const tier = Math.min(Math.max(1, streak || 1), 7) - 1;
+  return {
+    money: 150 + 50 * tier, // R$150 → R$450
+    morale: 2 + Math.floor(tier / 2), // +2 → +5
+    energy: Math.min(8, 3 + tier), // +3 → +8
+  };
+}
+
+/** Objetivo cumprido de verdade desde a foto do dia: jogou ou treinou. */
+export function objectiveDone(baseline: ObjectiveBaseline | undefined, current: ObjectiveBaseline): boolean {
+  if (!baseline || baseline.profileKey !== current.profileKey) return false;
+  if (baseline.seasonYear !== current.seasonYear) return false;
+  if (current.matchesPlayed > baseline.matchesPlayed) return true;
+  return current.week === baseline.week
+    && current.trainingGainsThisWeek > baseline.trainingGainsThisWeek;
+}
+
+/** Pode resgatar: objetivo cumprido e ainda não resgatou hoje neste aparelho. */
+export function canClaimReward(state: ReturnLoopState, today: Date, done: boolean): boolean {
+  return done && state.claimedDay !== dayKey(today);
 }
 
 export interface DailyObjectiveInput {

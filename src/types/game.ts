@@ -74,6 +74,8 @@ export interface Player {
   isInjured?: boolean;   // Atleta no departamento médico
   isSuspended?: boolean; // Suspenso por cartões
   suspensionMatches?: number; // Jogos restantes de suspensão
+  yellowAccumulation?: number; // Amarelos acumulados rumo ao 3º
+  injuryType?: string; // Rótulo da lesão atual
   signatureTraits?: string[]; // Habilidades únicas de craques mundiais (Signature Traits)
   /** Onda B: fração de atributo acumulada no treino (0–<1 por atributo). */
   trainingProgress?: Record<string, number>;
@@ -187,6 +189,7 @@ export interface Club {
   captainPlayerId?: string;      // ID do Capitão oficial da equipe (©️)
   penaltyTakerPlayerId?: string; // ID do Cobrador Oficial de Pênaltis (🎯)
   freeKickTakerPlayerId?: string;// ID do Cobrador Oficial de Faltas (☄️)
+  cornerTakerPlayerId?: string;  // ID do Cobrador Oficial de Escanteios (🚩)
   lineup?: string[];             // IDs dos 11 atletas titulares escalados
   tactics?: {
     formation?: TacticalFormation;
@@ -543,6 +546,8 @@ export interface PlayerCareerProfile {
   isCaptain?: boolean;          // Se o atleta carrega a braçadeira oficial de capitão (©️)
   isPenaltyTaker?: boolean;     // Se o atleta é o cobrador oficial de pênaltis (🎯)
   isFreeKickTaker?: boolean;    // Se o atleta é o cobrador oficial de faltas diretas (☄️)
+  isCornerTaker?: boolean;      // Se o atleta é o cobrador oficial de escanteios (🚩)
+  roleMeritOptOut?: string[];   // Papéis dispensados pelo usuário: revisão semanal não devolve sozinha
   unlockedEpicSkills?: string[]; // IDs das habilidades épicas desbloqueadas por conquistas
   unlockedBadges?: string[];     // IDs das medalhas/conquistas do Hall da Fama
   nationalTeam?: NationalTeamData;// Convocação e histórico na Seleção Brasileira
@@ -550,6 +555,10 @@ export interface PlayerCareerProfile {
   avatar?: CharacterAvatar;
   isInjured?: boolean;           // Se está lesionado no departamento médico
   injuryWeeks?: number;          // Semanas restantes de recuperação
+  injuryType?: string;           // Rótulo da lesão atual (ex.: "Entorse de tornozelo")
+  injurySeverity?: 'leve' | 'moderada' | 'grave';
+  suspensionMatches?: number;    // Jogos restantes de suspensão por cartão
+  yellowAccumulation?: number;   // Amarelos acumulados rumo ao 3º (suspensão)
   careerInjuries?: number;       // Lesões acumuladas na carreira (pesa na aposentadoria)
   retired?: boolean;             // Aposentado na virada de temporada: carreira encerrada
   retiredAge?: number;           // Idade em que pendurou as chuteiras

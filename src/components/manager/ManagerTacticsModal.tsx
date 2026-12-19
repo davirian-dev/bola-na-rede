@@ -134,6 +134,7 @@ export const ManagerTacticsModal: React.FC<ManagerTacticsModalProps> = ({ isOpen
   const captain = titulares.find(p => p.id === club.captainPlayerId) || titulares[0];
   const penaltyTaker = titulares.find(p => p.id === club.penaltyTakerPlayerId) || titulares[1] || titulares[0];
   const freeKickTaker = titulares.find(p => p.id === club.freeKickTakerPlayerId) || titulares[2] || titulares[0];
+  const cornerTaker = titulares.find(p => p.id === club.cornerTakerPlayerId) || titulares[3] || titulares[0];
 
   const handleFormationChange = (formation: TacticalFormation) => {
     useGameStore.setState(prev => ({
@@ -459,6 +460,24 @@ export const ManagerTacticsModal: React.FC<ManagerTacticsModalProps> = ({ isOpen
                     {titulares.map(p => (
                       <option key={p.id} value={p.id}>
                         {p.position} · {p.name} (Passe/Chute {Math.round((p.attributes.passing + p.attributes.shooting) / 2)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Cobrador de Escanteios */}
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-zinc-400">
+                    Cobrador de Escanteios 🚩
+                  </label>
+                  <select
+                    value={club.cornerTakerPlayerId || cornerTaker?.id || ''}
+                    onChange={(e) => setClubTacticalRoles(club.id, { cornerTakerPlayerId: e.target.value })}
+                    className="w-full py-1.5 px-3 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-white focus:outline-none focus:border-rose-400"
+                  >
+                    {titulares.map(p => (
+                      <option key={p.id} value={p.id}>
+                        {p.position} · {p.name} (Cruzamento {p.attributes.crossing})
                       </option>
                     ))}
                   </select>

@@ -11,9 +11,11 @@
 // ficam exatas (A/B/C=20, D=96, seleções=48, PL/LaLiga/Serie A=20 etc.).
 // Visual: cores + iniciais + listras inspiradas. Sem escudo/foto/uniforme
 // oficial e sem patrocinador/fornecedor real.
-import { Club, Division, KitPattern, Player, Position } from '@/types/game';
-import { calculateMarketValue, calculateWeeklyWage } from '@/lib/calculations';
+import { Club, Division, KitPattern, Player, Position, TacticalFormation } from '@/types/game';
+import { calculateMarketValue, calculateOverall, calculateWeeklyWage } from '@/lib/calculations';
+import { signatureTraitForStar } from '@/engine/starPower';
 import { organizeRosterForFormation } from '@/engine/positionEngine';
+import { applyTeamRoles } from '@/engine/teamRoles';
 import { REAL_TEAMS, REAL_COACHES, REAL_YOUTH_BASES, REAL_WORLD_VERSION as SEED_WORLD_VERSION } from './realWorldSeed';
 
 export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL_COUNTS } from './realWorldSeed';
@@ -23,7 +25,9 @@ export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL
  * legados duplicados: save com versão anterior dispara a migração (mundo
  * filtrado + calendário regenerado) em initDatabaseIfEmpty.
  */
-export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1`;
+// '-papeis1': capitão/batedores reais (pênalti/falta/escanteio) aplicados
+// na migração — dispara uma vez, depois a escolha do usuário fica.
+export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1`;
 
 /**
  * IDs legados (seeds pré-dados-reais) que NÃO sobrevivem no mundo limpo,
@@ -98,7 +102,8 @@ export function hasLegacyClubs(clubs: Record<string, Club> | undefined | null): 
   return Object.values(clubs).some((club) => club.id in LEGACY_CLUB_ID_MAP);
 }
 
-const ROSTER_POSITIONS: Position[] = ['GOL','GOL','ZAG','ZAG','ZAG','ZAG','LD','LE','VOL','VOL','MC','MC','MEI','MEI','PD','PE','ATA','ATA'];
+// 23 = 11 titulares + 7 banco + 5 reservas (antes 18: banco sem sobra p/ lesão/suspensão).
+const ROSTER_POSITIONS: Position[] = ['GOL','GOL','GOL','ZAG','ZAG','ZAG','ZAG','LD','LD','LE','LE','VOL','VOL','MC','MC','MC','MEI','MEI','PD','PD','PE','PE','ATA','ATA'];
 const YOUTH_POSITIONS: Position[] = ['GOL','LD','ZAG','ZAG','LE','VOL','MC','MEI','PD','ATA','PE'];
 
 // Nomes neutros p/ completar elenco procedural (sem inventar jogador real).
@@ -125,10 +130,16 @@ function attrsFor(position: Position, rating: number, seed: number) {
 
 function makePlayer(clubId: string, idx: number, name: string, position: Position, age: number, rating: number, isYouth = false): Player {
   const potential = Math.min(97, rating + (age <= 21 ? 10 : age <= 25 ? 5 : age <= 29 ? 2 : 0));
+  const rawAttrs = attrsFor(position, rating, hash(clubId + name));
+  // Calibra: OVR exibido bate com atributos ponderados (±1), sem craque oco.
+  const delta = Math.max(-8, Math.min(8, rating - calculateOverall(position, rawAttrs)));
+  const attributes = Object.fromEntries(Object.entries(rawAttrs).map(([k,v])=>[k,Math.max(30,Math.min(99,v+delta))])) as typeof rawAttrs;
+  const trait = isYouth ? undefined : signatureTraitForStar(name, position, rating, attributes);
   return {
     id: `${clubId}-${isYouth ? 'youth' : 'real'}-${idx}`,
     name, age, position,
-    attributes: attrsFor(position, rating, hash(clubId + name)),
+    attributes,
+    signatureTraits: trait ? [trait] : undefined,
     overall: rating, potential,
     energy: 100, morale: 75,
     marketValue: calculateMarketValue(rating, potential, age),
@@ -137,13 +148,20 @@ function makePlayer(clubId: string, idx: number, name: string, position: Positio
   };
 }
 
-function fillRoster(clubId: string, short: string, reputation: number, real: Player[]): Player[] {
+const SUPPORTED_FORMATIONS: TacticalFormation[] = ['4-3-3','4-4-2','3-5-2','4-2-3-1','5-3-2','4-1-4-1'];
+export function nearestFormation(f?: string): TacticalFormation {
+  if (SUPPORTED_FORMATIONS.includes(f as TacticalFormation)) return f as TacticalFormation;
+  if (f?.startsWith('3-')) return '3-5-2'; if (f?.startsWith('5-')) return '5-3-2';
+  if (f?.startsWith('4-2')) return '4-2-3-1'; if (f?.startsWith('4-4')) return '4-4-2';
+  return '4-3-3';
+}
+function fillRoster(clubId: string, short: string, reputation: number, real: Player[], formation = '4-3-3'): Player[] {
   const roster = [...real];
   const usedPos = new Map<Position, number>();
   roster.forEach((p) => usedPos.set(p.position, (usedPos.get(p.position) || 0) + 1));
   let i = 0;
   for (const pos of ROSTER_POSITIONS) {
-    if (roster.length >= 18) break;
+    if (roster.length >= 23) break;
     const need = ROSTER_POSITIONS.filter((p) => p === pos).length;
     if ((usedPos.get(pos) || 0) >= need) continue;
     usedPos.set(pos, (usedPos.get(pos) || 0) + 1);
@@ -155,12 +173,12 @@ function fillRoster(clubId: string, short: string, reputation: number, real: Pla
     roster.push(makePlayer(clubId, 100 + i, `${FIRST[h % FIRST.length]} ${LAST[(h >>> 5) % LAST.length]}`, pos, 19 + (h % 15), rating));
     i++;
   }
-  while (roster.length < 18) {
+  while (roster.length < 23) {
     const h = hash(clubId + 'extra' + roster.length);
     roster.push(makePlayer(clubId, 200 + roster.length, `${FIRST[h % FIRST.length]} ${LAST[(h >>> 5) % LAST.length]}`, 'MC', 20 + (h % 12), Math.max(48, Math.round(32 + reputation * 0.41))));
   }
   void short;
-  return organizeRosterForFormation(roster.slice(0, 18), '4-3-3');
+  return organizeRosterForFormation(roster.slice(0, 23), nearestFormation(formation));
 }
 
 function youthRoster(clubId: string, reputation: number): Player[] {
@@ -262,7 +280,7 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
     ];
 
     if (existing) {
-      const merged = fillRoster(gameId, short, reputation, [...seniorKeep, ...realPlayers]);
+      const merged = fillRoster(gameId, short, reputation, [...seniorKeep, ...realPlayers], coach?.formation || existing.tactics?.formation || '4-3-3');
       result[gameId] = {
         ...existing,
         name, shortName: short, country,
@@ -274,10 +292,11 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
         captainPlayerId: merged[2]?.id || merged[0]?.id,
         customKits: kits,
         coachName: coach?.name ?? existing.coachName,
+        tactics: coach ? { ...(existing.tactics||{}), formation: nearestFormation(coach.formation), philosophy: existing.tactics?.philosophy || 'balanced' } : existing.tactics,
         isNationalTeam: division === 'SELECOES',
       };
     } else {
-      const roster = fillRoster(gameId, short, reputation, [...seniorKeep, ...realPlayers]);
+      const roster = fillRoster(gameId, short, reputation, [...seniorKeep, ...realPlayers], coach?.formation || '4-3-3');
       const budget = Math.round(Math.pow(Math.max(30, reputation - 35), 2.6) * 900);
       result[gameId] = {
         id: gameId, name, shortName: short,
@@ -301,5 +320,7 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
       };
     }
   }
-  return result;
+  // Capitão e batedores (pênalti/falta/escanteio): nome real nos famosos,
+  // melhor atributo no resto. Papel do jogador do usuário é preservado.
+  return applyTeamRoles(result);
 }

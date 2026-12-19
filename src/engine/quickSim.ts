@@ -29,6 +29,8 @@ import {
 import { ManagerMatchContext, selectLineup, teamStrength } from './managerEngine';
 import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture } from './nationalTeam';
 import { deriveRelationships, relationshipGameplayEffects } from './careerStory';
+import { DIRECT_RED_REASONS, SECOND_YELLOW_REASONS, YELLOW_REASONS, pickReason } from './injuryDiscipline';
+import { earnedSignatureLevel, signatureEffect, withSignatureLevel } from './starPower';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -130,7 +132,10 @@ export function simulateMatch(
   // Garante que o atleta do usuário esteja no time titular do seu clube se for sua partida
   const userProfile = userState?.playerProfile;
   const userClubId = userState?.userClubOverrideId || userProfile?.clubId;
-  const userEligibleForFixture = !!userState?.userClubOverrideId || Boolean(userProfile?.isYouthTeam) === isYouth;
+  // Lesionado/suspenso NÃO é forçado na escalação (antes entrava mesmo no DM).
+  const userUnavailable = !!userProfile?.isInjured || (userProfile?.suspensionMatches ?? 0) > 0;
+  const userEligibleForFixture = !userUnavailable
+    && (!!userState?.userClubOverrideId || Boolean(userProfile?.isYouthTeam) === isYouth);
   if (userPlayerId && userProfile && userEligibleForFixture && (userClubId === homeClub.id || userClubId === awayClub.id)) {
     const isUserHome = userClubId === homeClub.id;
     const targetLineup = isUserHome ? homeLineup : awayLineup;
@@ -142,9 +147,15 @@ export function simulateMatch(
     }
     // Onda C: ambiente (elenco/torcida) mexe no rendimento efetivo.
     calculatedOvr = clamp(calculatedOvr + (userState?.relationshipBonus ?? 0), 30, 99);
+    // Assinatura do usuário em 3 níveis CONQUISTADOS em campo (produção,
+    // nota, fama, OVR): não nasce roubado, vira roubado.
+    const earnedTraits = withSignatureLevel(
+      userProfile.signatureTraits,
+      earnedSignatureLevel({ overall: calculatedOvr, reputation: userProfile.reputation, stats: userProfile.careerStats ?? userProfile.stats }),
+    );
     const existingIdx = targetLineup.findIndex((p) => p.id === userPlayerId);
     if (existingIdx >= 0) {
-      targetLineup[existingIdx] = { ...targetLineup[existingIdx], overall: calculatedOvr };
+      targetLineup[existingIdx] = { ...targetLineup[existingIdx], overall: calculatedOvr, signatureTraits: earnedTraits };
     }
 
     if (!targetLineup.some((p) => p.id === userPlayerId)) {
@@ -164,6 +175,7 @@ export function simulateMatch(
         contractWeeks: 52,
         isYouth: userProfile.isYouthTeam,
         jerseyNumber: userProfile.jerseyNumber,
+        signatureTraits: earnedTraits,
         stats: {
           goals: userProfile.stats?.goals || 0,
           assists: userProfile.stats?.assists || 0,
@@ -219,33 +231,53 @@ export function simulateMatch(
 
   // Autor/assistente ponderados por posição e OVR (antes uniforme no pool
   // ofensivo, com o usuário levando 22–45% dos gols de graça).
-  const assignGoals = (teamLineup: Player[], count: number, clubId: string) => {
+  const assignGoals = (teamLineup: Player[], count: number, clubId: string, club?: Club) => {
     const userBoost = (kind: 'scorer' | 'assist') => (player: Player) => {
-      if (player.id !== userPlayerId) return 1;
+      if (player.id !== userPlayerId) return kind==='scorer'?signatureEffect(player).scorerBoost:signatureEffect(player).assistBoost;
       const specialties = userState?.playerSpecialties || [];
       if (kind === 'scorer') {
-        return specialties.some((s) => ['finishing', 'attacking', 'heading'].includes(s)) ? 2.4 : 1.7;
+        return (specialties.some((s) => ['finishing', 'attacking', 'heading'].includes(s)) ? 2.4 : 1.7) * signatureEffect(player).scorerBoost;
       }
-      return specialties.some((s) => ['passing', 'playmaker', 'crossing'].includes(s)) ? 2.4 : 1.7;
+      return (specialties.some((s) => ['passing', 'playmaker', 'crossing'].includes(s)) ? 2.4 : 1.7) * signatureEffect(player).assistBoost;
     };
+    // Batedores oficiais em campo: gol de bola parada vai pra quem bate
+    // de verdade (pênalti ~11% dos gols, falta direta ~6%, escanteio
+    // ~14% com assistência do cobrador). Fora de campo, sorteio normal.
+    const inLineup = (id?: string) => teamLineup.find((pl) => pl.id === id);
+    const penaltyTaker = inLineup(club?.penaltyTakerPlayerId);
+    const freeKickTaker = inLineup(club?.freeKickTakerPlayerId);
+    const cornerTaker = inLineup(club?.cornerTakerPlayerId);
     for (let g = 0; g < count; g++) {
-      const scorer = pickWeightedPlayer(teamLineup, SCORER_WEIGHT, rng, userBoost('scorer'))
-        || teamLineup.find((pl) => pl.position !== 'GOL')
-        || teamLineup[0];
+      const setPieceRoll = rng();
+      let scorer: Player | undefined;
+      let assist: Player | undefined;
+      let isPenalty = false;
+      if (penaltyTaker && setPieceRoll < 0.11) {
+        scorer = penaltyTaker;
+        isPenalty = true;
+      } else if (freeKickTaker && setPieceRoll < 0.17) {
+        scorer = freeKickTaker;
+      } else {
+        scorer = pickWeightedPlayer(teamLineup, SCORER_WEIGHT, rng, userBoost('scorer'))
+          || teamLineup.find((pl) => pl.position !== 'GOL')
+          || teamLineup[0];
+        if (scorer && cornerTaker && cornerTaker.id !== scorer.id && setPieceRoll < 0.31) {
+          assist = cornerTaker;
+        } else if (scorer && rng() < 0.72) {
+          assist = pickWeightedPlayer(
+            teamLineup.filter((pl) => pl.id !== scorer!.id),
+            ASSIST_WEIGHT, rng, userBoost('assist'),
+          );
+        }
+      }
       if (!scorer) continue;
       const minute = Math.floor(rng() * 90) + 1;
-      let assist: Player | undefined;
-      if (rng() < 0.72) {
-        assist = pickWeightedPlayer(
-          teamLineup.filter((pl) => pl.id !== scorer.id),
-          ASSIST_WEIGHT, rng, userBoost('assist'),
-        );
-      }
       scorers.push({
         playerId: scorer.id,
         playerName: scorer.nickname || scorer.name,
         clubId,
         minute,
+        isPenalty: isPenalty || undefined,
         assistPlayerId: assist?.id,
         assistPlayerName: assist ? (assist.nickname || assist.name) : undefined,
       });
@@ -256,8 +288,8 @@ export function simulateMatch(
     }
   };
 
-  assignGoals(homeLineup, homeGoals, homeClub.id);
-  assignGoals(awayLineup, awayGoals, awayClub.id);
+  assignGoals(homeLineup, homeGoals, homeClub.id, homeClub);
+  assignGoals(awayLineup, awayGoals, awayClub.id, awayClub);
 
   // Geração Realista de Cartões Amarelos e Vermelhos
   const cards: CardEvent[] = [];
@@ -274,7 +306,7 @@ export function simulateMatch(
           clubId,
           minute,
           type: 'yellow',
-          reason: 'Falta tática no meio de campo',
+          reason: pickReason(YELLOW_REASONS, Math.random()),
         });
         playerRatings[p.id] = Math.max(4.0, Number(((playerRatings[p.id] || 6.0) - 0.3).toFixed(1)));
 
@@ -287,7 +319,7 @@ export function simulateMatch(
             clubId,
             minute: secondMin,
             type: 'red',
-            reason: 'Segundo cartão amarelo por entrada dura',
+            reason: pickReason(SECOND_YELLOW_REASONS, Math.random()),
           });
           playerRatings[p.id] = Math.max(3.5, Number(((playerRatings[p.id] || 6.0) - 1.2).toFixed(1)));
         }
@@ -300,7 +332,7 @@ export function simulateMatch(
           clubId,
           minute: redMin,
           type: 'red',
-          reason: 'Vermelho direto por falta perigosa como último homem',
+          reason: pickReason(DIRECT_RED_REASONS, Math.random()),
         });
         playerRatings[p.id] = Math.max(3.0, Number(((playerRatings[p.id] || 6.0) - 1.8).toFixed(1)));
       }
