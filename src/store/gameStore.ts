@@ -87,7 +87,7 @@ import { evaluateRoleMerit, reviewUserRoles, ROLE_ICON, ROLE_LABEL, TeamRoleKind
 import { coachDevelopmentBonusChance, coachTrainingBonusChance } from '@/engine/coachImpact';
 import { resolveTeamRoles } from '@/engine/teamRoles';
 import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, evaluateFans, weeklyClubFinances } from '@/engine/managerEngine';
-import { evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
+import { achievementStatsFromProfiles, effectiveTrainingBonus, evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
 import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
 import { nationalTeamRanking } from '@/engine/clubPowerRanking';
 import {
@@ -3276,7 +3276,7 @@ export const useGameStore = create<GameStore>()(
               },
             },
             userRating,
-            { legendCardBonus: equippedLegend?.trainingBonus, playedMatch: !!userClubMatch },
+            { legendCardBonus: equippedLegend ? effectiveTrainingBonus(equippedLegend, updatedPlayerProfile.position) : undefined, playedMatch: !!userClubMatch },
           );
 
           // Benefícios do Staff & Patrocinadores estilo NSS
@@ -3802,32 +3802,13 @@ export const useGameStore = create<GameStore>()(
         const currentAchs = state.tieredAchievements && state.tieredAchievements.length > 0
           ? state.tieredAchievements
           : INITIAL_TIERED_ACHIEVEMENTS;
-        const maxVersatility = (updatedPlayerProfile?.secondaryPositions?.length || 0) > 0
-          ? 100
-          : Math.max(0, ...Object.values(updatedPlayerProfile?.positionAdaptability || {}).map((v) => v || 0));
-        const achievementStats = {
+        const achievementStats = achievementStatsFromProfiles({
           mode: state.mode,
-          goals: updatedPlayerProfile?.stats.goals || 0,
-          assists: updatedPlayerProfile?.stats.assists || 0,
-          wins: updatedManagerProfile?.stats.wins || 0,
-          matchesPlayed: state.mode === 'player'
-            ? (updatedPlayerProfile?.stats.matchesPlayed || 0)
-            : (updatedManagerProfile?.stats.matchesPlayed || 0),
-          hatTricks: updatedPlayerProfile?.careerRecords?.hatTricks || 0,
-          derbyPlayed: state.mode === 'player'
-            ? (updatedPlayerProfile?.careerRecords?.derbyPlayed || 0)
-            : (updatedManagerProfile?.careerRecords?.derbyPlayed || 0),
-          derbyWins: state.mode === 'player'
-            ? (updatedPlayerProfile?.careerRecords?.derbyWins || 0)
-            : (updatedManagerProfile?.careerRecords?.derbyWins || 0),
-          titles: (state.trophies || []).length,
-          promotedToSenior: Boolean(updatedPlayerProfile?.careerRecords?.promotedToSenior),
+          playerProfile: updatedPlayerProfile,
+          managerProfile: updatedManagerProfile,
+          trophiesCount: (state.trophies || []).length,
           bestStreak: streakResult.updatedStreak.bestStreak,
-          bestInvincibleStreak: state.mode === 'player'
-            ? (updatedPlayerProfile?.careerRecords?.bestInvincibleStreak || 0)
-            : (updatedManagerProfile?.careerRecords?.bestInvincibleStreak || 0),
-          versatility: maxVersatility,
-        };
+        });
         const updatedAchs = evaluateAchievements(currentAchs, achievementStats);
         const points = legacyPoints(achievementStats);
         const previousLegendIds = state.unlockedLegendCardIds || [];
@@ -3872,8 +3853,10 @@ export const useGameStore = create<GameStore>()(
               week: state.currentWeek,
               seasonYear: state.seasonYear,
               category: 'achievement',
-              headline: `Carta de lenda desbloqueada: ${card.name} (${card.rating})`,
-              body: 'Desbloqueada jogando, sem compra. Equipe na Central de Conquistas p/ bônus de treino.',
+              headline: newlyUnlockedLegends.length > 1
+                ? `${newlyUnlockedLegends.length} cartas de lenda desbloqueadas — a maior: ${card.name} (${card.rating})`
+                : `Carta de lenda desbloqueada: ${card.name} (${card.rating})`,
+              body: 'Desbloqueada jogando, sem compra. Equipe na Central de Conquistas: carta da tua posição rende o bônus de treino cheio.',
             });
           }
         }
@@ -5292,7 +5275,8 @@ export const useGameStore = create<GameStore>()(
           return { success: false, message: `Carta bloqueada: desbloqueia jogando com ${card.legacyPointsRequired} pontos de legado (sem compra).` };
         }
         set({ equippedLegendCardId: cardId });
-        return { success: true, message: `${card.name} (${card.rating}) equipada: +${Math.round(card.trainingBonus * 100)}% de treino semanal.` };
+        const eff = effectiveTrainingBonus(card, state.mode === 'player' ? state.playerProfile?.position : undefined);
+        return { success: true, message: `${card.name} (${card.rating}) equipada: +${Math.round(eff * 100)}% de treino semanal${eff < card.trainingBonus ? ' (metade: fora da tua posição)' : ''}.` };
       },
     }),
     {

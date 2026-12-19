@@ -6,7 +6,7 @@ import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { AchievementTier } from '@/types/game';
 import { INITIAL_TIERED_ACHIEVEMENTS } from '@/data/tieredAchievementsSeed';
-import { LEGEND_CARDS } from '@/engine/achievements';
+import { LEGEND_CARDS, LEGEND_RARITY_LABEL, LegendRarity, achievementStatsFromProfiles, effectiveTrainingBonus, legacyPoints, legacyPointsBreakdown, nextLegendCard, positionGroup } from '@/engine/achievements';
 import { CheckCircle2, Lock, X, Gift } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -22,6 +22,17 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
   const unlockedLegendCardIds = useGameStore((s) => s.unlockedLegendCardIds) || [];
   const equippedLegendCardId = useGameStore((s) => s.equippedLegendCardId);
   const equipLegendCard = useGameStore((s) => s.equipLegendCard);
+  const mode = useGameStore((s) => s.mode);
+  const playerProfile = useGameStore((s) => s.playerProfile);
+  const managerProfile = useGameStore((s) => s.managerProfile);
+  const trophies = useGameStore((s) => s.trophies);
+  const legacyStats = achievementStatsFromProfiles({
+    mode, playerProfile, managerProfile, trophiesCount: (trophies || []).length,
+  });
+  const myLegacyPoints = legacyPoints(legacyStats);
+  const legacyBreakdown = legacyPointsBreakdown(legacyStats);
+  const nextCard = nextLegendCard(myLegacyPoints, unlockedLegendCardIds);
+  const myPosition = mode === 'player' ? playerProfile?.position : undefined;
 
   const [activeTier, setActiveTier] = useState<'all' | AchievementTier | 'legends'>('all');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -57,6 +68,14 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
     }
   };
 
+  const rarityStyle: Record<LegendRarity, string> = {
+    bronze: 'bg-amber-800/25 text-amber-600 border-amber-800/50',
+    prata: 'bg-zinc-400/20 text-zinc-300 border-zinc-400/40',
+    ouro: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/40',
+    lendaria: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+    mitica: 'bg-rose-500/20 text-rose-300 border-rose-500/50',
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
       <div className="bg-card text-foreground border-2 border-emerald-500/40 rounded-3xl max-w-2xl w-full p-5 sm:p-7 shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]">
@@ -65,7 +84,7 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
         <div className="absolute -bottom-24 -left-24 w-60 h-60 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
         {/* Topo */}
-        <div className="flex items-center justify-between pb-3 mb-3 border-b border-border/80">
+        <div className="flex items-center justify-between pb-3 mb-3 border-b border-border/80 shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-lg font-black shadow-md">
               🏆
@@ -97,7 +116,7 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
         )}
 
         {/* Filtros de Tiers */}
-        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2">
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2 mb-2 shrink-0">
           {([
             { id: 'all', label: `Todas (${tieredAchievements.length})` },
             { id: 'bronze', label: 'Bronze 🥉' },
@@ -123,10 +142,38 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
         {/* Cartas de lenda: desbloqueiam jogando (sem venda/foto/escudo) */}
         {activeTier === 'legends' ? (
           <div className="flex-1 overflow-y-auto pr-1 space-y-2.5">
-            <p className="text-[11px] text-muted-foreground">
-              Cartas desbloqueiam com pontos de legado da carreira (gols, vitórias, títulos) — nunca são vendidas.
-              Equipar uma carta dá bônus de treino semanal. Arte só com iniciais, posição e era.
-            </p>
+            <div className="p-3 rounded-2xl bg-secondary/40 border border-border space-y-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-xs font-black text-foreground">Teu legado: {myLegacyPoints.toLocaleString('pt-BR')} pts</span>
+                <span className="text-[10px] text-muted-foreground">{unlockedLegendCardIds.length}/{LEGEND_CARDS.length} cartas</span>
+              </div>
+              {legacyBreakdown.length > 0 && (
+                <div className="flex flex-wrap gap-1">
+                  {legacyBreakdown.map((part) => (
+                    <span key={part.label} className="px-1.5 py-0.5 rounded-md bg-secondary text-[10px] font-mono text-muted-foreground">
+                      {part.label} = {part.points} pts
+                    </span>
+                  ))}
+                </div>
+              )}
+              {nextCard ? (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px] font-bold text-muted-foreground">
+                    <span>Próxima: {nextCard.name} ({nextCard.rating})</span>
+                    <span className="font-mono">{myLegacyPoints}/{nextCard.legacyPointsRequired} pts · faltam {Math.max(0, nextCard.legacyPointsRequired - myLegacyPoints)}</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-secondary rounded-full overflow-hidden">
+                    <div className="h-full bg-amber-500 rounded-full transition-all" style={{ width: `${Math.min(100, Math.round((myLegacyPoints / nextCard.legacyPointsRequired) * 100))}%` }} />
+                  </div>
+                </div>
+              ) : (
+                <p className="text-[11px] font-black text-amber-400">Coleção completa — todas as {LEGEND_CARDS.length} lendas desbloqueadas.</p>
+              )}
+              <p className="text-[11px] text-muted-foreground">
+                Cartas desbloqueiam jogando, nunca são vendidas. Equipar dá bônus de treino semanal —
+                carta do mesmo grupo da tua posição rende o bônus cheio, fora dele rende metade.
+              </p>
+            </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {LEGEND_CARDS.map((card) => {
                 const unlocked = unlockedLegendCardIds.includes(card.id);
@@ -147,8 +194,12 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
                     </div>
                     <div className="text-xs font-black text-foreground leading-tight">{card.name}</div>
                     <div className="text-[10px] text-muted-foreground leading-tight">{card.era}</div>
+                    <span className={`inline-block px-1.5 py-0.5 rounded-full text-[9px] font-black uppercase border ${rarityStyle[card.rarity]}`}>
+                      {LEGEND_RARITY_LABEL[card.rarity]}
+                    </span>
                     <div className="text-[10px] font-bold text-amber-400">
-                      {card.position} · OVR {card.rating} · +{Math.round(card.trainingBonus * 100)}% treino
+                      {card.position} · OVR {card.rating} · +{Math.round(effectiveTrainingBonus(card, myPosition) * 100)}% treino
+                      {myPosition && positionGroup(card.position) === positionGroup(myPosition) ? ' · tua posição' : myPosition ? ' · fora da posição' : ''}
                     </div>
                     {unlocked ? (
                       <button
@@ -162,7 +213,7 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
                       </button>
                     ) : (
                       <div className="text-[10px] font-mono text-muted-foreground">
-                        {card.legacyPointsRequired} pts de legado
+                        {card.legacyPointsRequired} pts · faltam {Math.max(0, card.legacyPointsRequired - myLegacyPoints)}
                       </div>
                     )}
                   </div>
@@ -253,7 +304,7 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
         )}
 
         {/* Rodapé com Dica */}
-        <div className="pt-3 mt-2 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground">
+        <div className="pt-3 mt-2 border-t border-border flex items-center justify-between text-[11px] text-muted-foreground shrink-0">
           <span>Resgate recompensas para acelerar seu patrimônio e legado.</span>
           <span className="font-mono text-emerald-400 font-bold">
             {totalClaimable} pendente(s)

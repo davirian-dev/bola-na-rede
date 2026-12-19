@@ -82,6 +82,24 @@ export function evaluateAchievements(
 // Cartas de lenda jogáveis
 // ---------------------------------------------------------------------------
 
+export type LegendRarity = 'bronze' | 'prata' | 'ouro' | 'lendaria' | 'mitica';
+
+export const LEGEND_RARITY_LABEL: Record<LegendRarity, string> = {
+  bronze: 'Bronze',
+  prata: 'Prata',
+  ouro: 'Ouro',
+  lendaria: 'Lendária',
+  mitica: 'Mítica',
+};
+
+export function legendRarity(rating: number): LegendRarity {
+  if (rating >= 96) return 'mitica';
+  if (rating >= 93) return 'lendaria';
+  if (rating >= 90) return 'ouro';
+  if (rating >= 88) return 'prata';
+  return 'bronze';
+}
+
 export interface LegendCard {
   id: string;
   name: string;
@@ -89,6 +107,7 @@ export interface LegendCard {
   position: string;
   rating: number;
   initials: string;
+  rarity: LegendRarity;
   /** Marco de carreira que desbloqueia (pontos de legado). */
   legacyPointsRequired: number;
   /** Bônus de treino ao equipar (+2% a +15% conforme o rating). */
@@ -106,27 +125,97 @@ function initialsOf(name: string): string {
 }
 
 /**
- * Catálogo das 176 lendas como cartas: as de rating menor desbloqueiam
- * cedo, as maiores (97–98) são o topo da carreira. Sem preço — só legado.
+ * Catálogo das 176 lendas como cartas. Sem preço — só legado.
+ * Curva por faixa de rating (auditoria 19/12/2026): a curva antiga por
+ * índice liberava 26 cartas na 1ª temporada (~62 pts) e as 176 com
+ * 1.400 pts, antes de aposentar. Agora a faixa manda: Bronze (87) sai
+ * na base, Ouro (90–92) pede carreira sólida, Mítica (96+) é topo de
+ * carreira grande e o 98 exige legado de lenda de verdade. Dentro da
+ * faixa, as cartas espalham até 60% do caminho pra faixa seguinte.
+ * Save antigo não perde carta: o desbloqueio é união com as já abertas.
  */
-export const LEGEND_CARDS: LegendCard[] = [...REAL_LEGENDS]
-  .map(([name, era, position, rating]) => ({ name, era, position, rating }))
-  .sort((a, b) => a.rating - b.rating || a.name.localeCompare(b.name))
-  .map((legend, index) => ({
-    id: `legend-${slugify(legend.name)}`,
-    name: legend.name,
-    era: legend.era,
-    position: legend.position,
-    rating: legend.rating,
-    initials: initialsOf(legend.name),
-    // Curva: 1ª carta com 10 pts, última (rating 98) com ~1.400 pts.
-    legacyPointsRequired: Math.round(10 + Math.pow(index / Math.max(1, REAL_LEGENDS.length - 1), 1.7) * 1390),
-    trainingBonus: Number(Math.min(0.15, Math.max(0.02, (legend.rating - 84) * 0.011)).toFixed(3)),
-  }));
+const LEGACY_BASE_BY_RATING: Record<number, number> = {
+  87: 20, 88: 70, 89: 150, 90: 280, 91: 450, 92: 650,
+  93: 900, 94: 1180, 95: 1500, 96: 1850, 97: 2250, 98: 2700,
+};
+
+export const LEGEND_CARDS: LegendCard[] = (() => {
+  const sorted = [...REAL_LEGENDS]
+    .map(([name, era, position, rating]) => ({ name, era, position, rating }))
+    .sort((a, b) => a.rating - b.rating || a.name.localeCompare(b.name));
+  const bandCount = new Map<number, number>();
+  for (const l of sorted) bandCount.set(l.rating, (bandCount.get(l.rating) || 0) + 1);
+  const bandSeen = new Map<number, number>();
+  return sorted.map((legend) => {
+    const base = LEGACY_BASE_BY_RATING[legend.rating] ?? 2700;
+    const nextBase = LEGACY_BASE_BY_RATING[legend.rating + 1] ?? base;
+    const seen = bandSeen.get(legend.rating) || 0;
+    bandSeen.set(legend.rating, seen + 1);
+    const total = bandCount.get(legend.rating) || 1;
+    const spread = total > 1 ? (seen / (total - 1)) * (nextBase - base) * 0.6 : 0;
+    return {
+      id: `legend-${slugify(legend.name)}`,
+      name: legend.name,
+      era: legend.era,
+      position: legend.position,
+      rating: legend.rating,
+      initials: initialsOf(legend.name),
+      rarity: legendRarity(legend.rating),
+      legacyPointsRequired: Math.round(base + spread),
+      trainingBonus: Number(Math.min(0.15, Math.max(0.02, (legend.rating - 84) * 0.011)).toFixed(3)),
+    };
+  });
+})();
+
+/** Grupo de posição p/ afinidade da carta com o jogador. */
+export function positionGroup(position: string | undefined): 'GOL' | 'DEF' | 'MEI' | 'ATA' | undefined {
+  if (!position) return undefined;
+  if (position === 'GOL') return 'GOL';
+  if (['ZAG', 'LE', 'LD'].includes(position)) return 'DEF';
+  if (['VOL', 'MC', 'MEI'].includes(position)) return 'MEI';
+  if (['PE', 'PD', 'ATA'].includes(position)) return 'ATA';
+  return undefined;
+}
+
+/**
+ * Afinidade: carta do mesmo grupo de posição do jogador rende o bônus
+ * cheio; fora do grupo rende metade. Sem posição (treinador), cheio.
+ * É o que faz a escolha da carta importar além do maior rating.
+ */
+export function effectiveTrainingBonus(card: LegendCard, playerPosition?: string): number {
+  const mine = positionGroup(playerPosition);
+  if (!mine) return card.trainingBonus;
+  return positionGroup(card.position) === mine
+    ? card.trainingBonus
+    : Number((card.trainingBonus / 2).toFixed(4));
+}
 
 export function getLegendCard(id: string | undefined): LegendCard | undefined {
   if (!id) return undefined;
   return LEGEND_CARDS.find((c) => c.id === id);
+}
+
+/** De onde vêm os pontos de legado (pra tela explicar, não ser caixa-preta). */
+export function legacyPointsBreakdown(
+  stats: AchievementStats & { trophies?: number },
+): { label: string; points: number }[] {
+  const titles = stats.trophies ?? stats.titles;
+  const parts = stats.mode === 'player'
+    ? [
+        { label: `${stats.goals} gols`, points: stats.goals * 6 },
+        { label: `${stats.assists} assistências`, points: stats.assists * 4 },
+        { label: `${stats.matchesPlayed} jogos`, points: Math.round(stats.matchesPlayed * 1.5) },
+        { label: `${titles} títulos`, points: titles * 120 },
+        { label: `${stats.hatTricks} hat-tricks`, points: stats.hatTricks * 25 },
+        { label: `${stats.derbyWins} clássicos vencidos`, points: stats.derbyWins * 15 },
+      ]
+    : [
+        { label: `${stats.wins} vitórias`, points: stats.wins * 5 },
+        { label: `${stats.matchesPlayed} jogos`, points: Math.round(stats.matchesPlayed * 1.5) },
+        { label: `${titles} títulos`, points: titles * 150 },
+        { label: `${stats.derbyWins} clássicos vencidos`, points: stats.derbyWins * 15 },
+      ];
+  return parts.filter((p) => p.points > 0);
 }
 
 /** Pontos de legado da carreira: gols, assistências, vitórias, títulos, jogos. */
@@ -141,6 +230,50 @@ export function legacyPoints(stats: AchievementStats & { trophies?: number }): n
   return Math.round(
     stats.wins * 5 + stats.matchesPlayed * 1.5 + titles * 150 + stats.derbyWins * 15,
   );
+}
+
+/**
+ * Stats de conquista/legado a partir dos perfis — fonte única pra store
+ * (avanço de semana) e pra tela (mostrar o legado atual). Antes a tela
+ * nem sabia quantos pontos o jogador tinha.
+ */
+export function achievementStatsFromProfiles(input: {
+  mode: 'player' | 'manager';
+  playerProfile?: {
+    stats: { goals: number; assists: number; matchesPlayed: number };
+    careerRecords?: { hatTricks: number; derbyPlayed: number; derbyWins: number; bestInvincibleStreak: number; promotedToSenior: boolean };
+    secondaryPositions?: string[];
+    positionAdaptability?: Record<string, number | undefined>;
+  } | null;
+  managerProfile?: {
+    stats: { wins: number; matchesPlayed: number };
+    careerRecords?: { derbyPlayed: number; derbyWins: number; bestInvincibleStreak: number };
+  } | null;
+  trophiesCount: number;
+  bestStreak?: number;
+}): AchievementStats {
+  const p = input.playerProfile;
+  const m = input.managerProfile;
+  const isPlayer = input.mode === 'player';
+  return {
+    mode: input.mode,
+    goals: p?.stats.goals || 0,
+    assists: p?.stats.assists || 0,
+    wins: m?.stats.wins || 0,
+    matchesPlayed: isPlayer ? (p?.stats.matchesPlayed || 0) : (m?.stats.matchesPlayed || 0),
+    hatTricks: p?.careerRecords?.hatTricks || 0,
+    derbyPlayed: isPlayer ? (p?.careerRecords?.derbyPlayed || 0) : (m?.careerRecords?.derbyPlayed || 0),
+    derbyWins: isPlayer ? (p?.careerRecords?.derbyWins || 0) : (m?.careerRecords?.derbyWins || 0),
+    titles: input.trophiesCount,
+    promotedToSenior: Boolean(p?.careerRecords?.promotedToSenior),
+    bestStreak: input.bestStreak || 0,
+    bestInvincibleStreak: isPlayer
+      ? (p?.careerRecords?.bestInvincibleStreak || 0)
+      : (m?.careerRecords?.bestInvincibleStreak || 0),
+    versatility: (p?.secondaryPositions?.length || 0) > 0
+      ? 100
+      : Math.max(0, ...Object.values(p?.positionAdaptability || {}).map((v) => v || 0)),
+  };
 }
 
 /** Cartas que o legado atual desbloqueia (união com as já desbloqueadas). */
