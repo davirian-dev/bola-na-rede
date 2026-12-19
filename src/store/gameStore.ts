@@ -434,6 +434,9 @@ async function runLongSimulation(
   const startState = get();
   if (!startState.playerProfile && !startState.managerProfile) return { summary: null, decision: null };
   if (startState.mode === 'player' && startState.playerProfile?.retired) return { summary: null, decision: null };
+  // Treinador demitido: carreira no comando acabou (UI pede nova carreira).
+  // Simular por cima contava títulos do clube sem ele e stats zeradas.
+  if (startState.mode === 'manager' && startState.managerProfile?.dismissed) return { summary: null, decision: null };
 
   // Decisão já esperando: não simula nada por cima dela.
   if (mode === 'decision') {
@@ -515,6 +518,7 @@ async function runLongSimulation(
         completedSeason = true;
       }
 
+      if (!completedSeason && get().managerProfile?.dismissed) break;
       if (mode === 'decision' && !completedSeason) {
         // Sondagem de mercado durante o avanço: proposta vira pausa,
         // respeitando janela/cooldown/interesse real (triggerTransferOffer).
@@ -2924,6 +2928,7 @@ export const useGameStore = create<GameStore>()(
       advanceWeek: (customUserMatchResult?: CustomUserMatchResult, options?: { silent?: boolean; decisionSim?: boolean }) => {
         const state = get();
         if (state.mode === 'player' && state.playerProfile?.retired) return;
+        if (state.mode === 'manager' && state.managerProfile?.dismissed) return;
         // silent = simulação da temporada inteira: sem modal a cada rodada,
         // sem coletiva/dilema novo e sem sync a cada semana (só no fim).
         // decisionSim = simular até a próxima decisão: entrevista de jogo
@@ -3031,16 +3036,29 @@ export const useGameStore = create<GameStore>()(
           healedClubs = { ...healedClubs, [mgrClub.id]: trained.club };
         }
         // Lesão de NPC conta semanas e cura (antes nunca decrementava).
-        healedClubs = Object.fromEntries(Object.entries(healedClubs).map(([id, club]) => {
-          const healList = (list: Player[]) => list.map((pl) => {
-            if (!pl.isInjured && !(pl.injuryWeeks && pl.injuryWeeks > 0)) return pl;
-            const weeks = Math.max(0, (pl.injuryWeeks ?? 1) - 1);
-            return { ...pl, injuryWeeks: weeks, isInjured: weeks > 0 };
-          });
-          const roster = healList(club.roster || []);
-          const youthRoster = healList(club.youthRoster || []);
-          return [id, roster === club.roster && youthRoster === club.youthRoster ? club : { ...club, roster, youthRoster }];
-        }));
+        {
+          // Só recria clube/lista de quem tem lesionado: mapear os 466
+          // clubes toda semana gerava milhões de arrays descartáveis numa
+          // carreira simulada (pressão de memória no celular).
+          const healList = (list: Player[]) => {
+            if (!list.some((pl) => pl.isInjured || (pl.injuryWeeks && pl.injuryWeeks > 0))) return list;
+            return list.map((pl) => {
+              if (!pl.isInjured && !(pl.injuryWeeks && pl.injuryWeeks > 0)) return pl;
+              const weeks = Math.max(0, (pl.injuryWeeks ?? 1) - 1);
+              return { ...pl, injuryWeeks: weeks, isInjured: weeks > 0 };
+            });
+          };
+          let nextClubs: typeof healedClubs | null = null;
+          for (const [id, club] of Object.entries(healedClubs)) {
+            const roster = healList(club.roster || []);
+            const youthRoster = healList(club.youthRoster || []);
+            if (roster !== club.roster || youthRoster !== club.youthRoster) {
+              nextClubs ??= { ...healedClubs };
+              nextClubs[id] = { ...club, roster, youthRoster };
+            }
+          }
+          if (nextClubs) healedClubs = nextClubs;
+        }
 
         // 2. SIMULAÇÃO MATEMÁTICA DAS PARTIDAS DA SEMANA ATUAL
         const {
@@ -3073,8 +3091,10 @@ export const useGameStore = create<GameStore>()(
               cardByPlayer.set(c.playerId, entry);
             }
           }
-          healedClubs = Object.fromEntries(Object.entries(healedClubs).map(([id, club]) => {
-            const applyList = (list: Player[]) => list.map((pl) => {
+          // Idem: só clube com suspenso cumprindo ou cartão na rodada muda.
+          const applyList = (list: Player[], id: string) => {
+            if (!list.some((pl) => (pl.suspensionMatches ?? 0) > 0 || cardByPlayer.get(pl.id)?.clubId === id)) return list;
+            return list.map((pl) => {
               let suspension = Math.max(0, (pl.suspensionMatches ?? 0) - ((pl.suspensionMatches ?? 0) > 0 ? 1 : 0));
               let accumulation = pl.yellowAccumulation ?? 0;
               const tally = cardByPlayer.get(pl.id);
@@ -3086,10 +3106,17 @@ export const useGameStore = create<GameStore>()(
               if (suspension === (pl.suspensionMatches ?? 0) && accumulation === (pl.yellowAccumulation ?? 0)) return pl;
               return { ...pl, suspensionMatches: suspension, isSuspended: suspension > 0, yellowAccumulation: accumulation };
             });
-            const roster = applyList(club.roster || []);
-            const youthRoster = applyList(club.youthRoster || []);
-            return [id, { ...club, roster, youthRoster }];
-          }));
+          };
+          let nextClubs: typeof healedClubs | null = null;
+          for (const [id, club] of Object.entries(healedClubs)) {
+            const roster = applyList(club.roster || [], id);
+            const youthRoster = applyList(club.youthRoster || [], id);
+            if (roster !== club.roster || youthRoster !== club.youthRoster) {
+              nextClubs ??= { ...healedClubs };
+              nextClubs[id] = { ...club, roster, youthRoster };
+            }
+          }
+          if (nextClubs) healedClubs = nextClubs;
         }
 
         // 3. EVOLUÇÃO DE ATRIBUTOS E PROMOÇÃO DO JOGADOR

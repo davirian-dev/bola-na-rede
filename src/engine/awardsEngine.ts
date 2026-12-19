@@ -36,28 +36,54 @@ export interface SeasonScorerAggregate {
  */
 export function aggregateSeasonScorers(state: GameState): SeasonScorerAggregate[] {
   const byId = new Map<string, SeasonScorerAggregate>();
-  for (const [competition, scorers] of Object.entries(state.topScorers || {})) {
-    if (competition === 'selecoes' || competition === 'sub_20') continue;
-    for (const scorer of scorers || []) {
-      const cur = byId.get(scorer.playerId) || {
-        playerId: scorer.playerId, name: scorer.playerName, clubId: scorer.clubId,
-        clubName: scorer.clubName, goals: 0, assists: 0, matches: 0,
-        isUser: scorer.playerId === state.playerProfile?.id,
-      };
-      cur.goals += scorer.goals || 0;
-      cur.assists += scorer.assists || 0;
-      cur.matches += scorer.matches || 0;
-      cur.clubId = scorer.clubId; cur.clubName = scorer.clubName;
-      byId.set(scorer.playerId, cur);
+  const clubName = (id: string) => state.clubs?.[id]?.name || id;
+  const ensure = (playerId: string, name: string, clubId: string) => {
+    let cur = byId.get(playerId);
+    if (!cur) {
+      cur = { playerId, name, clubId, clubName: clubName(clubId), goals: 0, assists: 0, matches: 0,
+        isUser: playerId === state.playerProfile?.id };
+      byId.set(playerId, cur);
+    }
+    return cur;
+  };
+  // Fonte da verdade: fixtures jogadas. topScorers guarda só top 20 por
+  // competição e matches nunca incrementava — Chuteira saía com "38 gols
+  // em 2 jogos" e quem caía do top 20 perdia gols da soma.
+  for (const fixture of state.allFixtures || []) {
+    if (!fixture.isPlayed || fixture.competition === 'selecoes' || fixture.competition === 'sub_20') continue;
+    const appeared = new Set<string>(Object.keys(fixture.ratings || {}));
+    for (const scorer of fixture.scorers || []) {
+      const cur = ensure(scorer.playerId, scorer.playerName, scorer.clubId);
+      cur.goals += 1; cur.clubId = scorer.clubId; cur.clubName = clubName(scorer.clubId);
+      appeared.add(scorer.playerId);
+      if (scorer.assistPlayerId) {
+        const assist = ensure(scorer.assistPlayerId, scorer.assistPlayerName || 'Jogador', scorer.clubId);
+        assist.assists += 1;
+        appeared.add(scorer.assistPlayerId);
+      }
+    }
+    for (const playerId of appeared) {
+      const cur = byId.get(playerId);
+      if (cur) cur.matches += 1;
     }
   }
-  // Lance manual do usuário pode não ter caído em topScorers: o perfil manda.
+  // Save antigo sem fixtures detalhadas: cai pro topScorers como antes.
+  if (!byId.size) {
+    for (const [competition, scorers] of Object.entries(state.topScorers || {})) {
+      if (competition === 'selecoes' || competition === 'sub_20') continue;
+      for (const scorer of scorers || []) {
+        const cur = ensure(scorer.playerId, scorer.playerName, scorer.clubId);
+        cur.goals += scorer.goals || 0; cur.assists += scorer.assists || 0;
+        cur.matches += scorer.matches || 0; cur.clubName = scorer.clubName;
+      }
+    }
+  }
   const profile = state.mode === 'player' ? state.playerProfile : undefined;
   if (profile && !profile.isYouthTeam) {
     const cur = byId.get(profile.id);
-    const clubName = state.clubs[profile.clubId]?.name || cur?.clubName || 'Clube';
     byId.set(profile.id, {
-      playerId: profile.id, name: profile.name, clubId: profile.clubId, clubName,
+      playerId: profile.id, name: profile.name, clubId: profile.clubId,
+      clubName: state.clubs[profile.clubId]?.name || cur?.clubName || 'Clube',
       goals: Math.max(cur?.goals || 0, profile.stats.goals || 0),
       assists: Math.max(cur?.assists || 0, profile.stats.assists || 0),
       matches: Math.max(cur?.matches || 0, profile.stats.matchesPlayed || 0),
@@ -250,24 +276,43 @@ export function calculateSeasonAwards(
     });
   }
 
-  // Treinadores IA de destaque
-  const aiManagers = [
-    { name: 'Abel Ferreira', club: champions.champA, wins: 34, games: 48, winRate: 75 },
-    { name: 'Artur Jorge', club: champions.champA, wins: 31, games: 48, winRate: 71 },
-    { name: 'Dorival Júnior', club: champions.champCopa, wins: 29, games: 48, winRate: 68 },
-    { name: 'Renato Gaúcho', club: champions.champA, wins: 27, games: 48, winRate: 64 },
-  ];
-
-  aiManagers.forEach((ai) => {
-    const mgrVotes = Math.round((ai.wins * 4) + (ai.winRate * 0.8) + 35 + Math.random() * 15);
+  // Treinadores IA saem da temporada real: técnico do clube campeão e dos
+  // líderes das tabelas, com vitórias da classificação. Antes eram 4 nomes
+  // fixos com números inventados — Abel ganhava todo ano, em qualquer clube.
+  const standingByClub = new Map<string, { wins: number; draws: number; losses: number; points: number }>();
+  for (const league of Object.values(state.leagues || {})) {
+    for (const row of league?.standings || []) {
+      standingByClub.set(row.clubId, {
+        wins: row.wins || 0, draws: row.draws || 0, losses: row.losses || 0, points: row.points || 0,
+      });
+    }
+  }
+  const titleClubIds = new Set([champions.champA.id, champions.champCopa.id,
+    champions.champEuropa?.id, champions.champLibertadores?.id].filter(Boolean));
+  const aiClubPool = [...titleClubIds]
+    .map((id) => state.clubs[id as string]).filter(Boolean)
+    .concat(Object.values(state.clubs || {})
+      .filter((club) => standingByClub.has(club.id))
+      .sort((a, b) => (standingByClub.get(b.id)?.points || 0) - (standingByClub.get(a.id)?.points || 0))
+      .slice(0, 8));
+  const seenCoach = new Set<string>();
+  for (const club of aiClubPool) {
+    if (!club.coachName || seenCoach.has(club.coachName)) continue;
+    if (state.mode === 'manager' && state.managerProfile?.clubId === club.id) continue;
+    seenCoach.add(club.coachName);
+    const row = standingByClub.get(club.id) || { wins: 20, draws: 8, losses: 10, points: 68 };
+    const games = Math.max(1, row.wins + row.draws + row.losses);
+    const winRate = Math.round((row.wins / games) * 100);
     managerCandidates.push({
-      name: ai.name,
-      club: ai.club,
-      statsLabel: `${ai.wins} vitórias em ${ai.games} jogos (${ai.winRate}% de aproveitamento)`,
-      votesPoints: mgrVotes,
+      name: club.coachName,
+      club,
+      statsLabel: `${row.wins} vitórias em ${games} jogos de liga (${winRate}% de aproveitamento)`,
+      votesPoints: Math.round(row.wins * 4 + row.draws * 1.5 + winRate * 0.8
+        + (club.coachRating || 75) * 0.3 + (titleClubIds.has(club.id) ? 45 : 0)),
       isUser: false,
     });
-  });
+    if (seenCoach.size >= 6) break;
+  }
 
   managerCandidates.sort((a, b) => b.votesPoints - a.votesPoints);
 
@@ -284,45 +329,57 @@ export function calculateSeasonAwards(
     avatarIcon: '👔',
   }));
 
-  // 3. REVELAÇÃO DA BASE (SUB-20)
-  const bestYouth: AwardCandidate[] = [
-    {
-      rank: 1,
-      name: state.mode === 'player' && state.playerProfile?.isYouthTeam ? state.playerProfile.name : 'Estêvão Willian',
-      clubName: state.mode === 'player' && state.playerProfile?.isYouthTeam ? (state.clubs[state.playerProfile.clubId]?.name || 'Palmeiras') : 'Palmeiras',
-      clubPrimaryColor: '#05603a',
-      clubSecondaryColor: '#ffffff',
-      clubShortName: 'PAL',
-      statsLabel: 'Destaque absoluto da Copinha Sub-20',
-      votesPoints: 94,
-      isUser: state.mode === 'player' && !!state.playerProfile?.isYouthTeam,
-      avatarIcon: '🌟',
-    },
-    {
-      rank: 2,
-      name: 'Lorran Lucas',
-      clubName: 'Flamengo',
-      clubPrimaryColor: '#c5161d',
-      clubSecondaryColor: '#111827',
-      clubShortName: 'FLA',
-      statsLabel: '12 gols e 8 assistências na Base',
-      votesPoints: 88,
-      isUser: false,
-      avatarIcon: '⚡',
-    },
-    {
-      rank: 3,
-      name: 'Breno Bidon',
-      clubName: 'Corinthians',
-      clubPrimaryColor: '#18181b',
-      clubSecondaryColor: '#ffffff',
-      clubShortName: 'COR',
-      statsLabel: 'Meia armador com visão privilegiada',
-      votesPoints: 82,
-      isUser: false,
-      avatarIcon: '🪄',
-    },
-  ];
+  // 3. REVELAÇÃO DA BASE (SUB-20): candidatos reais da base/elenco jovem
+  // da temporada (idade, OVR, produção e nota). Antes eram 3 nomes fixos —
+  // Estêvão ganhava a revelação todo ano, até aos 40.
+  const youthPool: { name: string; club: Club; votesPoints: number; statsLabel: string; isUser: boolean }[] = [];
+  for (const club of Object.values(state.clubs || {})) {
+    for (const player of [...(club.youthRoster || []), ...(club.roster || [])]) {
+      if ((player.age ?? 99) > 20) continue;
+      const goals = player.stats?.goals || 0;
+      const assists = player.stats?.assists || 0;
+      const rating = player.stats?.averageRating || 6;
+      youthPool.push({
+        name: player.name, club,
+        votesPoints: Math.round(player.overall * 0.7 + goals * 3 + assists * 2 + rating * 4
+          + (club.id === champions.champSub20.id ? 12 : 0)),
+        statsLabel: `${player.age} anos · OVR ${player.overall} · ${goals} gols e ${assists} assistências`,
+        isUser: player.id === state.playerProfile?.id,
+      });
+    }
+  }
+  if (state.mode === 'player' && state.playerProfile?.isYouthTeam
+      && !youthPool.some((c) => c.isUser)) {
+    const p = state.playerProfile;
+    const club = state.clubs[p.clubId] || champions.champSub20;
+    youthPool.push({
+      name: p.name, club,
+      votesPoints: Math.round(p.overall * 0.7 + p.stats.goals * 3 + p.stats.assists * 2
+        + (p.stats.averageRating || 6) * 4),
+      statsLabel: `${p.age} anos · OVR ${p.overall} · ${p.stats.goals} gols e ${p.stats.assists} assistências`,
+      isUser: true,
+    });
+  }
+  youthPool.sort((a, b) => b.votesPoints - a.votesPoints || a.name.localeCompare(b.name));
+  // Mesmo jovem existe no clube e na seleção: um nome, uma vaga no pódio.
+  const seenYouth = new Set<string>();
+  const uniqueYouth = youthPool.filter((c) => {
+    const key = c.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (seenYouth.has(key)) return false;
+    seenYouth.add(key); return true;
+  });
+  const bestYouth: AwardCandidate[] = uniqueYouth.slice(0, 3).map((c, idx) => ({
+    rank: (idx + 1) as 1 | 2 | 3,
+    name: c.name,
+    clubName: c.club.name,
+    clubPrimaryColor: c.club.primaryColor,
+    clubSecondaryColor: c.club.secondaryColor,
+    clubShortName: c.club.shortName,
+    statsLabel: c.statsLabel,
+    votesPoints: c.votesPoints,
+    isUser: c.isUser,
+    avatarIcon: '🌟',
+  }));
 
   return {
     year,

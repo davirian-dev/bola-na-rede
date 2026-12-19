@@ -374,7 +374,7 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
 
   let updatedManagerProfile = state.managerProfile;
   if (updatedManagerProfile) {
-    const titlesThisSeason = Math.max(0, newTrophies.length - (state.trophies || []).length);
+    const titlesThisSeason = updatedManagerProfile.dismissed ? 0 : Math.max(0, newTrophies.length - (state.trophies || []).length);
     updatedManagerProfile = {
       ...updatedManagerProfile,
       age: updatedManagerProfile.age + 1,

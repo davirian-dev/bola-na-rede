@@ -373,31 +373,31 @@ export function positionAwardScore(
   let label = '';
   switch (group) {
     case 'goleiro':
-      metric = s.saves * 1.2 + s.cleanSheets * 9;
+      metric = s.saves * 0.45 + s.cleanSheets * 3.5;
       label = `${s.saves} defesas · ${s.cleanSheets} jogos sem sofrer gol · Nota ${profile.stats.averageRating}`;
       break;
     case 'defensor':
-      metric = s.tackles * 1.1 + s.interceptions * 1.3 + s.cleanSheets * 8 + s.goals * 4;
+      metric = s.tackles * 0.42 + s.interceptions * 0.5 + s.cleanSheets * 3 + s.goals * 3.5;
       label = `${s.tackles} desarmes · ${s.interceptions} interceptações · ${s.cleanSheets} jogos sem sofrer gol`;
       break;
     case 'lateral':
-      metric = s.crosses * 1.2 + s.assists * 7 + s.tackles * 0.8 + s.goals * 5;
+      metric = s.crosses * 0.45 + s.assists * 2.8 + s.tackles * 0.3 + s.goals * 3.5;
       label = `${s.crosses} cruzamentos certos · ${s.assists} assistências · ${s.tackles} desarmes`;
       break;
     case 'volante':
-      metric = s.tackles * 1.2 + s.interceptions * 1.4 + s.cleanSheets * 6 + s.assists * 5;
+      metric = s.tackles * 0.45 + s.interceptions * 0.55 + s.cleanSheets * 2.4 + s.assists * 2.8;
       label = `${s.tackles} desarmes · ${s.interceptions} interceptações · Nota ${profile.stats.averageRating}`;
       break;
     case 'meia':
-      metric = s.assists * 8 + s.chancesCreated * 2.2 + s.keyPasses * 1.4 + s.goals * 6;
+      metric = s.assists * 2.8 + s.chancesCreated * 0.85 + s.keyPasses * 0.55 + s.goals * 3.5;
       label = `${s.assists} assistências · ${s.chancesCreated} chances criadas · ${s.goals} gols`;
       break;
     case 'ponta':
-      metric = s.dribbles * 1.1 + s.assists * 7 + s.goals * 7 + s.crosses;
+      metric = s.dribbles * 0.42 + s.assists * 2.8 + s.goals * 3.5 + s.crosses * 0.4;
       label = `${s.dribbles} dribles certos · ${s.goals} gols · ${s.assists} assistências`;
       break;
     default:
-      metric = s.goals * 9 + s.shotsOnTarget * 1.5 + s.assists * 5;
+      metric = s.goals * 3.5 + s.shotsOnTarget * 0.35 + s.assists * 2.8;
       label = `${s.goals} gols · ${s.shotsOnTarget} chutes no alvo · ${s.assists} assistências`;
   }
   const score = Math.round(

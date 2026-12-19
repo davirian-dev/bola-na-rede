@@ -82,7 +82,7 @@ describe('pacotes por posição', () => {
     const stats = accumulatePositionStats(undefined, { position: 'GOL', rating: 8.5, goals: 0, assists: 0, oppGoals: 0, attributes: { elasticity: 90 } });
     stats.saves = 120; stats.cleanSheets = 18; stats.matches = 38;
     const award = positionAwardScore('GOL', stats, profile('GOL'));
-    expect(award.score).toBeGreaterThan(250);
+    expect(award.score).toBeGreaterThan(200); // escala normalizada p/ disputar com rivais (gol=3,5)
     expect(award.statsLabel).toContain('defesas');
   });
 
