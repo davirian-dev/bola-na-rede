@@ -41,6 +41,24 @@ describe('reporte de bug', () => {
     );
   });
 
+  it('Brave não vira Chrome: user agent igual, isBrave diferencia', () => {
+    const uaChrome = 'Mozilla/5.0 (Linux; Android 14; SM-S916B) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36';
+    expect(deviceSummary(uaChrome)).toBe('Android · Chrome');
+    expect(deviceSummary(uaChrome, true)).toBe('Android · Brave');
+    const msg = buildBugReportMessage({
+      kind: 'bug',
+      description: 'teste no Brave do S23',
+      route: '/suporte',
+      viewport: '384×679',
+      screen: '1080×2340',
+      userAgent: uaChrome,
+      isBrave: true,
+    });
+    expect(msg).toContain('Android · Brave');
+    expect(msg).toContain('Janela do navegador: 384×679');
+    expect(msg).toContain('Resolução do aparelho: 1080×2340');
+  });
+
   it('resumo do aparelho sem expor user agent inteiro', () => {
     expect(deviceSummary('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari/604')).toBe('iOS · Safari');
     expect(deviceSummary('')).toContain('desconhecido');

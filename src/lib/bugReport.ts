@@ -16,7 +16,10 @@ export interface BugReportInput {
   steps?: string;
   route?: string;
   viewport?: string;
+  screen?: string;
   userAgent?: string;
+  /** Brave se disfarça de Chrome no user agent; só navigator.brave entrega. */
+  isBrave?: boolean;
 }
 
 export function validateBugReport(input: BugReportInput): string | null {
@@ -28,14 +31,15 @@ export function validateBugReport(input: BugReportInput): string | null {
 }
 
 /** Resumo curto do aparelho, sem expor nada além do necessário p/ reproduzir. */
-export function deviceSummary(userAgent: string): string {
+export function deviceSummary(userAgent: string, isBrave = false): string {
   const ua = userAgent || '';
   const os = /Android/i.test(ua) ? 'Android'
     : /iPhone|iPad/i.test(ua) ? 'iOS'
     : /Windows/i.test(ua) ? 'Windows'
     : /Macintosh/i.test(ua) ? 'macOS'
     : /Linux/i.test(ua) ? 'Linux' : 'aparelho desconhecido';
-  const browser = /Edg\//i.test(ua) ? 'Edge'
+  const browser = isBrave ? 'Brave'
+    : /Edg\//i.test(ua) ? 'Edge'
     : /SamsungBrowser/i.test(ua) ? 'Samsung Internet'
     : /Firefox/i.test(ua) ? 'Firefox'
     : /Chrome/i.test(ua) ? 'Chrome'
@@ -68,8 +72,9 @@ export function buildBugReportMessage(input: BugReportInput): string {
   if (input.steps?.trim()) lines.push(`Como reproduzir: ${input.steps.trim()}`);
   lines.push('');
   if (input.route) lines.push(`Tela: ${input.route}`);
-  if (input.viewport) lines.push(`Tela do aparelho: ${input.viewport}`);
-  if (input.userAgent) lines.push(`Aparelho: ${deviceSummary(input.userAgent)}`);
+  if (input.viewport) lines.push(`Janela do navegador: ${input.viewport}`);
+  if (input.screen) lines.push(`Resolução do aparelho: ${input.screen}`);
+  if (input.userAgent) lines.push(`Aparelho: ${deviceSummary(input.userAgent, input.isBrave)}`);
   lines.push('', 'Print ou vídeo do erro ajuda demais 🙏');
   return lines.join('\n');
 }

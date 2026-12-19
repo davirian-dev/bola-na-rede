@@ -35,19 +35,39 @@ export function BugReportButton() {
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
-  const buildInput = () => ({
-    kind,
-    description,
-    steps,
-    route: pathname || '/',
-    viewport: typeof window !== 'undefined'
-      ? `${window.innerWidth}×${window.innerHeight}`
-      : undefined,
-    userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
-  });
+  const buildInput = async () => {
+    // Brave usa o mesmo user agent do Chrome; só navigator.brave.isBrave()
+    // (ou a marca no userAgentData) diferencia.
+    let isBrave = false;
+    if (typeof navigator !== 'undefined') {
+      const nav = navigator as Navigator & {
+        brave?: { isBrave?: () => Promise<boolean> };
+        userAgentData?: { brands?: { brand: string }[] };
+      };
+      isBrave = nav.userAgentData?.brands?.some((b) => /brave/i.test(b.brand)) ?? false;
+      if (!isBrave && nav.brave?.isBrave) {
+        try { isBrave = await nav.brave.isBrave(); } catch { isBrave = false; }
+      }
+    }
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    return {
+      kind,
+      description,
+      steps,
+      route: pathname || '/',
+      viewport: typeof window !== 'undefined'
+        ? `${window.innerWidth}×${window.innerHeight}`
+        : undefined,
+      screen: typeof window !== 'undefined'
+        ? `${Math.round(window.screen.width * dpr)}×${Math.round(window.screen.height * dpr)}`
+        : undefined,
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : undefined,
+      isBrave,
+    };
+  };
 
-  const send = () => {
-    const input = buildInput();
+  const send = async () => {
+    const input = await buildInput();
     const problem = validateBugReport(input);
     if (problem) {
       setError(problem);
@@ -60,7 +80,7 @@ export function BugReportButton() {
   };
 
   const copy = async () => {
-    const input = buildInput();
+    const input = await buildInput();
     const problem = validateBugReport(input);
     if (problem) {
       setError(problem);
