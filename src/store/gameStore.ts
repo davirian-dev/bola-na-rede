@@ -84,6 +84,7 @@ import { simulateWeekMatches } from '@/engine/quickSim';
 import { applyMissionXp, nextAverageRating, progressPlayerAttributes, rollMatchInjuryDetail } from '@/engine/progression';
 import { suspensionForCards } from '@/engine/injuryDiscipline';
 import { evaluateRoleMerit, reviewUserRoles, ROLE_ICON, ROLE_LABEL, TeamRoleKind } from '@/engine/roleMerit';
+import { coachTrainingBonusChance } from '@/engine/coachImpact';
 import { resolveTeamRoles } from '@/engine/teamRoles';
 import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, weeklyClubFinances } from '@/engine/managerEngine';
 import { evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
@@ -1186,7 +1187,11 @@ export const useGameStore = create<GameStore>()(
             remainingThisWeek: remaining,
           };
         }
-        updatedAttrs[attributeKey] = Math.min(cap, currentValue + 1);
+        // Técnico de elite faz o treino render dobrado às vezes (Pep 40%,
+        // Abel 20%) — continua contando 1 ganho semanal, teto respeitado.
+        const playerClub = state.clubs[player.clubId];
+        const coachBonus = Math.random() < coachTrainingBonusChance(playerClub?.coachRating) ? 1 : 0;
+        updatedAttrs[attributeKey] = Math.min(cap, currentValue + 1 + coachBonus);
 
         set({
           playerProfile: {
@@ -1203,7 +1208,9 @@ export const useGameStore = create<GameStore>()(
         if (!state.isGuest) get().syncWithSupabase();
         return {
           success: true,
-          message: `Treino rendeu +1 em ${attributeKey}. Restam ${remaining - 1} ganho(s) de treino nesta semana.`,
+          message: coachBonus
+            ? `Treino rendeu +2 em ${attributeKey} — mão do técnico ${playerClub?.coachName || ''} (OVR ${playerClub?.coachRating}). Restam ${remaining - 1} ganho(s) nesta semana.`
+            : `Treino rendeu +1 em ${attributeKey}. Restam ${remaining - 1} ganho(s) de treino nesta semana.`,
           remainingThisWeek: remaining - 1,
         };
       },

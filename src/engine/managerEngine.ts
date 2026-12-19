@@ -16,6 +16,7 @@ import {
 import { calculateOverall } from '@/lib/calculations';
 import { applyFractionalGain, AttributeKey, baseGrowthForAge } from './progression';
 import { signatureEffect } from './starPower';
+import { coachImpact } from './coachImpact';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -108,6 +109,16 @@ export function teamStrength(
     const leadership = Math.min(0.35, Math.max(0, (captain.age - 26) * 0.02 + (captain.overall - 72) * 0.01));
     defense += leadership;
     effective += leadership * 0.7;
+  }
+
+  // OVR do técnico NPC pesa de verdade (Pep 94 ≈ +1,14, genérico 65 ≈ -0,60,
+  // estilo inclina ataque/defesa). Se o usuário é o treinador do clube, o
+  // contexto dele substitui o NPC — sem somar os dois.
+  if (!(manager && manager.clubId === club.id)) {
+    const coach = coachImpact(club.coachRating, club.coachStyle);
+    effective += coach.effective;
+    attack += coach.attack;
+    defense += coach.defense;
   }
 
   if (manager && manager.clubId === club.id) {

@@ -197,6 +197,8 @@ export interface Club {
   };
   country?: string;      // Ex: 'Brasil', 'Inglaterra', 'Espanha', 'Itália', 'Alemanha', 'França'
   coachName?: string;    // Técnico real atual (nome factual, sem foto)
+  coachRating?: number;  // OVR do técnico (real nos famosos, derivado no resto) — pesa na força/treino
+  coachStyle?: string;   // Estilo do técnico (pressão/posse/defesa...) — inclina ataque/defesa
   isNationalTeam?: boolean; // Seleção nacional jogável
   countryFlag?: string;  // Ex: '🇧🇷', '🏴󠁧󠁢󠁥󠁮󠁧󠁿', '🇪🇸', '🇮🇹', '🇩🇪', '🇫🇷'
   customKits?: {

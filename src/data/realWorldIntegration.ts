@@ -16,6 +16,7 @@ import { calculateMarketValue, calculateOverall, calculateWeeklyWage } from '@/l
 import { signatureTraitForStar } from '@/engine/starPower';
 import { organizeRosterForFormation } from '@/engine/positionEngine';
 import { applyTeamRoles } from '@/engine/teamRoles';
+import { genericCoachRating } from '@/engine/coachImpact';
 import { REAL_TEAMS, REAL_COACHES, REAL_YOUTH_BASES, REAL_WORLD_VERSION as SEED_WORLD_VERSION } from './realWorldSeed';
 
 export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL_COUNTS } from './realWorldSeed';
@@ -27,7 +28,9 @@ export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL
  */
 // '-papeis1': capitão/batedores reais (pênalti/falta/escanteio) aplicados
 // na migração — dispara uma vez, depois a escolha do usuário fica.
-export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1`;
+// '-tecnico1': OVR/estilo do técnico entram no clube (antes descartados) e
+// passam a pesar na força do time e no treino.
+export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1-tecnico1`;
 
 /**
  * IDs legados (seeds pré-dados-reais) que NÃO sobrevivem no mundo limpo,
@@ -188,7 +191,20 @@ function youthRoster(clubId: string, reputation: number): Player[] {
   });
 }
 
-const coachByTeam = new Map(REAL_COACHES.map(([name, team, formation, style, rating]) => [norm(team), { name, formation, style, rating }]));
+// Seleção na tabela vem "Seleção do Brasil", clube é só "Brasil" — sem tirar
+// o prefixo, Ancelotti/Scaloni/etc. nunca casavam e a seleção ficava sem técnico.
+const COACH_TEAM_ALIAS: Record<string, string> = {
+  newcastle: 'newcastle united',
+  tottenham: 'tottenham hotspur',
+  'olympique de marselha': 'olympique de marseille',
+  stuttgart: 'vfb stuttgart',
+  sporting: 'sporting cp',
+  psv: 'psv eindhoven',
+};
+const coachByTeam = new Map(REAL_COACHES.map(([name, team, formation, style, rating]) => {
+  const key = norm(team).replace(/^selecao d[aoe]s? /, '');
+  return [COACH_TEAM_ALIAS[key] || key, { name, formation, style, rating }] as const;
+}));
 const academyByClub = new Map(REAL_YOUTH_BASES.map(([clubId, , rep]) => [clubId, rep]));
 
 function isKeeperPlayer(p: Player): boolean {
@@ -292,6 +308,8 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
         captainPlayerId: merged[2]?.id || merged[0]?.id,
         customKits: kits,
         coachName: coach?.name ?? existing.coachName,
+        coachRating: coach?.rating ?? existing.coachRating ?? genericCoachRating(gameId, reputation),
+        coachStyle: coach?.style ?? existing.coachStyle,
         tactics: coach ? { ...(existing.tactics||{}), formation: nearestFormation(coach.formation), philosophy: existing.tactics?.philosophy || 'balanced' } : existing.tactics,
         isNationalTeam: division === 'SELECOES',
       };
@@ -316,8 +334,17 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
         tactics: { formation: (coach?.formation as Club['tactics'] extends { formation?: infer F } ? F : never) || '4-3-3', philosophy: reputation >= 85 ? 'attacking' : 'balanced' },
         customKits: kits,
         coachName: coach?.name,
+        coachRating: coach?.rating ?? genericCoachRating(gameId, reputation),
+        coachStyle: coach?.style,
         isNationalTeam: division === 'SELECOES',
       };
+    }
+  }
+  // Clube fora da base real (2ª divisões europeias, customizado) também ganha
+  // OVR de técnico derivado — nenhum banco fica neutro por falta de mapeamento.
+  for (const club of Object.values(result)) {
+    if (!club.coachRating) {
+      result[club.id] = { ...club, coachRating: genericCoachRating(club.id, club.reputation) };
     }
   }
   // Capitão e batedores (pênalti/falta/escanteio): nome real nos famosos,

@@ -19,6 +19,7 @@ import type { GoalkeeperVariant } from '@/components/match/GoalkeeperMinigame';
 import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
 import { lazyComponent } from '@/components/lazyComponent';
 import { evaluateAllRoleMerits, ROLE_ICON, ROLE_LABEL, TeamRoleKind } from '@/engine/roleMerit';
+import { coachSignatureLabel } from '@/engine/coachImpact';
 
 // Pesados e sob demanda: fora do JS inicial do dashboard (celular fraco).
 const LiveMatchModal = lazyComponent(() => import('@/components/game/LiveMatchModal').then((m) => ({ default: m.LiveMatchModal })), 'partida ao vivo');
@@ -946,8 +947,8 @@ export default function DashboardPage() {
                             style={{ width: `${playerProfile.coachTrust ?? playerProfile.relationshipManager ?? 80}%` }}
                           />
                         </div>
-                        <span className="text-[9px] text-muted-foreground block mt-1 uppercase font-bold">
-                          Técnico
+                        <span className="text-[9px] text-muted-foreground block mt-1 uppercase font-bold truncate" title={currentClub?.coachName ? `${currentClub.coachName} · OVR ${currentClub.coachRating ?? '—'}${currentClub.coachStyle ? ` · ${currentClub.coachStyle}` : ''}${coachSignatureLabel(currentClub.coachName, currentClub.coachRating, currentClub.coachStyle) ? ` · ${coachSignatureLabel(currentClub.coachName, currentClub.coachRating, currentClub.coachStyle)}` : ''}` : 'Técnico'}>
+                          {currentClub?.coachName ? `${currentClub.coachName.split(' ').slice(-1)[0]} · ${currentClub.coachRating ?? ''}` : 'Técnico'}
                         </span>
                       </div>
 

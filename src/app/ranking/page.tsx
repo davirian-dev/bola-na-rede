@@ -10,6 +10,7 @@ import { Division } from '@/types/game';
 import { DIVISION_TABS, DIVISION_LABEL, normalizeSearch } from '@/data/divisionTabs';
 import { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS } from '@/data/realWorldSeed';
 import { legendAttributes, legendSignatureLabel } from '@/engine/starPower';
+import { coachSignatureLabel } from '@/engine/coachImpact';
 import type { Position } from '@/types/game';
 import { 
   Trophy, 
@@ -798,7 +799,7 @@ export default function RankingPage() {
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {[...REAL_COACHES, ...REAL_COACH_LEGENDS].map(([name, team, formation, style, rating]) => (
                 <div key={name} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-secondary/60 border border-border">
-                  <div><div className="text-sm font-bold">{name}</div><div className="text-[11px] text-muted-foreground">{team} · {formation} · {style}</div></div>
+                  <div><div className="text-sm font-bold">{name}</div><div className="text-[11px] text-muted-foreground">{team} · {formation} · {style}</div>{coachSignatureLabel(name, rating, style) && <div className="text-[11px] font-bold text-amber-400">{coachSignatureLabel(name, rating, style)}</div>}</div>
                   <span className="text-emerald-400 font-black">{rating}</span>
                 </div>
               ))}
