@@ -1702,6 +1702,23 @@ export const useGameStore = create<GameStore>()(
         legendArchetype = 'neymar_joy'
       }) => {
         const state = get();
+        // Trava de faixa na porta da store: campo da tela sem clamp (ex.:
+        // camisa 1099 digitada) não pode virar dado da carreira.
+        age = Math.max(14, Math.min(45, Math.round(age) || 17));
+        height = Math.max(160, Math.min(205, Math.round(height) || 178));
+        weight = Math.max(55, Math.min(105, Math.round(weight) || 74));
+        jerseyNumber = Math.max(1, Math.min(99, Math.round(jerseyNumber) || 9));
+        specialties = [...new Set(specialties)].slice(0, 3);
+        // Pele: a cor do avatar manda no tom numérico (minigames leem o número).
+        const SKIN_HEX_TO_ID: Record<string, number> = {
+          '#fde5d2': 1, '#f5cba7': 2, '#c68b59': 3, '#9e673a': 4, '#6a3b1f': 5, '#3a1e12': 6,
+        };
+        if (avatar?.skinTone && SKIN_HEX_TO_ID[avatar.skinTone]) {
+          skinTone = SKIN_HEX_TO_ID[avatar.skinTone];
+        } else {
+          skinTone = Math.max(1, Math.min(6, Math.round(skinTone) || 3));
+        }
+        if (avatar) avatar = { ...avatar, jerseyNumber };
         // Carreira nova = mundo novo: sem elenco/orçamento/divisão herdados
         // da carreira anterior (só clube customizado de pack sobrevive).
         const availableClubs = freshWorldClubs(state.clubs);

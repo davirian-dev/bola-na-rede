@@ -765,6 +765,8 @@ export default function DashboardPage() {
                       className="relative group cursor-pointer shrink-0" 
                       onClick={() => setIsAvatarCreatorOpen(true)}
                       title="Clique para editar visual do atleta/treinador"
+                      role="button"
+                      aria-label="Editar visual do personagem"
                     >
                       <AvatarDisplay
                         preferChibi
@@ -773,9 +775,9 @@ export default function DashboardPage() {
                         size="md" 
                         className="ring-2 ring-emerald-500/50 hover:ring-emerald-400 transition-all rounded-full shadow-lg" 
                       />
-                      <div className="absolute inset-0 bg-black/50 rounded-full opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity text-[10px] font-black text-white">
+                      <span className="absolute -bottom-1 -right-1 bg-emerald-500 text-zinc-950 p-1 rounded-full shadow text-[10px]" aria-hidden>
                         ✏️
-                      </div>
+                      </span>
                     </div>
 
                     {mode === 'player' && playerProfile && (

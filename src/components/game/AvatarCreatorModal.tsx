@@ -2,7 +2,7 @@
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CharacterAvatar } from '@/types/game';
 import { AvatarDisplay } from './AvatarDisplay';
@@ -107,9 +107,13 @@ export function AvatarCreatorModal({
     };
   }, [isOpen]);
 
-  // Sincroniza quando initialAvatar ou isOpen mudar
+  // Sincroniza só na abertura: se o avatar do pai mudar com o modal aberto
+  // (store atualizando por trás), a edição em andamento NÃO pode ser apagada.
+  const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (!initialAvatar) return;
+    const justOpened = isOpen && !wasOpenRef.current;
+    wasOpenRef.current = isOpen;
+    if (!justOpened || !initialAvatar) return;
     const rafId = requestAnimationFrame(() => {
       setAvatar(initialAvatar);
     });
@@ -126,10 +130,15 @@ export function AvatarCreatorModal({
   const handleSave = () => {
     // Salva no Zustand
     if (mode === 'player' && playerProfile) {
+      // Pele numérica (minigames) e camisa acompanham o avatar editado:
+      // sem isso o boneco muda num lugar e fica velho no outro.
+      const skinId = SKIN_TONES.findIndex((t) => t.hex === avatar.skinTone) + 1;
       useGameStore.setState({
         playerProfile: {
           ...playerProfile,
           avatar,
+          ...(skinId > 0 ? { skinTone: skinId } : {}),
+          ...(avatar.jerseyNumber ? { jerseyNumber: Math.max(1, Math.min(99, avatar.jerseyNumber)) } : {}),
         },
       });
     } else if (managerProfile) {

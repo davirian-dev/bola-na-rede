@@ -175,10 +175,11 @@ export default function NewCareerPage() {
   const toggleSpecialty = (spec: PlayerSpecialty) => {
     if (selectedSpecialties.includes(spec)) {
       setSelectedSpecialties(selectedSpecialties.filter((s) => s !== spec));
+    } else if (selectedSpecialties.length < 3) {
+      setSelectedSpecialties([...selectedSpecialties, spec]);
     } else {
-      if (selectedSpecialties.length < 3) {
-        setSelectedSpecialties([...selectedSpecialties, spec]);
-      }
+      // Cheio: troca a mais antiga em vez de ignorar o clique em silêncio.
+      setSelectedSpecialties([...selectedSpecialties.slice(1), spec]);
     }
   };
 
@@ -1168,9 +1169,86 @@ export default function NewCareerPage() {
                           min={1}
                           max={99}
                           value={jerseyNumber}
-                          onChange={(e) => setJerseyNumber(Number(e.target.value))}
-                          className="w-full px-3.5 py-2 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                          onChange={(e) => setJerseyNumber(Math.max(0, Math.min(99, Number(e.target.value) || 0)))}
+                          onBlur={() => setJerseyNumber((n) => Math.max(1, Math.min(99, n || 10)))}
+                          disabled={autoJerseyNumber}
+                          className="w-full px-3.5 py-2 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
                         />
+                        <label className="mt-1.5 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground cursor-pointer">
+                          <input type="checkbox" checked={autoJerseyNumber}
+                            onChange={(e) => setAutoJerseyNumber(e.target.checked)}
+                            className="accent-emerald-500 cursor-pointer" />
+                          Automático pela posição
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Estilo, especialidades, duração e simulação (antes eram
+                      defaults invisíveis: goleiro nascia artilheiro) */}
+                  <div className="p-6 rounded-3xl bg-card border border-border space-y-4">
+                    <h3 className="font-display text-xl font-black text-foreground flex items-center gap-2">
+                      <Target className="w-5 h-5 text-emerald-500" />
+                      Estilo & Carreira
+                    </h3>
+                    <div>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase">Estilo de Jogo</label>
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                        {([
+                          { id: 'artilheiro', label: '🎯 Artilheiro' },
+                          { id: 'velocista', label: '⚡ Velocista' },
+                          { id: 'maestro', label: '🧠 Maestro' },
+                          { id: 'paredao', label: '🧱 Paredão' },
+                          { id: 'equilibrado', label: '⚖️ Equilibrado' },
+                        ] as { id: PlayerStyle; label: string }[]).map((st) => (
+                          <button key={st.id} type="button" onClick={() => setPlayerStyle(st.id)}
+                            className={`py-2 px-2 rounded-xl text-xs font-bold border transition-all cursor-pointer ${playerStyle === st.id ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400' : 'border-border bg-secondary text-muted-foreground'}`}>
+                            {st.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase">
+                        Especialidades (até 3) · {selectedSpecialties.length}/3
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {availableSpecialties.map((spec) => {
+                          const active = selectedSpecialties.includes(spec.id);
+                          return (
+                            <button key={spec.id} type="button" title={spec.desc} onClick={() => toggleSpecialty(spec.id)}
+                              className={`py-1.5 px-2.5 rounded-full text-xs font-bold border transition-all cursor-pointer ${active ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400' : 'border-border bg-secondary text-muted-foreground'}`}>
+                              {spec.icon} {spec.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase">Duração da Carreira</label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {([12, 16, 20] as CareerLength[]).map((y) => (
+                            <button key={y} type="button" onClick={() => setCareerLength(y)}
+                              className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${careerLength === y ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400' : 'border-border bg-secondary text-muted-foreground'}`}>
+                              {y} anos
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-muted-foreground mb-1.5 uppercase">Simulação de Partida</label>
+                        <div className="grid grid-cols-2 gap-1.5">
+                          {([
+                            { id: 'instant', label: '⚡ Rápida' },
+                            { id: 'detailed', label: '🎬 Detalhada' },
+                          ] as { id: MatchSimSystem; label: string }[]).map((m) => (
+                            <button key={m.id} type="button" onClick={() => setMatchSimSystem(m.id)}
+                              className={`py-2 rounded-xl text-xs font-bold border cursor-pointer ${matchSimSystem === m.id ? 'border-emerald-500 bg-emerald-500/15 text-emerald-400' : 'border-border bg-secondary text-muted-foreground'}`}>
+                              {m.label}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2153,7 +2231,11 @@ export default function NewCareerPage() {
         isOpen={isAvatarModalOpen}
         onClose={() => setIsAvatarModalOpen(false)}
         initialAvatar={avatar}
-        onSave={(newAvatar) => setAvatar(newAvatar)}
+        onSave={(newAvatar) => {
+          setAvatar(newAvatar);
+          const tone = SKIN_TONES.find((t) => t.color === newAvatar.skinTone);
+          if (tone) setSkinTone(tone.id);
+        }}
         characterName={chosenMode === 'player' ? (playerNickname || playerName || 'Craque') : (managerName || 'Treinador')}
         clubName={selectedClub?.name || 'Clube Profissional'}
         clubPrimaryColor={selectedClub?.primaryColor}
