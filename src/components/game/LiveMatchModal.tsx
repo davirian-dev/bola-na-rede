@@ -46,7 +46,7 @@ import PhaserPitchMinigame from '@/components/match/PhaserPitchMinigameLazy';
 import { TacticalBoardMinigame } from '@/components/manager/TacticalBoardMinigame';
 import { ManagerSpeechMinigame } from '@/components/manager/ManagerSpeechMinigame';
 import { ChibiCharacter, drawChibiSprite, useChibiPack } from '@/components/game/ChibiCharacter';
-import { chibiActionForMoment, chibiFrame } from '@/engine/chibiV4';
+import { chibiActionForMoment, chibiFacingForMoment, chibiFrame } from '@/engine/chibiV4';
 import { 
   Play, 
   Pause, 
@@ -184,7 +184,7 @@ export function LiveMatchModal({
 
   // Radar 2D de Campo em Canvas2D
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const chibiPack = useChibiPack();
+  const chibiPack = useChibiPack('goal');
   const ballPosRef = useRef({ x: 160, y: 75, targetX: 160, targetY: 75 });
   const [viewTab, setViewTab] = useState<'radar' | 'lineups'>('radar');
 
@@ -839,7 +839,7 @@ export function LiveMatchModal({
         ctx.stroke();
 
         if (isUserPlayer) {
-          if (chibiPack) drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, ...chibiFrame(performance.now(), {}, 1.3) });
+          if (chibiPack) drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, facing: 'goal', ...chibiFrame(performance.now(), {}, 1.3) });
           // Indicador Dourado do Atleta do Usuário
           ctx.fillStyle = '#facc15';
           ctx.beginPath();
@@ -880,7 +880,7 @@ export function LiveMatchModal({
         ctx.stroke();
 
         if (isUserPlayer) {
-          if (chibiPack) drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, flip: true, ...chibiFrame(performance.now(), {}, 1.3) });
+          if (chibiPack) drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, facing: 'goal', flip: true, ...chibiFrame(performance.now(), {}, 1.3) });
           ctx.fillStyle = '#facc15';
           ctx.beginPath();
           ctx.arc(px, py - 8, 2.5, 0, Math.PI * 2);
@@ -1507,6 +1507,7 @@ export function LiveMatchModal({
             {activeMoment !== 'none' && !['moment_play', 'continuity_play', 'swipe_play'].includes(activeMoment) && (
               <ChibiCharacter
                 action={chibiActionForMoment(activeMoment)}
+                facing={chibiFacingForMoment(activeMoment)}
                 className="pointer-events-none absolute bottom-1 left-1 z-20 h-24 w-12 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]"
                 label="Seu chibi no lance decisivo"
               />

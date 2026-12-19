@@ -223,6 +223,7 @@ export function NSSPassMinigame({
         label: safeTeammateName,
         labelColor: '#67e8f9',
         scale: 0.88,
+        facing: 'goal',
       });
 
       // Indicador de seta de corrida no atacante
@@ -241,6 +242,7 @@ export function NSSPassMinigame({
         label: 'VOCÊ',
         labelColor: '#6ee7b7',
         scale: 0.92,
+        facing: 'goal',
       });
 
       // 6. Linha de Mira

@@ -88,6 +88,8 @@ interface DrawPlayerOpts {
   detail: boolean;
   shadow: boolean;
   seedNum: number;
+  /** goal = costas pra câmera encarando o gol; camera = rosto (goleiro/defesa). */
+  facing?: 'camera' | 'goal';
 }
 
 /** Jogador animado por código: kit por cores/listras/iniciais, sem foto/escudo. */
@@ -151,9 +153,9 @@ function drawAnimatedPlayer(ctx: CanvasRenderingContext2D, x: number, y: number,
     for (let i = -1; i <= 1; i++) ctx.fillRect(i * 10 * s - 3 * s, -66 * s, 6 * s, 30 * s);
     ctx.restore();
     ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.font = `900 ${10 * s}px sans-serif`;
+    ctx.font = `900 ${(o.facing === 'goal' ? 15 : 10) * s}px sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(o.initials.slice(0, 3).toUpperCase(), 0, -46 * s);
+    ctx.fillText(o.facing === 'goal' ? '10' : o.initials.slice(0, 3).toUpperCase(), 0, -44 * s);
   }
   // Braços
   const armSwing = o.pose === 'run' ? Math.sin(o.phase) * 10 * s : o.pose === 'keeper' || o.pose === 'dive' ? 18 * s : 6 * s;
@@ -172,10 +174,12 @@ function drawAnimatedPlayer(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.fill();
   ctx.fillStyle = hair;
   ctx.beginPath();
-  ctx.arc(0, -79 * s, 10 * s, Math.PI, Math.PI * 2);
+  if (o.facing === 'goal') ctx.arc(0, -77 * s, 10.2 * s, Math.PI * 0.95, Math.PI * 2.05);
+  else ctx.arc(0, -79 * s, 10 * s, Math.PI, Math.PI * 2);
   ctx.fill();
+  if (o.facing === 'goal') { ctx.beginPath(); ctx.ellipse(0, -72 * s, 9.6 * s, 6.5 * s, 0, 0, Math.PI * 2); ctx.fill(); }
   if (o.detail && o.seedNum % 4 === 0) ctx.fillRect(-3 * s, -90 * s, 6 * s, 8 * s); // moicano
-  if (o.detail) {
+  if (o.detail && o.facing !== 'goal') {
     // Expressão: foco no lance, esforço no chute/mergulho, alegria no cabeceio.
     ctx.fillStyle = '#1c1410';
     for (const ex of [-3.5, 3.5]) { ctx.beginPath(); ctx.arc(ex * s, -75 * s, 1.3 * s, 0, Math.PI * 2); ctx.fill(); }
@@ -219,7 +223,7 @@ export function MomentPlayMinigame({
   const orderedTypes = <T extends { id: string }>(types: T[]): T[] =>
     [...types].sort((a, b) => Number(recommendedMoments.includes(b.id)) - Number(recommendedMoments.includes(a.id)));
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
-  const chibiPack = useChibiPack();
+  const chibiPack = useChibiPack('goal'); // cobrador encara o gol: pacote de costas
 
   const [playMode, setPlayMode] = useState<MomentPlayMode>(initialPlayMode);
   const [typeId, setTypeId] = useState<MomentTypeId>('colocado');
@@ -592,7 +596,7 @@ export function MomentPlayMinigame({
           ctx.ellipse(p.sx, p.sy + 3, 17, 6, 0, 0, Math.PI * 2);
           ctx.stroke();
           drawAnimatedPlayer(ctx, p.sx, p.sy, {
-            kit: homeColor, kitAlt: '#ffffff', initials: String(i + 2), scale: 0.52,
+            kit: homeColor, kitAlt: '#ffffff', initials: String(i + 2), scale: 0.52, facing: 'goal',
             phase: t * 8 + i * 2, pose: 'run', detail: preset.detail, shadow: preset.shadows, seedNum: i + 7,
           });
         });
@@ -618,11 +622,11 @@ export function MomentPlayMinigame({
         ctx.strokeStyle = '#18181b';
         ctx.stroke();
         const swipeChibi = chibiPack ? drawChibiSprite(ctx, chibiPack, {
-          x: bp.sx - 30, y: bp.sy + 10, height: 168,
-          ...chibiFrame(now, st.swipeActive ? {} : { balancing: true }, 1.4),
+          x: bp.sx - 30, y: bp.sy + 10, height: 168, facing: 'goal',
+          ...(st.swipeActive ? chibiFrame(now, {}, 1.4) : { action: 'respiracao' as const, index: Math.floor(now / 200) % 8 }),
         }) : false;
         if (!swipeChibi) drawAnimatedPlayer(ctx, bp.sx - 24, bp.sy + 8, {
-          kit: homeColor, kitAlt: '#ffffff', initials: playerInitials, scale: 0.72,
+          kit: homeColor, kitAlt: '#ffffff', initials: playerInitials, scale: 0.72, facing: 'goal',
           phase: t * 10, pose: st.swipeActive ? 'run' : 'idle', detail: preset.detail, shadow: preset.shadows, seedNum: initialsHash(playerInitials),
         });
         return;
@@ -665,7 +669,7 @@ export function MomentPlayMinigame({
         ctx.ellipse(rp.sx, rp.sy + 3, 20, 7, 0, 0, Math.PI * 2);
         ctx.stroke();
         drawAnimatedPlayer(ctx, rp.sx, rp.sy, {
-          kit: homeColor, kitAlt: '#ffffff', initials: 'ATA', scale: 0.78,
+          kit: homeColor, kitAlt: '#ffffff', initials: 'ATA', scale: 0.78, facing: 'goal',
           phase: t * 9, pose: 'run', detail: preset.detail, shadow: preset.shadows, seedNum: 5,
         });
         const dp = project((def.receiverX ?? 0) * 0.4, 0, distance * 0.55, distance);
@@ -751,12 +755,13 @@ export function MomentPlayMinigame({
         ? { celebrating: true }
         : st.phase === 'animating'
           ? (isShot ? { shooting: true } : { tricking: true })
-          : { balancing: true };
+          : null;
       const shooterChibi = chibiPack ? drawChibiSprite(ctx, chibiPack, {
-        x: W / 2 - 62, y: 394, height: 218, ...chibiFrame(now, chibiState, 1.2),
+        x: W / 2 - 62, y: 394, height: 218, facing: 'goal',
+        ...(chibiState ? chibiFrame(now, chibiState, 1.2) : { action: 'respiracao' as const, index: Math.floor(now / 200) % 8 }),
       }) : false;
       if (!shooterChibi) drawAnimatedPlayer(ctx, W / 2 - 34, 366, {
-        kit: homeColor, kitAlt: '#ffffff', initials: playerInitials, scale: 1.05,
+        kit: homeColor, kitAlt: '#ffffff', initials: playerInitials, scale: 1.05, facing: 'goal',
         phase: t * 9, pose, detail: preset.detail, shadow: preset.shadows, seedNum: initialsHash(playerInitials),
       });
     };

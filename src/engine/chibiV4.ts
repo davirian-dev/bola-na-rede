@@ -12,6 +12,21 @@ export const CHIBI_FOOT_Y = 643 / 768;
 export const CHIBI_HEAD_Y = 104 / 768;
 
 export type ChibiPack = '256' | '384';
+/** camera = rosto pra câmera (vitrine/altinha/goleiro); goal = costas pra câmera, encarando o gol no fundo. */
+export type ChibiFacing = 'camera' | 'goal';
+/** Ações renderizadas de costas (Blender, câmera atrás): corrida/truque/chute/respiração. */
+export const CHIBI_BACK_ACTIONS = ['corrida', 'truque', 'chute', 'respiracao'] as const;
+export function chibiBackAction(action: ChibiAction): ChibiAction {
+  return (CHIBI_BACK_ACTIONS as readonly string[]).includes(action) ? action : 'respiracao';
+}
+/** Modos freestyle em que o jogador avança pro gol no fundo da tela. */
+export function chibiFacingForFreestyle(mode: string): ChibiFacing {
+  return ['embaixadinha', 'altinha', 'equilibrio'].includes(mode) ? 'camera' : 'goal';
+}
+/** Lance da partida: cobrador/atacante encara o gol; goleiro/defesa encara a câmera. */
+export function chibiFacingForMoment(moment: string): ChibiFacing {
+  return moment.startsWith('defense') || moment.startsWith('goalkeeper') ? 'camera' : 'goal';
+}
 
 /** Qualidade resolvida -> pacote. Básico retorna null: zero download. */
 export function chibiPackForQuality(qualityId: string): ChibiPack | null {

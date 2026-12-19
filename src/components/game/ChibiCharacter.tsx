@@ -12,8 +12,10 @@ import {
   type ChibiAction,
   type ChibiPack,
   type ChibiState,
+  chibiBackAction,
   chibiFrame,
   chibiPackForQuality,
+  type ChibiFacing,
   chibiPose,
   chibiPreviewFrame,
 } from '@/engine/chibiV4';
@@ -23,24 +25,30 @@ const chibiData = new Map<string, string>();
 const chibiPacksLoading = new Set<ChibiPack>();
 const chibiListeners = new Set<() => void>();
 
-export function ensureChibiAssets(pack: ChibiPack) {
-  if (typeof window === 'undefined' || chibiPacksLoading.has(pack)) return;
-  chibiPacksLoading.add(pack);
-  const load = pack === '256' ? import('@/engine/chibiAssets256') : import('@/engine/chibiAssets384');
+const facingKey = (pack: ChibiPack, facing: ChibiFacing) => (facing === 'goal' ? `${pack}-costas` : pack);
+
+export function ensureChibiAssets(pack: ChibiPack, facing: ChibiFacing = 'camera') {
+  const key = facingKey(pack, facing);
+  if (typeof window === 'undefined' || chibiPacksLoading.has(key as ChibiPack)) return;
+  chibiPacksLoading.add(key as ChibiPack);
+  const load = facing === 'goal'
+    ? (pack === '256' ? import('@/engine/chibiBackAssets256') : import('@/engine/chibiBackAssets384'))
+    : (pack === '256' ? import('@/engine/chibiAssets256') : import('@/engine/chibiAssets384'));
   load.then(({ CHIBI_FRAMES }) => {
-    for (const [key, uri] of Object.entries(CHIBI_FRAMES)) {
-      chibiData.set(`${pack}/${key}`, uri);
+    for (const [frameKey, uri] of Object.entries(CHIBI_FRAMES)) {
+      chibiData.set(`${key}/${frameKey}`, uri);
       const img = new Image();
       img.src = uri;
-      chibiImages.set(`${pack}/${key}`, img);
+      chibiImages.set(`${key}/${frameKey}`, img);
     }
     chibiListeners.forEach((fn) => fn());
-  }).catch(() => { chibiPacksLoading.delete(pack); });
+  }).catch(() => { chibiPacksLoading.delete(key as ChibiPack); });
 }
 
-export function chibiImage(pack: ChibiPack, action: ChibiAction, index: number): HTMLImageElement | null {
-  ensureChibiAssets(pack);
-  const img = chibiImages.get(`${pack}/${action}_${index}`);
+export function chibiImage(pack: ChibiPack, action: ChibiAction, index: number, facing: ChibiFacing = 'camera'): HTMLImageElement | null {
+  ensureChibiAssets(pack, facing);
+  const shown = facing === 'goal' ? chibiBackAction(action) : action;
+  const img = chibiImages.get(`${facingKey(pack, facing)}/${shown}_${index}`);
   return img && img.complete && img.naturalWidth > 0 ? img : null;
 }
 
@@ -56,7 +64,7 @@ export function chibiStyleEnabled(): boolean {
 }
 
 /** Pacote pela qualidade salva; Básico (ou estilo não-chibi) = null, zero download. */
-export function useChibiPack(): ChibiPack | null {
+export function useChibiPack(facing: ChibiFacing = 'camera'): ChibiPack | null {
   const qualitySetting = useGameStore((s) => s.graphicsQuality ?? 'auto');
   const pack = useSyncExternalStore(
     () => () => undefined,
@@ -73,7 +81,7 @@ export function useChibiPack(): ChibiPack | null {
     },
     () => null,
   );
-  useEffect(() => { if (pack) ensureChibiAssets(pack); }, [pack]);
+  useEffect(() => { if (pack) ensureChibiAssets(pack, facing); }, [pack, facing]);
   return pack;
 }
 
@@ -86,6 +94,8 @@ export interface DrawChibiOpts {
   action: ChibiAction;
   index: number;
   flip?: boolean;
+  /** goal = costas pra câmera encarando o gol (pacote de costas). */
+  facing?: ChibiFacing;
   alpha?: number;
   /** Amplificação procedural da pose (silhueta distinta por ação). */
   pose?: boolean;
@@ -96,7 +106,7 @@ export interface DrawChibiOpts {
 
 /** Desenha o chibi no canvas; false se o pacote ainda não chegou (fallback em código). */
 export function drawChibiSprite(ctx: CanvasRenderingContext2D, pack: ChibiPack, o: DrawChibiOpts): boolean {
-  const img = chibiImage(pack, o.action, o.index);
+  const img = chibiImage(pack, o.action, o.index, o.facing ?? 'camera');
   if (!img) return false;
   const w = o.height / 2;
   const pose = o.pose === false ? { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 } : chibiPose(o.action, o.index);
@@ -121,6 +131,8 @@ interface ChibiCharacterProps {
   label?: string;
   /** Mostrado no Básico, em outro estilo ou enquanto o pacote baixa. */
   fallback?: React.ReactNode;
+  /** goal = de costas encarando o gol; camera = rosto pra câmera (padrão). */
+  facing?: ChibiFacing;
 }
 
 /** Chibi animado em DOM (dashboard, Arena, jornada, casa, partida...). */
@@ -131,8 +143,9 @@ export function ChibiCharacter({
   className = '',
   label = 'Personagem chibi 3D',
   fallback = null,
+  facing = 'camera',
 }: ChibiCharacterProps) {
-  const pack = useChibiPack();
+  const pack = useChibiPack(facing);
   const [, setLoadedTick] = useState(0);
   const [frame, setFrame] = useState<{ action: ChibiAction; index: number }>({ action, index: 0 });
 
@@ -171,7 +184,8 @@ export function ChibiCharacter({
 
   if (!pack) return <>{fallback}</>;
   const shownFrame = animated ? frame : (state ? chibiFrame(0, state) : { action, index: 0 });
-  const src = chibiData.get(`${pack}/${shownFrame.action}_${shownFrame.index}`);
+  const shownAction = facing === 'goal' ? chibiBackAction(shownFrame.action) : shownFrame.action;
+  const src = chibiData.get(`${facingKey(pack, facing)}/${shownAction}_${shownFrame.index}`);
   if (!src) return <>{fallback}</>;
   const pose = chibiPose(shownFrame.action, shownFrame.index);
   return (

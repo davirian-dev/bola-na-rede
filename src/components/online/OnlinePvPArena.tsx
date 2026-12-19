@@ -506,7 +506,7 @@ export function OnlinePvPArena() {
           {/* TURNO 1: VOCÊ CHUTA (Minijogo com Ponto de Impacto na Bola) */}
           {turn === 'user_shooting' && (
             <div className="relative">
-              <ChibiCharacter action="chute" className="pointer-events-none absolute bottom-1 left-1 z-20 h-28 w-14 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]" label="Seu chibi cobrando o pênalti" />
+              <ChibiCharacter action="chute" facing="goal" className="pointer-events-none absolute bottom-1 left-1 z-20 h-28 w-14 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]" label="Seu chibi de costas cobrando o pênalti" />
               <NSSPenaltyMinigame
               mode="match_clutch"
               matchInfo={{

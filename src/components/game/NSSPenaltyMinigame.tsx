@@ -331,6 +331,7 @@ export function NSSPenaltyMinigame({
         jerseyColor: '#10b981',
         shortsColor: '#0f172a',
         scale: 1.05,
+        facing: 'goal',
       });
 
       // 4. Linha de Mira do Chute (Se o jogador estiver mirando)

@@ -277,6 +277,7 @@ export function NSSFreeKickMinigame({
         label: 'VOCÊ',
         labelColor: '#6ee7b7',
         scale: 1.08,
+        facing: 'goal',
       });
 
       // Mira com prévia da curva

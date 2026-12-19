@@ -11,6 +11,8 @@ export interface DrawPlayerOptions {
   scale?: number;
   divingTilt?: number; // radianos para animação de salto/pulo
   sliding?: boolean;
+  /** goal = costas pra câmera encarando o gol no fundo; camera = rosto (goleiro/defesa). */
+  facing?: 'camera' | 'goal';
 }
 
 /**
@@ -101,6 +103,7 @@ export function drawCartoonPlayer(
     scale = 1,
     divingTilt = 0,
     sliding = false,
+    facing = 'camera',
   } = opts;
 
   ctx.save();
@@ -130,9 +133,16 @@ export function drawCartoonPlayer(
   ctx.roundRect(-10, -8, 20, 14, 4);
   ctx.fill();
 
-  // Faixa vertical na camisa
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
-  ctx.fillRect(-2.5, -8, 5, 14);
+  if (facing === 'goal') {
+    // Número nas costas (sem faixa frontal)
+    ctx.fillStyle = 'rgba(255,255,255,0.95)';
+    ctx.font = '900 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('10', 0, 3);
+  } else {
+    // Faixa vertical na camisa
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.fillRect(-2.5, -8, 5, 14);
+  }
 
   // Braços / Luvas
   ctx.fillStyle = gloveColor || skinColor;
@@ -149,10 +159,11 @@ export function drawCartoonPlayer(
   ctx.arc(0, -13, 6.2, 0, Math.PI * 2);
   ctx.fill();
 
-  // Cabelo
+  // Cabelo (de costas cobre a nuca inteira, sem rosto)
   ctx.fillStyle = hairColor;
   ctx.beginPath();
-  ctx.ellipse(0, -17, 5.8, 2.5, 0, 0, Math.PI * 2);
+  if (facing === 'goal') ctx.ellipse(0, -14.5, 6.1, 5.2, 0, 0, Math.PI * 2);
+  else ctx.ellipse(0, -17, 5.8, 2.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();

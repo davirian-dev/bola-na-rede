@@ -175,6 +175,7 @@ export function NSSDefenseMinigame({
         label: 'VOCÊ',
         labelColor: '#7dd3fc',
         scale: 1.1,
+        facing: 'goal',
         sliding: s.state === 'success' || s.state === 'foul',
       });
 

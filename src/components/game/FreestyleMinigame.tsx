@@ -23,7 +23,7 @@ import { QUALITY_OPTIONS, resolveQuality } from '@/engine/momentPhysics';
 import { longShadow, parallaxOffset, particleBudget, texturePoints } from '@/engine/visualV2';
 import { V3_FRAME_H, V3_FRAME_W, V3_FOOT_Y, atlasFrameV3, ballLiftV3, beardAssetKey, footAnchor, hairAssetKey, hexToRgb, recolorMap, spriteScale } from '@/engine/visualV3';
 import PaperDoll from '@/components/game/PaperDoll';
-import { chibiFrame, chibiPackForQuality } from '@/engine/chibiV4';
+import { chibiFacingForFreestyle, chibiFrame, chibiPackForQuality } from '@/engine/chibiV4';
 import { ChibiCharacter, chibiImage, drawChibiSprite, ensureChibiAssets } from '@/components/game/ChibiCharacter';
 import { EquilibrioState, equilibrioVerdict, equilibrioZone, gearForShells, newEquilibrio, startPose, stepEquilibrio } from '@/engine/equilibrio';
 import { ensureEtapaBTextures, etapaBGroundTexture } from '@/lib/etapaBTextures';
@@ -112,8 +112,8 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       devicePixelRatio: window.devicePixelRatio, screenWidth: window.innerWidth,
     });
     const pack = chibiPackForQuality(q.id);
-    if (pack) ensureChibiAssets(pack);
-  }, [qualitySetting, visualStyle]);
+    if (pack) ensureChibiAssets(pack, chibiFacingForFreestyle(mode));
+  }, [qualitySetting, visualStyle, mode]);
   const paused = showTutorial || panel !== 'none' || showBook || showCelebrations;
   const pausedRef = useRef(paused);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
@@ -1011,7 +1011,7 @@ function drawScene(
   }
   // X1/X2: defensor(es), goleiro e parceiro (diversidade de tons/cabelos)
   if (mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') {
-    const drawActor = (ax: number, az: number, color: string, label: string, idx: number) => {
+    const drawActor = (ax: number, az: number, color: string, label: string, idx: number, back = false) => {
       const pr = project(ax, az); const sc = Math.max(0.35, pr.scale);
       const look = playerLook(seed, idx);
       ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.beginPath(); ctx.ellipse(pr.px, pr.py + 4, 22 * sc, 5 * sc, 0, 0, Math.PI * 2); ctx.fill();
@@ -1020,7 +1020,7 @@ function drawScene(
       ctx.moveTo(pr.px + 6 * sc, pr.py - 24 * sc); ctx.lineTo(pr.px + 12 * sc, pr.py); ctx.stroke();
       ctx.fillStyle = color; ctx.fillRect(pr.px - 17 * sc, pr.py - 58 * sc, 34 * sc, 36 * sc);
       ctx.fillStyle = look.skin; ctx.beginPath(); ctx.arc(pr.px, pr.py - 68 * sc, 11 * sc, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = look.hair; ctx.beginPath(); ctx.arc(pr.px, pr.py - 74 * sc, 11 * sc, Math.PI, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = look.hair; ctx.beginPath(); if (back) ctx.arc(pr.px, pr.py - 70 * sc, 11 * sc, 0, Math.PI * 2); else ctx.arc(pr.px, pr.py - 74 * sc, 11 * sc, Math.PI, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff'; ctx.font = `900 ${Math.max(8, 15 * sc)}px sans-serif`; ctx.textAlign = 'center';
       ctx.fillText(label, pr.px, pr.py - 34 * sc);
     };
@@ -1028,7 +1028,7 @@ function drawScene(
     drawActor(g.defenderX ?? 0.3, Math.min(0.92, g.z + 0.22), '#dc2626', 'X', 6);
     if (mode === 'x2' || mode === 'rua') {
       drawActor(g.defender2X ?? -0.4, Math.min(0.92, g.z + 0.34), '#991b1b', 'X', 7);
-      drawActor(Math.max(-1, Math.min(1, -g.x * 0.8)), Math.max(0, g.z - 0.04), '#16a34a', '9', 8);
+      drawActor(Math.max(-1, Math.min(1, -g.x * 0.8)), Math.max(0, g.z - 0.04), '#16a34a', '9', 8, true);
     }
   }
   // Jogador (costas) + bola
@@ -1053,18 +1053,19 @@ function drawScene(
     const cf = chibiFrame(now, { celebrating, tricking: (tricking || now < g.trickUntil + 400) && !balancing, balancing, shooting }, speedFactor);
     const scale = spriteScale(custom);
     const dh = 308 * scale.y;
-    if (pack && chibiImage(pack, cf.action, cf.index)) {
+    const facing = chibiFacingForFreestyle(mode);
+    if (pack && chibiImage(pack, cf.action, cf.index, facing)) {
       const shadow = longShadow(dh, qualityId);
       ctx.fillStyle = `rgba(60,30,5,${shadow.alpha})`;
       ctx.beginPath(); ctx.ellipse(px + shadow.dx * 0.45, py + 37, dh / 2 * scale.x * 0.42, 8, -0.12, 0, Math.PI * 2); ctx.fill();
     }
     spriteDrawn = pack ? drawChibiSprite(ctx, pack, {
-      x: px, y: py + 36, height: dh, ...cf,
+      x: px, y: py + 36, height: dh, facing, ...cf,
       scaleX: scale.x, rot: balancing && eq ? eq.angle * 0.34 : 0,
     }) : false;
     if (spriteDrawn) ballAnchor = { x: px + 26, y: py + 30 };
   }
-  if (!spriteDrawn && (qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
+  if (!spriteDrawn && chibiFacingForFreestyle(mode) === 'camera' && (qualityId === 'ultra' || qualityId === 'alto') && typeof window !== 'undefined') {
     const frame = atlasFrameV3(now, { celebrating, tricking: tricking && !balancing, balancing }, speedFactor);
     const scale = spriteScale(custom);
     const dw = (visualStyle === '3d' && qualityId === 'ultra' ? 132 : 118) * scale.x;
@@ -1132,8 +1133,8 @@ function drawScene(
   ctx.fillText(initials, px + 4, py - 52 + bob); }
   if (!spriteDrawn) {
     ctx.fillStyle = custom.skin; ctx.beginPath(); ctx.arc(px, py - 58 + bob, 15, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = custom.hairStyle === 'platinado' ? '#e8c97a' : custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
-    if (custom.beardStyle !== 'sem') { ctx.fillStyle = custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 50 + bob, 11, 0.15 * Math.PI, 0.85 * Math.PI); ctx.fill(); }
+    ctx.fillStyle = custom.hairStyle === 'platinado' ? '#e8c97a' : custom.hairColor; ctx.beginPath(); if (chibiFacingForFreestyle(mode) === 'goal') ctx.arc(px, py - 60 + bob, 15, 0, Math.PI * 2); else ctx.arc(px, py - 66 + bob, 15, Math.PI, Math.PI * 2); ctx.fill();
+    if (chibiFacingForFreestyle(mode) === 'camera' && custom.beardStyle !== 'sem') { ctx.fillStyle = custom.hairColor; ctx.beginPath(); ctx.arc(px, py - 50 + bob, 11, 0.15 * Math.PI, 0.85 * Math.PI); ctx.fill(); }
     // Braços balançando na corrida
     const swing = Math.sin(now / 130) * 10;
     ctx.strokeStyle = homeColor; ctx.lineWidth = 9; ctx.lineCap = 'round';

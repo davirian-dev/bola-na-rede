@@ -273,6 +273,7 @@ export function NSSLongShotMinigame({
         label: 'VOCÊ',
         labelColor: '#6ee7b7',
         scale: 1.05,
+        facing: 'goal',
       });
 
       // Mira & prévia de curva

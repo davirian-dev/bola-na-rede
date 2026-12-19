@@ -250,6 +250,7 @@ export function NSSInsideBoxMinigame({
         label: 'VOCÊ',
         labelColor: '#6ee7b7',
         scale: 1.1,
+        facing: 'goal',
       });
 
       // Bola com altura e rastro

@@ -270,6 +270,7 @@ export function NSSHeaderMinigame({
         label: 'VOCÊ',
         labelColor: '#6ee7b7',
         scale: 1.12,
+        facing: 'goal',
       });
 
       // Bola com elevação

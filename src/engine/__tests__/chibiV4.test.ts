@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CHIBI_ACTIONS, chibiActionForMoment, chibiFrame, chibiFramePath, chibiPackForQuality, chibiPreviewFrame } from '../chibiV4';
+import { CHIBI_ACTIONS, CHIBI_BACK_ACTIONS, chibiActionForMoment, chibiBackAction, chibiFacingForFreestyle, chibiFacingForMoment, chibiFrame, chibiFramePath, chibiPackForQuality, chibiPreviewFrame } from '../chibiV4';
+import { readFileSync } from 'node:fs';
 
 describe('chibi v4 — pacote por qualidade', () => {
   it('Básico não baixa nada; Equilibrado 256; Alto/Ultra 384', () => {
@@ -56,5 +57,32 @@ describe('chibi em todos os modos', () => {
     expect(chibiActionForMoment('goalkeeper_shot')).toBe('equilibrio');
     expect(chibiActionForMoment('defense_tackle')).toBe('equilibrio');
     expect(chibiActionForMoment('rpg_decision')).toBe('respiracao');
+  });
+});
+
+describe('orientação — costas pra câmera encarando o gol', () => {
+  it('modos que avançam pro gol usam costas; vitrine/altinha usa rosto', () => {
+    for (const m of ['circuito', 'batalha', 'x1', 'x2', 'rua', 'torneio', 'panna']) expect(chibiFacingForFreestyle(m)).toBe('goal');
+    for (const m of ['embaixadinha', 'altinha', 'equilibrio']) expect(chibiFacingForFreestyle(m)).toBe('camera');
+  });
+  it('cobrador encara o gol; goleiro/defesa encara a câmera', () => {
+    expect(chibiFacingForMoment('penalty_minigame')).toBe('goal');
+    expect(chibiFacingForMoment('free_kick_minigame')).toBe('goal');
+    expect(chibiFacingForMoment('goalkeeper_shot')).toBe('camera');
+    expect(chibiFacingForMoment('defense_tackle')).toBe('camera');
+  });
+  it('pacote de costas tem corrida/truque/chute/respiração; resto cai em respiração', () => {
+    expect([...CHIBI_BACK_ACTIONS]).toEqual(['corrida', 'truque', 'chute', 'respiracao']);
+    expect(chibiBackAction('chute')).toBe('chute');
+    expect(chibiBackAction('comemoracao')).toBe('respiracao');
+    expect(chibiBackAction('equilibrio')).toBe('respiracao');
+  });
+  it('primeiro lance desenha o cobrador de costas (não volta o frontal)', () => {
+    const moment = readFileSync('src/components/game/MomentPlayMinigame.tsx', 'utf8');
+    expect(moment).toContain("useChibiPack('goal')");
+    expect(moment).toContain("facing: 'goal'");
+    expect(moment).not.toContain("{ balancing: true }");
+    const arena = readFileSync('src/components/online/OnlinePvPArena.tsx', 'utf8');
+    expect(arena).toContain('facing="goal"');
   });
 });
