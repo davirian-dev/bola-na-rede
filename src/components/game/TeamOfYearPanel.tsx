@@ -8,7 +8,12 @@ import { useMemo, useState } from 'react';
 import { Share2, Trophy } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import {
+  AWARD_HIERARCHY,
+  bestOfYearOverall,
+  buildLeagueTeamOfYear,
+  buildTeamOfMonth,
   buildTeamOfYear,
+  monthOfWeek,
   seasonPlayerLines,
   statRanking,
   STAT_RANKINGS,
@@ -16,6 +21,8 @@ import {
   teamOfYearShareText,
   TeamOfYear,
 } from '@/engine/teamOfYear';
+import { DIVISION_TABS, DIVISION_LABEL } from '@/data/divisionTabs';
+import type { Division } from '@/types/game';
 import { shareResultText } from '@/lib/shareResult';
 import { QUICK_PLAY_URL } from '@/lib/quickStart';
 
@@ -27,9 +34,12 @@ export default function TeamOfYearPanel() {
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);
   const seasonAwardsHistory = useGameStore((s) => s.seasonAwardsHistory);
+  const currentWeek = useGameStore((s) => s.currentWeek);
 
   const [statKey, setStatKey] = useState<StatRankingKey>('goals');
   const [historyYear, setHistoryYear] = useState<number | null>(null);
+  const [scope, setScope] = useState<'mundial' | 'mes' | 'liga'>('mundial');
+  const [leagueDivision, setLeagueDivision] = useState<Division>('A');
 
   const stateLike = useMemo(
     () => ({ mode, seasonYear, clubs, allFixtures, playerProfile, managerProfile } as never),
@@ -47,9 +57,15 @@ export default function TeamOfYearPanel() {
       .filter((t): t is TeamOfYear => !!t),
     [seasonAwardsHistory],
   );
-  const shown = historyYear !== null
+  const scoped = useMemo(() => {
+    if (scope === 'mes') return buildTeamOfMonth(stateLike, currentWeek);
+    if (scope === 'liga') return buildLeagueTeamOfYear(stateLike, leagueDivision);
+    return current;
+  }, [scope, stateLike, currentWeek, leagueDivision, current]);
+  const shown = historyYear !== null && scope === 'mundial'
     ? history.find((t) => t.year === historyYear) || current
-    : current;
+    : scoped;
+  const bestOverall = useMemo(() => bestOfYearOverall(lines, 5), [lines]);
   const ranking = useMemo(() => statRanking(lines, statKey, 10), [lines, statKey]);
 
   const share = async () => {
@@ -65,12 +81,12 @@ export default function TeamOfYearPanel() {
         <div>
           <h2 className="font-display text-xl font-black flex items-center gap-2">
             <Trophy className="w-5 h-5 text-amber-500" />
-            Time do Ano {shown.year}
-            <span className="text-xs font-bold text-muted-foreground">{shown.formation}</span>
+            {scope === 'mundial' ? `Time do Ano ${shown.year}` : shown.scopeLabel}
+            <span className="text-xs font-bold text-muted-foreground">{shown.formation} · peso {shown.weight?.toFixed(2)}</span>
           </h2>
           <p className="text-xs text-muted-foreground mt-1">
-            Os 11 melhores por posição pelo desempenho da temporada
-            {historyYear === null ? ' até agora' : ''}.
+            Os 11 melhores por posição — nota de cada jogo ponderada pelo peso da competição
+            {scope === 'liga' ? ` (${DIVISION_LABEL[leagueDivision]}, peso menor que o mundial)` : scope === 'mes' ? ` (${monthOfWeek(currentWeek).label})` : ' até agora'}.
             {shown.userInXi && ' ⭐ Você está no time!'}
             {shown.userInBench && ' Você está no banco do Time do Ano.'}
           </p>
@@ -95,6 +111,54 @@ export default function TeamOfYearPanel() {
           >
             <Share2 className="w-4 h-4" /> Compartilhar
           </button>
+        </div>
+      </div>
+
+      {/* Escopo + hierarquia de prêmios */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap gap-1.5">
+          {([['mundial', '🌍 Ano (mundial)'], ['mes', '📅 Mês'], ['liga', '🏟️ Liga']] as const).map(([key, label]) => (
+            <button
+              key={key}
+              onClick={() => setScope(key)}
+              className={`min-h-11 px-3.5 rounded-xl text-xs font-bold cursor-pointer ${scope === key ? 'bg-amber-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground'}`}
+            >
+              {label}
+            </button>
+          ))}
+          {scope === 'liga' && (
+            <select
+              aria-label="Liga do Time do Ano"
+              value={leagueDivision}
+              onChange={(e) => setLeagueDivision(e.target.value as Division)}
+              className="min-h-11 rounded-xl border border-border bg-secondary px-3 text-sm font-bold"
+            >
+              {DIVISION_TABS.filter((t) => t.id !== 'SELECOES').map((t) => (
+                <option key={t.id} value={t.id}>{t.label}</option>
+              ))}
+            </select>
+          )}
+        </div>
+        <ol className="flex gap-1.5 overflow-x-auto pb-1 -mx-1 px-1" aria-label="Hierarquia de prêmios">
+          {AWARD_HIERARCHY.map((tier) => (
+            <li key={tier.tier} className="shrink-0 rounded-xl border border-border bg-secondary/50 px-2.5 py-1.5 text-[10px] font-bold" title={tier.examples}>
+              {tier.tier}. {tier.label} <span className="text-amber-500">×{tier.weight.toFixed(2)}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="rounded-2xl border border-border overflow-hidden">
+          <h3 className="px-3 py-2 bg-secondary/70 text-xs font-black uppercase tracking-wider">⭐ Melhores do ano (geral)</h3>
+          <ol className="divide-y divide-border">
+            {bestOverall.map((line, i) => (
+              <li key={line.playerId} className={`flex items-center justify-between gap-2 px-3 py-2 text-sm ${line.isUser ? 'bg-amber-500/10 font-black' : ''}`}>
+                <span className="truncate">{i + 1}. {line.isUser ? '⭐ ' : ''}{line.name}
+                  <span className="text-muted-foreground text-xs font-bold"> · {line.position} · {line.clubShortName}</span>
+                </span>
+                <span className="text-xs font-black shrink-0">nota {line.weightedRating.toFixed(2)} · {line.score} pts</span>
+              </li>
+            ))}
+            {bestOverall.length === 0 && <li className="p-3 text-sm text-muted-foreground">Joga a temporada que o ranking enche.</li>}
+          </ol>
         </div>
       </div>
 

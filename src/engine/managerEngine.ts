@@ -20,30 +20,51 @@ import { coachImpact } from './coachImpact';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-/** 11 titulares de verdade: lineup escolhido, sem lesionado/suspenso. */
+/** Formação padrão dos titulares: melhor de cada posição (4-3-3). */
+export const STARTER_FORMATION = ['GOL','LD','ZAG','ZAG','LE','VOL','MC','MEI','PD','ATA','PE'] as const;
+
+const POSITION_GROUP: Record<string, string[]> = {
+  GOL: ['GOL'],
+  LD: ['LD','LE','ZAG','VOL'], LE: ['LE','LD','ZAG','VOL'],
+  ZAG: ['ZAG','VOL','LD','LE'],
+  VOL: ['VOL','MC','ZAG'], MC: ['MC','VOL','MEI'], MEI: ['MEI','MC','PD','PE'],
+  PD: ['PD','PE','ATA','MEI'], PE: ['PE','PD','ATA','MEI'], ATA: ['ATA','PD','PE','MEI'],
+};
+
+/**
+ * 11 titulares de verdade, por posição: seleção/clube entra com o melhor
+ * goleiro, zaga, laterais, meio e ataque que tem — nunca 5 atacantes e
+ * nenhum zagueiro só porque o OVR deles é maior. Lineup escolhido pelo
+ * treinador (11 válidos com goleiro) é respeitado; lesionado/suspenso sai
+ * e o reserva da posição entra.
+ */
 export function selectLineup(club: Club, isYouth = false): Player[] {
   const roster = (isYouth ? club.youthRoster : club.roster) || [];
   const available = roster.filter((p) => !p.isInjured && !p.isSuspended && !(p.injuryWeeks && p.injuryWeeks > 0));
   const pool = available.length >= 11 ? available : roster;
   const byId = new Map(pool.map((p) => [p.id, p]));
-  const chosen: Player[] = [];
-  for (const id of club.lineup || []) {
-    const p = byId.get(id);
-    if (p && !chosen.some((q) => q.id === p.id)) chosen.push(p);
-    if (chosen.length >= 11) break;
+
+  const chosenLineup = (club.lineup || [])
+    .map((id) => byId.get(id))
+    .filter((p): p is Player => !!p)
+    .filter((p, i, arr) => arr.findIndex((q) => q.id === p.id) === i);
+  if (chosenLineup.length >= 11 && chosenLineup.slice(0, 11).some((p) => p.position === 'GOL')) {
+    return chosenLineup.slice(0, 11);
   }
-  if (chosen.length < 11) {
-    // Completa com os melhores disponíveis fora da escalação (1 goleiro).
-    const rest = pool
-      .filter((p) => !chosen.some((q) => q.id === p.id))
-      .sort((a, b) => b.overall - a.overall);
-    if (!chosen.some((p) => p.position === 'GOL')) {
-      const gk = rest.find((p) => p.position === 'GOL');
-      if (gk) chosen.push(gk);
-    }
-    for (const p of rest) {
-      if (chosen.length >= 11) break;
-      if (!chosen.some((q) => q.id === p.id)) chosen.push(p);
+
+  const sorted = [...pool].sort((a, b) => b.overall - a.overall);
+  const chosen: Player[] = [];
+  const used = new Set<string>();
+  // Titulares nomeados no lineup parcial têm prioridade na posição deles.
+  for (const slot of STARTER_FORMATION) {
+    const named = chosenLineup.find((p) => p.position === slot && !used.has(p.id));
+    const pick = named
+      || sorted.find((p) => p.position === slot && !used.has(p.id))
+      || (POSITION_GROUP[slot] || []).map((pos) => sorted.find((p) => p.position === pos && !used.has(p.id))).find(Boolean)
+      || sorted.find((p) => !used.has(p.id) && (slot === 'GOL' ? p.position === 'GOL' : p.position !== 'GOL'));
+    if (pick) {
+      chosen.push(pick);
+      used.add(pick.id);
     }
   }
   return chosen.slice(0, 11);

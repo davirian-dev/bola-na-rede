@@ -4,7 +4,8 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React from 'react';
 import { useGameStore } from '@/store/gameStore';
-import { evaluateCallUp, nextNationalFixture } from '@/engine/nationalTeam';
+import { BRAZIL_NATIONAL_TEAM_ID, evaluateCallUp, nextNationalFixture } from '@/engine/nationalTeam';
+import { nationalTeamRanking } from '@/engine/clubPowerRanking';
 import {
   Sparkles,
   X,
@@ -39,7 +40,11 @@ export function NationalTeamModal({ isOpen, onClose, tier }: NationalTeamModalPr
     : (managerProfile?.name || 'Professor');
 
   const isSub20 = tier === 'sub_20';
-  const evaluation = playerProfile ? evaluateCallUp(playerProfile) : undefined;
+  const selecoesRanking = nationalTeamRanking({ clubs, allFixtures, leagues: {} } as never);
+  const brazilRank = selecoesRanking.findIndex((r) => r.clubId === BRAZIL_NATIONAL_TEAM_ID) + 1;
+  const evaluation = playerProfile
+    ? evaluateCallUp(playerProfile, { brazilRank: brazilRank || undefined, totalTeams: selecoesRanking.length })
+    : undefined;
   const calledUp = Boolean(playerProfile?.nationalTeam?.isCurrentlyCalledUp || evaluation?.eligible);
   const caps = playerProfile?.nationalTeam?.caps ?? 0;
   const nationalGoals = playerProfile?.nationalTeam?.goals ?? 0;

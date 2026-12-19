@@ -31,7 +31,7 @@ export { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS, REAL_COMPETITIONS, REAL
 // '-tecnico2': técnico do Santos (Vojvoda) entra no seed.
 // '-tecnico1': OVR/estilo do técnico entram no clube (antes descartados) e
 // passam a pesar na força do time e no treino.
-export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1-tecnico2`;
+export const REAL_WORLD_VERSION = `${SEED_WORLD_VERSION}-limpo1-papeis1-tecnico2-titulares1`;
 
 /**
  * IDs legados (seeds pré-dados-reais) que NÃO sobrevivem no mundo limpo,
@@ -170,10 +170,10 @@ function fillRoster(clubId: string, short: string, reputation: number, real: Pla
     if ((usedPos.get(pos) || 0) >= need) continue;
     usedPos.set(pos, (usedPos.get(pos) || 0) + 1);
     const h = hash(clubId + pos + i);
-    // Onda B: penhasco suavizado — filler C/D não nasce 10–17 OVR abaixo da
-    // divisão de cima (antes rep-12: C≈54, D≈47 contra B≈71). Promovido
-    // continua mais fraco, mas compete: C≈61, D≈58.
-    const rating = Math.max(48, Math.min(84, Math.round(34 + reputation * 0.41) + (h % 9) - 4));
+    // Filler acompanha o nível do clube: titular procedural de seleção/
+    // gigante nasce ~78-84 (não 71 ao lado de craque 89), Série D segue
+    // ~56-62. Escala própria, referência geral de jogo de futebol.
+    const rating = Math.max(48, Math.min(86, Math.round(20 + reputation * 0.66) + (h % 7) - 3));
     roster.push(makePlayer(clubId, 100 + i, `${FIRST[h % FIRST.length]} ${LAST[(h >>> 5) % LAST.length]}`, pos, 19 + (h % 15), rating));
     i++;
   }
@@ -274,13 +274,23 @@ export function applyRealWorldData(clubs: Record<string, Club>): Record<string, 
 
     // Preserva jogador do usuário e craques já injetados que não duplicam
     // nome real — inclusive os que estavam no clube legado duplicado.
-    const realNames = new Set(realPlayers.map((p) => norm(p.name)));
+    const realNames = realPlayers.map((p) => norm(p.name));
+    const samePerson = (name: string) => {
+      const n = norm(name);
+      return realNames.some((real) => {
+        if (real === n) return true;
+        const [short, long] = real.length < n.length ? [real, n] : [n, real];
+        // Nome curto contido no completo com token distintivo (≥5 letras):
+        // "arrascaeta" ⊂ "giorgian de arrascaeta", "bento" ⊂ "bento krepski".
+        return short.length >= 5 && long.split(' ').includes(short);
+      });
+    };
     const dedupeKeepers = (players: Player[]) => {
       const seen = new Set<string>();
       return players.filter((p) => {
         if (seen.has(p.id)) return false;
         seen.add(p.id);
-        return p.id.startsWith('player-user-') || !realNames.has(norm(p.name));
+        return p.id.startsWith('player-user-') || !samePerson(p.name);
       });
     };
     const seniorKeep = dedupeKeepers([

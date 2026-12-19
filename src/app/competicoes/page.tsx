@@ -3,13 +3,15 @@
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Division, CompetitionType } from '@/types/game';
-import { DIVISION_TABS, DIVISION_COMPETITION } from '@/data/divisionTabs';
+import { DIVISION_TABS, DIVISION_COMPETITION, COMPETITION_LABEL } from '@/data/divisionTabs';
+import { estadualRows, estadualUfs, leadersBy, LEADER_METRICS } from '@/engine/competitionLeaders';
 import {
   allGroupStandings,
   competitionChampion,
   fixtureSideLabel,
   KNOCKOUT_STAGES,
   STAGE_LABEL,
+  STATE_CHAMPIONSHIPS,
 } from '@/engine/calendar';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { AppHeader } from '@/components/layout/AppHeader';
@@ -39,7 +41,8 @@ export default function CompeticoesPage() {
   const managerProfile = useGameStore((s) => s.managerProfile);
   const mode = useGameStore((s) => s.mode);
 
-  const [activeTab, setActiveTab] = useState<Division | 'sub_20' | 'copa' | 'libertadores'>('A');
+  const [activeTab, setActiveTab] = useState<Division | 'sub_20' | 'copa' | 'libertadores' | 'estadual'>('A');
+  const [estadualUf, setEstadualUf] = useState<string>('BA');
   const [subTab, setSubTab] = useState<'tabela' | 'artilharia' | 'mata_mata'>('tabela');
 
   const userClubId = mode === 'player' ? playerProfile?.clubId : managerProfile?.clubId;
@@ -49,16 +52,19 @@ export default function CompeticoesPage() {
     activeTab === 'sub_20' ? 'sub_20' :
     activeTab === 'copa' ? 'copa_brasil' :
     activeTab === 'libertadores' ? 'libertadores' :
+    activeTab === 'estadual' ? 'estadual' :
     DIVISION_COMPETITION[activeTab];
 
-  const currentScorers = topScorers?.[compKey] || [];
+  const allScorers = topScorers?.[compKey] || [];
+  const currentScorers = activeTab === 'estadual' ? estadualRows(allScorers, estadualUf) : allScorers;
+  const estadualAvailableUfs = estadualUfs(topScorers?.estadual || []);
   // Libertadores: tabela real derivada dos fixtures de grupo (não há objeto
   // de liga para ela); demais competições de grupos usam o campo group.
   const libertadoresStandings = allGroupStandings(allFixtures, 'libertadores', clubs)
     .flatMap(({ rows }) => rows);
   const rawStandings = activeTab === 'sub_20' ? sub20Tournament?.standings
     : activeTab === 'libertadores' ? libertadoresStandings
-    : activeTab === 'copa' ? [] : leagues[activeTab]?.standings;
+    : activeTab === 'copa' || activeTab === 'estadual' ? [] : leagues[activeTab]?.standings;
   // Save antigo pode não ter grupo nas tabelas: só agrupa se o dado existe.
   const isGrouped = ['D', 'EUROPA', 'SELECOES', 'libertadores'].includes(activeTab)
     && (rawStandings || []).some((row) => row.group);
@@ -190,11 +196,26 @@ export default function CompeticoesPage() {
             >
               Copa do Brasil
             </button>
+
+            <button
+              onClick={() => {
+                setActiveTab('estadual');
+                setSubTab('artilharia');
+              }}
+              className={`py-2 px-3.5 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
+                activeTab === 'estadual'
+                  ? 'bg-amber-500 text-zinc-950 font-black shadow-sm'
+                  : 'bg-secondary text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              🏟️ Estaduais
+            </button>
           </div>
 
           {/* Sub-Abas: Tabela vs Artilharia */}
-          {activeTab !== 'copa' && (
+          {(
             <div className="flex items-center gap-3 border-b border-border/60 pb-2 text-xs font-bold">
+              {activeTab !== 'copa' && activeTab !== 'estadual' && (
               <button
                 onClick={() => setSubTab('tabela')}
                 className={`pb-1 transition-colors cursor-pointer ${
@@ -205,6 +226,7 @@ export default function CompeticoesPage() {
               >
                 Tabela de Pontos
               </button>
+              )}
               <button
                 onClick={() => setSubTab('artilharia')}
                 className={`pb-1 transition-colors cursor-pointer ${
@@ -213,7 +235,7 @@ export default function CompeticoesPage() {
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                Artilharia & Assistências
+                Artilharia, Assistências & Chances
               </button>
               {bracketCompetition && (
                 <button
@@ -233,7 +255,7 @@ export default function CompeticoesPage() {
           {/* ============================================================ */}
           {/* TABELA DE PONTOS CORRIDOS (Séries A, B, C, D ou Sub-20) */}
           {/* ============================================================ */}
-          {subTab === 'tabela' && activeTab !== 'copa' && (
+          {subTab === 'tabela' && activeTab !== 'copa' && activeTab !== 'estadual' && (
             <div className="p-5 sm:p-6 rounded-2xl bg-card border border-border shadow-sm space-y-4">
               <div className="flex items-center justify-between">
                 <div>
@@ -346,50 +368,69 @@ export default function CompeticoesPage() {
           {/* ARTILHARIA E LÍDERES DE ASSISTÊNCIA */}
           {/* ============================================================ */}
           {subTab === 'artilharia' && (
-            <div className="p-5 sm:p-6 rounded-2xl bg-card border border-border shadow-sm space-y-4">
-              <h3 className="font-display text-xl font-black text-foreground flex items-center gap-2">
-                <Medal className="w-5 h-5 text-amber-500" />
-                Artilheiros da Competição
-              </h3>
+            <div className="p-5 sm:p-6 rounded-2xl bg-card border border-border shadow-sm space-y-5">
+              <div>
+                <h3 className="font-display text-xl font-black text-foreground flex items-center gap-2">
+                  <Medal className="w-5 h-5 text-amber-500" />
+                  Líderes · {activeTab === 'estadual'
+                    ? (STATE_CHAMPIONSHIPS.find((st) => st.uf === estadualUf)?.name || 'Estadual')
+                    : COMPETITION_LABEL[compKey] || compKey}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Quem fez mais gol, quem deu mais assistência e quem criou mais chance nesta competição.
+                </p>
+              </div>
+
+              {activeTab === 'estadual' && (
+                <div className="flex gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                  {STATE_CHAMPIONSHIPS.filter((st) => st.clubIds.length >= 2).map((st) => (
+                    <button
+                      key={st.uf}
+                      onClick={() => setEstadualUf(st.uf)}
+                      className={`min-h-11 px-3 rounded-xl text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer ${
+                        estadualUf === st.uf ? 'bg-amber-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground'
+                      }`}
+                    >
+                      {st.name}{estadualAvailableUfs.includes(st.uf) ? '' : ' ·'}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {currentScorers.length === 0 ? (
                 <div className="py-12 text-center text-xs text-muted-foreground">
                   Nenhum gol registrado nesta competição ainda. Avance semanas para simular os jogos!
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs">
-                    <thead className="border-b border-border text-muted-foreground font-bold uppercase tracking-wider">
-                      <tr>
-                        <th className="py-2.5 px-2 text-center">#</th>
-                        <th className="py-2.5 px-3">Jogador</th>
-                        <th className="py-2.5 px-3">Clube</th>
-                        <th className="py-2.5 px-2 text-center">Gols</th>
-                        <th className="py-2.5 px-2 text-center">Assists</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border">
-                      {currentScorers.slice(0, 10).map((scorer, i) => (
-                        <tr key={scorer.playerId} className="hover:bg-secondary/40 transition-colors">
-                          <td className="py-2.5 px-2 text-center font-mono font-bold text-muted-foreground">
-                            {i + 1}
-                          </td>
-                          <td className="py-2.5 px-3 font-bold text-foreground">
-                            {scorer.playerName}
-                          </td>
-                          <td className="py-2.5 px-3 text-muted-foreground">
-                            {scorer.clubName}
-                          </td>
-                          <td className="py-2.5 px-2 text-center font-mono font-black text-emerald-500 text-sm">
-                            {scorer.goals}
-                          </td>
-                          <td className="py-2.5 px-2 text-center font-mono text-muted-foreground">
-                            {scorer.assists}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="grid md:grid-cols-3 gap-4">
+                  {LEADER_METRICS.map((metric) => {
+                    const rows = leadersBy(currentScorers, metric.key, 10);
+                    return (
+                      <div key={metric.key} className="rounded-2xl border border-border overflow-hidden">
+                        <h4 className="px-3 py-2.5 bg-secondary/70 text-xs font-black uppercase tracking-wider">
+                          {metric.key === 'goals' ? '⚽' : metric.key === 'assists' ? '👟' : '🪄'} {metric.label}
+                        </h4>
+                        {rows.length === 0 ? (
+                          <p className="p-3 text-xs text-muted-foreground">Sem registro ainda.</p>
+                        ) : (
+                          <ol className="divide-y divide-border">
+                            {rows.map((row, i) => (
+                              <li key={row.playerId} className={`flex items-center justify-between gap-2 px-3 py-2 text-xs ${row.playerId === playerProfile?.id ? 'bg-amber-500/10 font-black' : ''}`}>
+                                <span className="truncate">
+                                  <span className="font-mono font-bold text-muted-foreground">{i + 1}.</span>{' '}
+                                  {row.playerId === playerProfile?.id ? '⭐ ' : ''}{row.playerName}
+                                  <span className="text-muted-foreground font-semibold"> · {row.clubName}</span>
+                                </span>
+                                <span className="font-mono font-black text-emerald-500 text-sm shrink-0">
+                                  {row[metric.key] ?? 0}
+                                </span>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

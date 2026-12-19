@@ -7,7 +7,9 @@
 // a pontuação dele usa o pacote da posição (goleiro compete por defesas).
 // ==============================================================================
 
-import { GameState, Player, Position } from '@/types/game';
+import { CompetitionType, Division, GameState, Player, Position } from '@/types/game';
+import { competitionAwardWeight } from '@/engine/awardsEngine';
+import { DIVISION_COMPETITION } from '@/data/divisionTabs';
 import {
   accumulatePositionStats,
   emptyPositionStats,
@@ -29,7 +31,14 @@ export interface SeasonPlayerLine {
   isUser: boolean;
   stats: PositionSeasonStats;
   averageRating: number;
-  /** Pontuação de desempenho na posição (pacote). */
+  /** Nota média ponderada pelo peso da competição de cada jogo. */
+  weightedRating: number;
+  /** Jogos com nota registrada no período. */
+  ratingMatches: number;
+  /** Peso médio das competições jogadas (Série D 0,45 … Champions 1,10). */
+  competitionWeight: number;
+  division?: Division;
+  /** Pontuação de desempenho na posição, já ponderada pelo peso da liga. */
   score: number;
 }
 
@@ -42,6 +51,11 @@ export interface TeamOfYearSlot extends SeasonPlayerLine {
 export interface TeamOfYear {
   year: number;
   formation: string;
+  /** Escopo: 'mundial' (ano), 'mes' ou divisão da liga. */
+  scope?: string;
+  scopeLabel?: string;
+  /** Peso do escopo na hierarquia de prêmios (liga menor = peso menor). */
+  weight?: number;
   xi: TeamOfYearSlot[];
   bench: SeasonPlayerLine[];
   coach: { name: string; clubName: string; isUser: boolean };
@@ -84,11 +98,22 @@ export const TOTY_FORMATION: { slot: Position; x: number; y: number }[] = [
 interface Agg {
   goals: number;
   assists: number;
+  weightedGoals: number;
+  weightedAssists: number;
   ratingSum: number;
   ratingCount: number;
+  weightedRatingSum: number;
+  weightSum: number;
   clubCleanSheets: number;
   clubMatches: number;
   clubGoalsAgainst: number;
+}
+
+export interface PlayerLinesOptions {
+  weekFrom?: number;
+  weekTo?: number;
+  competitions?: CompetitionType[];
+  divisions?: Division[];
 }
 
 /**
@@ -98,25 +123,47 @@ interface Agg {
  * e as do usuário são as reais acumuladas no perfil.
  */
 export function seasonPlayerLines(state: GameState): SeasonPlayerLine[] {
+  return playerLinesFor(state);
+}
+
+/**
+ * Linhas de um recorte (mês, liga, ano): a nota de CADA jogo entra ponderada
+ * pelo peso da competição — nota 8 na Champions alimenta mais o mundial que
+ * nota 8 na Série D, e a mesma nota alimenta mês, liga e ano ao mesmo tempo.
+ */
+export function playerLinesFor(state: GameState, options: PlayerLinesOptions = {}): SeasonPlayerLine[] {
   const agg = new Map<string, Agg>();
   const clubAgg = new Map<string, Agg>();
-  const blank = (): Agg => ({ goals: 0, assists: 0, ratingSum: 0, ratingCount: 0, clubCleanSheets: 0, clubMatches: 0, clubGoalsAgainst: 0 });
+  const blank = (): Agg => ({ goals: 0, assists: 0, weightedGoals: 0, weightedAssists: 0, ratingSum: 0, ratingCount: 0, weightedRatingSum: 0, weightSum: 0, clubCleanSheets: 0, clubMatches: 0, clubGoalsAgainst: 0 });
   const get = (map: Map<string, Agg>, id: string) => {
     let a = map.get(id);
     if (!a) { a = blank(); map.set(id, a); }
     return a;
   };
+  const compFilter = options.competitions ? new Set(options.competitions) : null;
 
   for (const fixture of state.allFixtures || []) {
     if (!fixture.isPlayed || fixture.isYouth) continue;
+    if (options.weekFrom !== undefined && fixture.week < options.weekFrom) continue;
+    if (options.weekTo !== undefined && fixture.week > options.weekTo) continue;
+    if (compFilter && !compFilter.has(fixture.competition)) continue;
+    const weight = competitionAwardWeight(fixture.competition);
     for (const goal of fixture.scorers || []) {
-      get(agg, goal.playerId).goals += 1;
-      if (goal.assistPlayerId) get(agg, goal.assistPlayerId).assists += 1;
+      const scorer = get(agg, goal.playerId);
+      scorer.goals += 1;
+      scorer.weightedGoals += weight;
+      if (goal.assistPlayerId) {
+        const assist = get(agg, goal.assistPlayerId);
+        assist.assists += 1;
+        assist.weightedAssists += weight;
+      }
     }
     for (const [playerId, rating] of Object.entries(fixture.ratings || {})) {
       const a = get(agg, playerId);
       a.ratingSum += rating;
       a.ratingCount += 1;
+      a.weightedRatingSum += rating * weight;
+      a.weightSum += weight;
     }
     const home = get(clubAgg, fixture.homeClubId);
     const away = get(clubAgg, fixture.awayClubId);
@@ -129,12 +176,15 @@ export function seasonPlayerLines(state: GameState): SeasonPlayerLine[] {
 
   const lines: SeasonPlayerLine[] = [];
   const userId = state.playerProfile?.id;
+  const fullSeason = options.weekFrom === undefined && options.weekTo === undefined && !compFilter;
+  const divisionFilter = options.divisions ? new Set(options.divisions) : null;
 
   for (const club of Object.values(state.clubs || {})) {
     if (club.isNationalTeam) continue;
+    if (divisionFilter && !divisionFilter.has(club.division)) continue;
     const ca = clubAgg.get(club.id) || blank();
     for (const player of club.roster || []) {
-      lines.push(lineFor(state, player, club.id, club.name, club.shortName, club.primaryColor, agg.get(player.id), ca, player.id === userId));
+      lines.push(lineFor(state, player, club, agg.get(player.id), ca, player.id === userId, fullSeason));
     }
   }
 
@@ -148,7 +198,9 @@ export function seasonPlayerLines(state: GameState): SeasonPlayerLine[] {
       energy: p.energy, morale: p.morale, marketValue: 0, wage: p.weeklyWage,
       contractWeeks: 52, isYouth: p.isYouthTeam, jerseyNumber: p.jerseyNumber,
     };
-    lines.push(lineFor(state, asPlayer, p.clubId, club?.name || 'Seu clube', club?.shortName || '—', club?.primaryColor || '#16a34a', agg.get(p.id), clubAgg.get(p.clubId) || blank(), true));
+    if (!divisionFilter || (club && divisionFilter.has(club.division))) {
+      lines.push(lineFor(state, asPlayer, club || { id: p.clubId, name: 'Seu clube', shortName: '—', primaryColor: '#16a34a' } as never, agg.get(p.id), clubAgg.get(p.clubId) || blank(), true, fullSeason));
+    }
   }
 
   return lines;
@@ -157,14 +209,16 @@ export function seasonPlayerLines(state: GameState): SeasonPlayerLine[] {
 function lineFor(
   state: GameState,
   player: Player,
-  clubId: string,
-  clubName: string,
-  clubShortName: string,
-  clubPrimaryColor: string,
+  club: { id: string; name: string; shortName: string; primaryColor: string; division?: Division },
   a: Agg | undefined,
   ca: Agg,
   isUser: boolean,
+  fullSeason: boolean,
 ): SeasonPlayerLine {
+  const clubId = club.id;
+  const clubName = club.name;
+  const clubShortName = club.shortName;
+  const clubPrimaryColor = club.primaryColor;
   const goals = a?.goals || 0;
   const assists = a?.assists || 0;
   const averageRating = a && a.ratingCount > 0
@@ -172,8 +226,15 @@ function lineFor(
     : 6.0;
   const matches = Math.max(a?.ratingCount || 0, goals > 0 || assists > 0 ? 1 : 0);
 
+  const weightedRating = a && a.weightSum > 0
+    ? Number((a.weightedRatingSum / a.weightSum).toFixed(2))
+    : averageRating;
+  const competitionWeight = a && a.ratingCount > 0
+    ? Number((a.weightSum / a.ratingCount).toFixed(3))
+    : competitionAwardWeight(DIVISION_COMPETITION[club.division as Division] || 'serie_d');
+
   let stats: PositionSeasonStats;
-  if (isUser && state.playerProfile?.positionStats) {
+  if (isUser && fullSeason && state.playerProfile?.positionStats) {
     stats = { ...emptyPositionStats(), ...state.playerProfile.positionStats };
     stats.goals = Math.max(stats.goals, state.playerProfile.stats.goals);
     stats.assists = Math.max(stats.assists, state.playerProfile.stats.assists);
@@ -223,14 +284,23 @@ function lineFor(
       cleanSheets: stats.cleanSheets,
       yellowCards: 0,
       redCards: 0,
-      averageRating,
+      averageRating: weightedRating,
     },
     overall: player.overall,
     reputation: isUser ? state.playerProfile?.reputation || 50 : 50,
   };
-  const { score } = positionAwardScore(player.position, stats, profileLike);
-  // Sem jogos na temporada, overall segura a vaga (início de ano não é vazio).
-  const finalScore = stats.matches > 0 ? score : Math.round(player.overall * 1.2);
+  // Score com gols/assistências ponderados pela competição onde saíram.
+  const weightedStats = {
+    ...stats,
+    goals: Math.max(a ? a.weightedGoals : 0, isUser && fullSeason ? stats.goals * competitionWeight : 0),
+    assists: Math.max(a ? a.weightedAssists : 0, isUser && fullSeason ? stats.assists * competitionWeight : 0),
+  };
+  const { score } = positionAwardScore(player.position, weightedStats, profileLike);
+  // Sem jogos no recorte, overall × peso da liga segura a vaga sem inflar
+  // liga menor acima da elite.
+  const finalScore = stats.matches > 0
+    ? Math.round(score * (0.55 + 0.45 * competitionWeight))
+    : Math.round(player.overall * 1.2 * competitionWeight);
 
   return {
     playerId: player.id,
@@ -244,6 +314,10 @@ function lineFor(
     isUser,
     stats,
     averageRating,
+    weightedRating,
+    ratingMatches: a?.ratingCount || 0,
+    competitionWeight,
+    division: club.division,
     score: finalScore,
   };
 }
@@ -263,7 +337,7 @@ export function statRanking(lines: SeasonPlayerLine[], key: StatRankingKey, limi
  */
 export function buildTeamOfYear(
   state: GameState,
-  options?: { year?: number; coachName?: string; coachClubName?: string; lines?: SeasonPlayerLine[] },
+  options?: { year?: number; coachName?: string; coachClubName?: string; lines?: SeasonPlayerLine[]; scope?: string; scopeLabel?: string; weight?: number },
 ): TeamOfYear {
   const lines = options?.lines || seasonPlayerLines(state);
   const byPosition = new Map<Position, SeasonPlayerLine[]>();
@@ -331,6 +405,9 @@ export function buildTeamOfYear(
   return {
     year: options?.year || state.seasonYear,
     formation: '4-3-3',
+    scope: options?.scope || 'mundial',
+    scopeLabel: options?.scopeLabel || 'Time do Ano (mundial)',
+    weight: options?.weight ?? 1.1,
     xi,
     bench,
     coach,
@@ -354,4 +431,59 @@ export function teamOfYearShareText(toty: TeamOfYear, gameUrl: string): string {
   if (toty.userInXi) lines.push('⭐ Entrei no Time do Ano!');
   lines.push(`Joga também, sem cadastro: ${gameUrl}`);
   return lines.join('\n');
+}
+
+/** Hierarquia de prêmios: do mundial ao estadual/mês, com o peso de cada um. */
+export const AWARD_HIERARCHY: { tier: number; label: string; weight: number; examples: string }[] = [
+  { tier: 1, label: 'Mundial', weight: 1.1, examples: 'Melhor do Mundo · Time do Ano mundial · Copa do Mundo' },
+  { tier: 2, label: 'Continental', weight: 1.1, examples: 'Champions · Libertadores' },
+  { tier: 3, label: 'Liga elite / Série A', weight: 0.92, examples: 'Premier, La Liga, Brasileirão A' },
+  { tier: 4, label: 'Copa nacional', weight: 0.9, examples: 'Copa do Brasil' },
+  { tier: 5, label: 'Série B / ligas 2', weight: 0.78, examples: 'Brasileirão B, Championship' },
+  { tier: 6, label: 'Série C', weight: 0.62, examples: 'Brasileirão C' },
+  { tier: 7, label: 'Série D', weight: 0.45, examples: 'Brasileirão D' },
+  { tier: 8, label: 'Estadual / mês', weight: 0.35, examples: 'Baiano, Paulistão · Time do Mês' },
+];
+
+const MONTH_NAMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+/** Mês da temporada (bloco de 4 semanas) de uma semana. */
+export function monthOfWeek(week: number): { index: number; label: string; weekFrom: number; weekTo: number } {
+  const index = Math.min(11, Math.max(0, Math.floor(((week || 1) - 1) / 4)));
+  return { index, label: MONTH_NAMES[index], weekFrom: index * 4 + 1, weekTo: index * 4 + 4 };
+}
+
+/** Time do Mês: notas/gols só do bloco de 4 semanas do mês. */
+export function buildTeamOfMonth(state: GameState, week?: number): TeamOfYear {
+  const month = monthOfWeek(week ?? state.currentWeek ?? 1);
+  const lines = playerLinesFor(state, { weekFrom: month.weekFrom, weekTo: month.weekTo });
+  return buildTeamOfYear(state, {
+    lines,
+    scope: 'mes',
+    scopeLabel: `Time do Mês · ${month.label}`,
+    weight: 0.35,
+  });
+}
+
+/**
+ * Time do Ano de uma liga: só jogos daquela competição, só clubes dela.
+ * Peso menor que o mundial e menor quanto menor a liga (D < C < B < A).
+ */
+export function buildLeagueTeamOfYear(state: GameState, division: Division): TeamOfYear {
+  const competition = DIVISION_COMPETITION[division];
+  const lines = playerLinesFor(state, { competitions: [competition], divisions: [division] });
+  return buildTeamOfYear(state, {
+    lines,
+    scope: division,
+    scopeLabel: `Time do Ano da liga`,
+    weight: competitionAwardWeight(competition),
+  });
+}
+
+/** Melhores do ano geral: score ponderado (nota de cada jogo × peso da competição). */
+export function bestOfYearOverall(lines: SeasonPlayerLine[], limit = 10): SeasonPlayerLine[] {
+  return [...lines]
+    .filter((l) => l.ratingMatches > 0 || l.stats.goals > 0)
+    .sort((a, b) => b.score - a.score || b.weightedRating - a.weightedRating)
+    .slice(0, limit);
 }

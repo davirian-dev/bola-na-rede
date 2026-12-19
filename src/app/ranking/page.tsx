@@ -11,6 +11,7 @@ import { DIVISION_TABS, DIVISION_LABEL, normalizeSearch } from '@/data/divisionT
 import { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS } from '@/data/realWorldSeed';
 import { legendAttributes, legendSignatureLabel } from '@/engine/starPower';
 import { coachSignatureLabel } from '@/engine/coachImpact';
+import { clubPowerRows, sortClubRows, ClubRankSort } from '@/engine/clubPowerRanking';
 import type { Position } from '@/types/game';
 import { 
   Trophy, 
@@ -38,42 +39,34 @@ export default function RankingPage() {
   const seasonYear = useGameStore((s) => s.seasonYear);
   const currentWeek = useGameStore((s) => s.currentWeek);
   const clubRankings = useGameStore((s) => s.clubRankings);
+  const allFixtures = useGameStore((s) => s.allFixtures);
+  const leagues = useGameStore((s) => s.leagues);
   const seasonAwardsHistory = useGameStore((s) => s.seasonAwardsHistory);
 
   type TabType = 'melhor_do_mundo' | 'melhor_tecnico' | 'ranking_clubes' | 'habilidades_epicas' | 'lendas';
   const [activeTab, setActiveTab] = useState<TabType>('melhor_do_mundo');
   const [divisionFilter, setDivisionFilter] = useState<'ALL' | Division>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [clubSort, setClubSort] = useState<ClubRankSort>('power');
+  const [rankingScope, setRankingScope] = useState<'clubes' | 'selecoes'>('clubes');
 
-  // 1. Gera Ranking Inicial dos 76 clubes se ainda não tiver virado temporada
+  // Ranking vivo: força do XI, reputação, forma (últimos 5) e tabela.
+  // Histórico (pontos acumulados/títulos) entra como ordenação própria.
+  const powerRows = useMemo(
+    () => clubPowerRows({ clubs, allFixtures, leagues } as never, { nationalOnly: rankingScope === 'selecoes' }),
+    [clubs, allFixtures, leagues, rankingScope],
+  );
   const defaultClubRankings = useMemo(() => {
-    if (clubRankings && clubRankings.length > 0) return clubRankings;
-
-    const allClubs = Object.values(clubs);
-    const sorted = [...allClubs].sort((a, b) => {
-      const getInitialPoints = (c: typeof a) => {
-        if (c.rankingPoints) return c.rankingPoints;
-        const divWeight = c.division === 'A' ? 240 : c.division === 'B' ? 140 : c.division === 'C' ? 70 : c.division === 'D' ? 30 : 200;
-        return divWeight + c.reputation * 1.5;
-      };
-      return getInitialPoints(b) - getInitialPoints(a);
-    });
-
-    return sorted.map((c, idx) => ({
+    const historyById = new Map((clubRankings || []).map((c) => [c.clubId, c]));
+    return sortClubRows(powerRows, clubSort).map((row, idx) => ({
+      ...row,
       rank: idx + 1,
-      clubId: c.id,
-      clubName: c.name,
-      shortName: c.shortName,
-      primaryColor: c.primaryColor,
-      secondaryColor: c.secondaryColor,
-      division: c.division,
-      points: Math.round(c.rankingPoints || (c.division === 'A' ? 240 : c.division === 'B' ? 140 : c.division === 'C' ? 70 : c.division === 'D' ? 30 : 200) + c.reputation * 1.5),
-      titlesCount: c.division === 'A' && idx < 5 ? 2 : 0,
-      trend: 'same' as const,
+      points: row.historyPoints,
+      titlesCount: historyById.get(row.clubId)?.titlesCount || 0,
+      trend: historyById.get(row.clubId)?.trend || ('same' as const),
     }));
-  }, [clubRankings, clubs]);
+  }, [powerRows, clubSort, clubRankings]);
 
-  // Filtra clubes do Ranking Nacional
   const filteredRankings = useMemo(() => {
     return defaultClubRankings.filter((c) => {
       const matchDiv = divisionFilter === 'ALL' || c.division === divisionFilter;
@@ -509,10 +502,10 @@ export default function RankingPage() {
               <div>
                 <h3 className="font-display text-lg font-black text-foreground flex items-center gap-2">
                   <Trophy className="w-5 h-5 text-amber-500" />
-                  Ranking de Clubes e Seleções ({defaultClubRankings.length})
+                  {rankingScope === 'selecoes' ? 'Ranking de Seleções' : 'Ranking de Clubes'} ({defaultClubRankings.length})
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Pontuação oficial acumulada a cada temporada no estilo clássico dos managers: títulos e vices somam pontos para a glória histórica.
+                  Força do XI titular, reputação, forma dos últimos 5 jogos e posição na tabela. Nas seleções, a força é a que entra no resultado da Copa — e define a concorrência da convocação.
                 </p>
               </div>
 
@@ -529,7 +522,24 @@ export default function RankingPage() {
               </div>
             </div>
 
+            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border">
+              {([['clubes', '🏟️ Clubes'], ['selecoes', '🌍 Seleções']] as const).map(([key, label]) => (
+                <button key={key} onClick={() => { setRankingScope(key); setDivisionFilter('ALL'); }}
+                  className={`min-h-11 px-3.5 rounded-xl text-xs font-bold cursor-pointer ${rankingScope === key ? 'bg-blue-600 text-white font-black' : 'bg-secondary text-muted-foreground'}`}>
+                  {label}
+                </button>
+              ))}
+              <span className="w-px bg-border mx-1" aria-hidden />
+              {([['power', 'Índice geral'], ['strength', 'Força'], ['reputation', 'Reputação'], ['form', 'Forma'], ['table', 'Tabela'], ['history', 'Histórico']] as [ClubRankSort, string][]).map(([key, label]) => (
+                <button key={key} onClick={() => setClubSort(key)}
+                  className={`min-h-11 px-3 rounded-xl text-xs font-bold cursor-pointer ${clubSort === key ? 'bg-amber-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
             {/* Filtros por Divisão */}
+            {rankingScope === 'clubes' && (
             <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border">
               {(['ALL', ...DIVISION_TABS.map((t) => t.id)] as ('ALL' | Division)[]).map((div) => (
                 <button key={div} onClick={() => setDivisionFilter(div)}
@@ -538,6 +548,7 @@ export default function RankingPage() {
                 </button>
               ))}
             </div>
+            )}
           </div>
 
           {/* Tabela do Ranking de Clubes */}
@@ -549,9 +560,12 @@ export default function RankingPage() {
                     <th className="py-3 px-3 text-center w-12">Pos</th>
                     <th className="py-3 px-2 text-center w-8">Var</th>
                     <th className="py-3 px-4">Clube</th>
-                    <th className="py-3 px-3 text-center">Divisão</th>
-                    <th className="py-3 px-3 text-center">Títulos</th>
-                    <th className="py-3 px-4 text-right">Pontos Totais</th>
+                    <th className="py-3 px-3 text-center hidden sm:table-cell">Divisão</th>
+                    <th className="py-3 px-3 text-center">Força</th>
+                    <th className="py-3 px-3 text-center hidden sm:table-cell">Reputação</th>
+                    <th className="py-3 px-3 text-center">Forma</th>
+                    <th className="py-3 px-3 text-center hidden md:table-cell">Tabela</th>
+                    <th className="py-3 px-4 text-right">Índice</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
@@ -615,7 +629,7 @@ export default function RankingPage() {
                           </div>
                         </td>
 
-                        <td className="py-3 px-3 text-center">
+                        <td className="py-3 px-3 text-center hidden sm:table-cell">
                           <span className={`px-2 py-0.5 rounded font-black text-[10px] ${
                             c.division === 'A' ? 'bg-emerald-500/15 text-emerald-400' :
                             c.division === 'B' ? 'bg-blue-500/15 text-blue-400' :
@@ -626,21 +640,23 @@ export default function RankingPage() {
                           </span>
                         </td>
 
-                        <td className="py-3 px-3 text-center font-bold text-muted-foreground">
-                          {c.titlesCount > 0 ? (
-                            <span className="text-amber-400 flex items-center justify-center gap-1">
-                              <Trophy className="w-3 h-3" />
-                              {c.titlesCount}
+                        <td className="py-3 px-3 text-center font-mono font-black text-foreground">{c.strength.toFixed(1)}</td>
+                        <td className="py-3 px-3 text-center font-mono text-muted-foreground hidden sm:table-cell">{c.reputation}</td>
+                        <td className="py-3 px-3 text-center">
+                          {c.form.length === 0 ? <span className="text-muted-foreground">—</span> : (
+                            <span className="inline-flex gap-0.5" aria-label={`Forma: ${c.form.join(', ')}`}>
+                              {c.form.map((r, i) => (
+                                <span key={i} className={`w-4 h-4 rounded-full text-[9px] font-black leading-4 text-white ${r === 'V' ? 'bg-emerald-500' : r === 'E' ? 'bg-zinc-400' : 'bg-rose-500'}`}>{r}</span>
+                              ))}
                             </span>
-                          ) : (
-                            '-'
                           )}
                         </td>
-
+                        <td className="py-3 px-3 text-center font-mono text-muted-foreground hidden md:table-cell">
+                          {c.tablePosition ? `${c.tablePosition}º · ${c.tablePoints} pts` : '—'}
+                        </td>
                         <td className="py-3 px-4 text-right">
-                          <span className="font-black text-sm text-foreground">
-                            {c.points} <span className="text-[10px] text-muted-foreground font-normal">pts</span>
-                          </span>
+                          <span className="font-black text-sm text-foreground">{c.power.toFixed(1)}</span>
+                          <span className="block text-[10px] text-muted-foreground">hist. {c.points} pts{c.titlesCount > 0 ? ` · 🏆 ${c.titlesCount}` : ''}</span>
                         </td>
                       </tr>
                     );

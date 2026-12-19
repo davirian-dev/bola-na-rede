@@ -877,8 +877,12 @@ export interface TopScorer {
   clubName: string;
   goals: number;
   assists: number;
+  /** Chances criadas (passes pra chance) na competição. Save antigo: ausente = 0. */
+  chancesCreated?: number;
   matches: number;
   competition: CompetitionType;
+  /** UF do estadual (BA, SP, RJ…): artilharia estadual é por estado, não pooled. */
+  group?: string;
 }
 
 export type NewsCategory = 

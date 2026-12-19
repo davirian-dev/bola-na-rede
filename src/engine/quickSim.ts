@@ -32,6 +32,7 @@ import { deriveRelationships, relationshipGameplayEffects } from './careerStory'
 import { DIRECT_RED_REASONS, SECOND_YELLOW_REASONS, YELLOW_REASONS, pickReason } from './injuryDiscipline';
 import { earnedSignatureLevel, signatureEffect, withSignatureLevel } from './starPower';
 import { clutchMultiplier, signatureMomentFor } from './signatureMoment';
+import { trimLeaders } from './competitionLeaders';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -90,10 +91,18 @@ export function pickWeightedPlayer(
   return scored[scored.length - 1].player;
 }
 
+export interface ChanceCreatedEvent {
+  playerId: string;
+  playerName: string;
+  clubId: string;
+  count: number;
+}
+
 interface MatchSimResult {
   homeGoals: number;
   awayGoals: number;
   scorers: GoalEvent[];
+  chancesCreated: ChanceCreatedEvent[];
   cards: CardEvent[];
   offsides: OffsideEvent[];
   playerRatings: Record<string, number>;
@@ -302,6 +311,40 @@ export function simulateMatch(
   assignGoals(homeLineup, homeGoals, homeClub.id, homeClub);
   assignGoals(awayLineup, awayGoals, awayClub.id, awayClub);
 
+  // Chances criadas (passes pra chance): volume segue o ataque esperado do
+  // time; autoria ponderada por posição + passe. Assistência sempre conta
+  // como chance do autor (top-up), pra ranking nunca ter assist > chances.
+  const chancesCreated: ChanceCreatedEvent[] = [];
+  const assignChances = (lineup: Player[], lambda: number, clubId: string) => {
+    const teamAssists = scorers.filter((s) => s.clubId === clubId && s.assistPlayerId);
+    const total = Math.max(teamAssists.length, poissonSample(lambda * 2.4 + 1.2, rng));
+    const counts = new Map<string, ChanceCreatedEvent>();
+    const add = (p: Player, n: number) => {
+      const cur = counts.get(p.id) || {
+        playerId: p.id, playerName: p.nickname || p.name, clubId, count: 0,
+      };
+      cur.count += n;
+      counts.set(p.id, cur);
+    };
+    for (let i = 0; i < total; i++) {
+      const creator = pickWeightedPlayer(lineup, ASSIST_WEIGHT, rng, (p) =>
+        (0.5 + (p.attributes?.passing ?? p.overall) / 80)
+        * signatureEffect(p).assistBoost
+        * (p.id === userPlayerId ? 1.7 : 1));
+      if (creator) add(creator, 1);
+    }
+    const assistsByPlayer = new Map<string, number>();
+    teamAssists.forEach((s) => assistsByPlayer.set(s.assistPlayerId!, (assistsByPlayer.get(s.assistPlayerId!) || 0) + 1));
+    assistsByPlayer.forEach((n, playerId) => {
+      const player = lineup.find((p) => p.id === playerId);
+      const have = counts.get(playerId)?.count || 0;
+      if (player && have < n) add(player, n - have);
+    });
+    chancesCreated.push(...counts.values());
+  };
+  assignChances(homeLineup, homeLambda, homeClub.id);
+  assignChances(awayLineup, awayLambda, awayClub.id);
+
   // Geração Realista de Cartões Amarelos e Vermelhos
   const cards: CardEvent[] = [];
   const assignCards = (teamLineup: Player[], clubId: string) => {
@@ -414,6 +457,7 @@ export function simulateMatch(
     homeGoals,
     awayGoals,
     scorers,
+    chancesCreated,
     cards,
     offsides,
     playerRatings,
@@ -559,10 +603,24 @@ export function simulateWeekMatches(
         };
       });
 
+      // Partida jogada: chance criada mínima honesta = assistência dada.
+      const customChances = new Map<string, ChanceCreatedEvent>();
+      formattedScorers.forEach((s) => {
+        if (!s.assistPlayerId) return;
+        const cur = customChances.get(s.assistPlayerId) || {
+          playerId: s.assistPlayerId,
+          playerName: s.assistPlayerName || 'Jogador',
+          clubId: s.clubId,
+          count: 0,
+        };
+        cur.count += 1;
+        customChances.set(s.assistPlayerId, cur);
+      });
       result = {
         homeGoals: customUserMatchResult.homeScore,
         awayGoals: customUserMatchResult.awayScore,
         scorers: formattedScorers,
+        chancesCreated: [...customChances.values()],
         cards: [],
         offsides: [],
         mvpPlayerId: customUserMatchResult.mvpPlayerId || (state.playerProfile?.id || 'mvp'),
@@ -667,38 +725,46 @@ export function simulateWeekMatches(
       updatedSub20.standings = sub20StandingsCopy;
     }
 
-    // Registra artilheiros na competição
+    // Registra líderes da competição: gols, assistências e chances criadas.
+    // Estadual guarda a UF (fixture.group) — Baiano não mistura com Paulistão.
     const compKey = fixture.competition;
-    result.scorers.forEach((scorer) => {
-      const club = scorer.clubId === homeClub.id ? homeClub : awayClub;
-      if (!topScorersMap[compKey][scorer.playerId]) {
-        topScorersMap[compKey][scorer.playerId] = {
-          playerId: scorer.playerId,
-          playerName: scorer.playerName,
+    const group = compKey === 'estadual' ? fixture.group : undefined;
+    const ensureRow = (playerId: string, playerName: string, clubId: string) => {
+      if (!topScorersMap[compKey][playerId]) {
+        const club = clubId === homeClub.id ? homeClub : awayClub;
+        topScorersMap[compKey][playerId] = {
+          playerId,
+          playerName,
           clubId: club.id,
           clubName: club.name,
           goals: 0,
           assists: 0,
-          matches: 1,
+          chancesCreated: 0,
+          matches: 0,
           competition: compKey,
+          group,
         };
       }
-      topScorersMap[compKey][scorer.playerId].goals += 1;
-
+      const row = topScorersMap[compKey][playerId];
+      if (group && !row.group) row.group = group;
+      if (row.chancesCreated === undefined) row.chancesCreated = 0;
+      return row;
+    };
+    // Jogos: quem estava em campo (ratings = titulares) e já é líder soma 1.
+    const playedIds = new Set(Object.keys(result.playerRatings || {}));
+    result.scorers.forEach((scorer) => {
+      ensureRow(scorer.playerId, scorer.playerName, scorer.clubId).goals += 1;
       if (scorer.assistPlayerId) {
-        if (!topScorersMap[compKey][scorer.assistPlayerId]) {
-          topScorersMap[compKey][scorer.assistPlayerId] = {
-            playerId: scorer.assistPlayerId,
-            playerName: scorer.assistPlayerName || 'Jogador',
-            clubId: club.id,
-            clubName: club.name,
-            goals: 0,
-            assists: 0,
-            matches: 1,
-            competition: compKey,
-          };
-        }
-        topScorersMap[compKey][scorer.assistPlayerId].assists += 1;
+        ensureRow(scorer.assistPlayerId, scorer.assistPlayerName || 'Jogador', scorer.clubId).assists += 1;
+      }
+    });
+    (result.chancesCreated || []).forEach((chance) => {
+      ensureRow(chance.playerId, chance.playerName, chance.clubId).chancesCreated! += chance.count;
+    });
+    Object.values(topScorersMap[compKey]).forEach((row) => {
+      if (playedIds.has(row.playerId)
+        && (row.clubId === homeClub.id || row.clubId === awayClub.id)) {
+        row.matches += 1;
       }
     });
   });
@@ -739,12 +805,11 @@ export function simulateWeekMatches(
     }
   }
 
-  // Converte mapas de artilheiros em arrays ordenados (Top 20 de cada)
+  // Corte = união dos tops de gols/assists/chances (líder de assistência ou
+  // de chances não some por ter poucos gols).
   const updatedTopScorers = {} as Record<CompetitionType, TopScorer[]>;
   (Object.keys(topScorersMap) as CompetitionType[]).forEach((comp) => {
-    updatedTopScorers[comp] = Object.values(topScorersMap[comp])
-      .sort((a, b) => b.goals - a.goals || b.assists - a.assists)
-      .slice(0, 20);
+    updatedTopScorers[comp] = trimLeaders(Object.values(topScorersMap[comp]), 20);
   });
 
   return {

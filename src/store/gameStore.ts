@@ -88,7 +88,8 @@ import { coachTrainingBonusChance } from '@/engine/coachImpact';
 import { resolveTeamRoles } from '@/engine/teamRoles';
 import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, evaluateFans, weeklyClubFinances } from '@/engine/managerEngine';
 import { evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
-import { isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
+import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
+import { nationalTeamRanking } from '@/engine/clubPowerRanking';
 import {
   applyRelationshipDelta,
   buildObjectiveCard,
@@ -3048,7 +3049,11 @@ export const useGameStore = create<GameStore>()(
         let preSimPlayerProfile = state.playerProfile;
         let firstCallUp = false;
         if (preSimPlayerProfile) {
-          const refreshed = refreshNationalTeamStatus(preSimPlayerProfile);
+          const selecoesRanking = nationalTeamRanking(state);
+          const refreshed = refreshNationalTeamStatus(preSimPlayerProfile, {
+            brazilRank: selecoesRanking.findIndex((r) => r.clubId === BRAZIL_NATIONAL_TEAM_ID) + 1 || undefined,
+            totalTeams: selecoesRanking.length,
+          });
           firstCallUp = refreshed.firstCallUp;
           preSimPlayerProfile = {
             ...preSimPlayerProfile,

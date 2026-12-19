@@ -7,6 +7,7 @@
 // ==============================================================================
 
 import { Fixture, NationalTeamData, PlayerCareerProfile } from '@/types/game';
+import { callUpOverallThreshold } from './clubPowerRanking';
 
 /** ID da Seleção Brasileira na base real (divisão SELECOES). */
 export const BRAZIL_NATIONAL_TEAM_ID = 'brasil';
@@ -19,7 +20,13 @@ export interface CallUpEvaluation {
   overallNeeded?: number;
 }
 
-export function evaluateCallUp(profile: PlayerCareerProfile): CallUpEvaluation {
+export interface CallUpContext {
+  /** Posição do Brasil no ranking de seleções (1 = mais forte). */
+  brazilRank?: number;
+  totalTeams?: number;
+}
+
+export function evaluateCallUp(profile: PlayerCareerProfile, context?: CallUpContext): CallUpEvaluation {
   const avg = profile.stats.averageRating || 0;
   const matches = profile.stats.matchesPlayed || 0;
   if (profile.age <= 20 && profile.isYouthTeam) {
@@ -33,22 +40,29 @@ export function evaluateCallUp(profile: PlayerCareerProfile): CallUpEvaluation {
       overallNeeded: eligible ? undefined : Math.max(0, 62 - profile.overall),
     };
   }
-  const eligible = profile.overall >= 76 && matches >= 8 && avg >= 6.9 && profile.reputation >= 45;
+  // Brasil forte no ranking = concorrência maior (OVR mínimo sobe);
+  // Brasil fraco abre a porta mais cedo.
+  const threshold = callUpOverallThreshold(context?.brazilRank, context?.totalTeams ?? 0);
+  const eligible = profile.overall >= threshold && matches >= 8 && avg >= 6.9 && profile.reputation >= 45;
+  const rankNote = context?.brazilRank
+    ? ` Brasil é o ${context.brazilRank}º no ranking de seleções.`
+    : '';
   return {
     status: eligible ? 'senior' : 'none',
     eligible,
     reason: eligible
-      ? 'Convocado para a Seleção principal: você entra em campo no Mundial de Seleções.'
-      : 'Seleção principal pede OVR 76+, 8+ jogos, média 6,9+ e reputação 45+.',
-    overallNeeded: eligible ? undefined : Math.max(0, 76 - profile.overall),
+      ? `Convocado para a Seleção principal: você entra em campo no Mundial de Seleções.${rankNote}`
+      : `Seleção principal pede OVR ${threshold}+, 8+ jogos, média 6,9+ e reputação 45+.${rankNote}`,
+    overallNeeded: eligible ? undefined : Math.max(0, threshold - profile.overall),
   };
 }
 
 /** Atualiza o status de convocação preservando caps/gols já acumulados. */
 export function refreshNationalTeamStatus(
   profile: PlayerCareerProfile,
+  context?: CallUpContext,
 ): { nationalTeam: NationalTeamData; firstCallUp: boolean; evaluation: CallUpEvaluation } {
-  const evaluation = evaluateCallUp(profile);
+  const evaluation = evaluateCallUp(profile, context);
   const previous = profile.nationalTeam;
   const firstCallUp = evaluation.eligible && (!previous || previous.status === 'none');
   return {
