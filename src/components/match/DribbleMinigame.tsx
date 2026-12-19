@@ -16,6 +16,7 @@ import {
 import { drawCartoonPlayer } from '@/lib/minigameCanvas';
 import { Division } from '@/types/game';
 import { useMinigameBalance } from '@/engine/minigameBalance';
+import { dribbleTimingBonusPx } from '@/engine/ambidexterity';
 import { DifficultyBadge } from '@/components/game/DifficultyBadge';
 import { 
   Zap, 
@@ -76,7 +77,8 @@ export function DribbleMinigame({
   const [successfulDribbles, setSuccessfulDribbles] = useState(0);
 
   // Janela de Timing calculada pelo Drible/Ritmo e Balanceamento (OVR × Liga)
-  const timingWindowBonus = (dribbleSkill - 60) * 0.45 + (balance.sweetSpotScale - 1) * 30;
+  // Ambidestro finta pros dois lados: zagueiro não sabe pra onde sai (+janela).
+  const timingWindowBonus = (dribbleSkill - 60) * 0.45 + (balance.sweetSpotScale - 1) * 30 + dribbleTimingBonusPx(playerProfile?.preferredFoot);
 
   // Estado Físico em Refs para 60 FPS
   const simRef = useRef({

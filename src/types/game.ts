@@ -587,6 +587,8 @@ export interface PlayerCareerProfile {
   tacticalStance?: TacticalStance; // Postura tática individual (atacar, defender, segurar o jogo)
   legendArchetype?: LegendArchetypeId; // Arquétipo de personalidade/lenda inspirada (Messi, CR7, Neymar, Ibra, Vini Jr.)
   signatureTraits?: string[];    // Habilidades únicas de estrelas mundiais
+  /** Pontos permanentes de assinatura ganhos com prêmios/Copa/convocação. */
+  awardSignaturePoints?: number;
   happiness?: number;            // 0 a 100 (Medidor de Felicidade)
   family?: FamilyMember[];       // Membros da família (namorada, esposa, filhos)
   familyEvents?: FamilyEvent[];
@@ -783,6 +785,12 @@ export interface GoalEvent {
   isPenalty?: boolean;
   assistPlayerId?: string;
   assistPlayerName?: string;
+  /** Selo da assinatura do autor (ex.: "Finalizador implacável III · Lenda"). */
+  signatureLabel?: string;
+  /** Selo da assinatura de quem deu a assistência. */
+  assistSignatureLabel?: string;
+  /** Gol na reta final de jogo apertado/grande decidido por craque. */
+  clutch?: boolean;
 }
 
 export interface CardEvent {
@@ -978,6 +986,13 @@ export interface SeasonAwards {
   /** Time do Ano da temporada (11 + banco + técnico). Save antigo sem o campo. */
   teamOfYear?: import('@/engine/teamOfYear').TeamOfYear;
   worldBest: AwardCandidate[];    // Top 3 Bola de Ouro / The Best
+  /** Top 3 Chuteira de Ouro (gols de clube na temporada). Save antigo sem o campo. */
+  goldenBoot?: AwardCandidate[];
+  /** Consequências aplicadas ao jogador nesta virada (fama/bônus/salário/assinatura). */
+  userConsequences?: {
+    reputation: number; morale: number; bankBonus: number;
+    wageMultiplier: number; signaturePoints: number; labels: string[];
+  };
   bestManager: AwardCandidate[];  // Top 3 Melhor Técnico do Ano
   bestYouth: AwardCandidate[];    // Top 3 Revelação da Base (Sub-20)
 }

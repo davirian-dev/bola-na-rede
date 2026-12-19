@@ -5,6 +5,7 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 import React from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { ClubBadge } from '@/components/game/ClubBadge';
+import { SignatureBadge } from '@/components/game/SignatureBadge';
 import { WhatsAppShareButton } from '@/components/share/WhatsAppShareButton';
 import { buildRoundResultShareText } from '@/lib/shareResult';
 import { 
@@ -206,6 +207,8 @@ export function RoundResultModal({
                           ⚽ {s.minute}&apos; {s.playerName || 'Gol'}
                           {isUserScorer && <span className="text-[9px] bg-emerald-500 text-zinc-950 px-1 rounded uppercase font-black">Você!</span>}
                           {isUserAssist && <span className="text-[9px] bg-blue-500 text-white px-1 rounded uppercase font-black">Sua Assist!</span>}
+                          {s.signatureLabel && <SignatureBadge label={s.signatureLabel} clutch={s.clutch} />}
+                          {!s.signatureLabel && s.assistSignatureLabel && <SignatureBadge label={s.assistSignatureLabel} clutch={s.clutch} />}
                         </span>
                       );
                     })}

@@ -111,6 +111,10 @@ export function NationalTeamModal({ isOpen, onClose, tier }: NationalTeamModalPr
               {nextFixture ? `Semana ${nextFixture.week}${nextOpponent ? ` × ${nextOpponent}` : ''}` : 'Calendário encerrado'}
             </span>
           </div>
+          <div className="text-xs font-bold text-muted-foreground">
+            Critério principal: OVR 76+, 8+ jogos, média 6,9+ e reputação 45+ (Sub-20: OVR 62+, 4+ jogos, média 6,8+).
+            Convocação sobe fama/moral; ganhar o Mundial paga bônus, multiplica salário e dá pontos de assinatura.
+          </div>
           {playerProfile && !calledUp && evaluation?.overallNeeded ? (
             <div className="flex items-center justify-between text-xs font-bold text-muted-foreground">
               <span>Falta de OVR:</span>

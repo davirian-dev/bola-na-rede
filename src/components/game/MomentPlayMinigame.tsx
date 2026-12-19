@@ -13,6 +13,7 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { packFor } from '@/engine/positionPacks';
+import { footAdvantage, sideFromAim } from '@/engine/ambidexterity';
 import { drawChibiSprite, useChibiPack } from '@/components/game/ChibiCharacter';
 import { chibiFrame } from '@/engine/chibiV4';
 import { sound } from '@/lib/soundEffects';
@@ -217,6 +218,7 @@ export function MomentPlayMinigame({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const graphicsQuality = useGameStore((s) => s.graphicsQuality ?? 'auto');
   const playerPosition = useGameStore((s) => s.playerProfile?.position);
+  const preferredFoot = useGameStore((s) => s.playerProfile?.preferredFoot);
   const recordMomentRecord = useGameStore((s) => s.recordMomentRecord);
   // Lances do pacote da posição vêm primeiro, marcados com ★.
   const recommendedMoments = playerPosition ? packFor(playerPosition).momentTypeIds : [];
@@ -341,6 +343,7 @@ export function MomentPlayMinigame({
         opponentOverall,
         combo: playMode === 'continuity' ? combo : 0,
         pressureFactor,
+        preferredFoot,
       });
       stateRef.current.result = result;
       stateRef.current.phase = 'animating';
@@ -352,7 +355,7 @@ export function MomentPlayMinigame({
       sound.playKickPower(Math.round(power * 100));
       haptic(HAPTIC.kick);
     },
-    [activeTypeId, attempt, attribute, combo, mode, opponentOverall, playMode, power, seed, stage],
+    [activeTypeId, attempt, attribute, combo, mode, opponentOverall, playMode, power, preferredFoot, seed, stage],
   );
   const executeRef = useRef(execute);
   useEffect(() => {
@@ -975,6 +978,7 @@ export function MomentPlayMinigame({
           </div>
           <p className="text-xs text-zinc-400">
             {def.hint} · atributo que manda: <strong className="text-zinc-200">{attribute}</strong> · distância {def.distance}m
+            {(() => { const f = footAdvantage(preferredFoot, def.id === 'cruzamento' || def.id === 'escanteio' ? 'cross' : def.kind, sideFromAim(def.kind === 'shot' ? aimX : (def.receiverX ?? 0) / 3)); return f.label ? <> · <span className={f.weakFoot ? 'text-amber-300' : 'text-emerald-300'}>{f.label}</span></> : null; })()}
           </p>
         </div>
       )}

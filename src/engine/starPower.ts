@@ -64,6 +64,8 @@ export function signatureLevelForOverall(overall:number): SignatureLevel {
 }
 export interface EarnedSignatureInput {
   overall:number; reputation?:number;
+  /** Prêmios/Copa/convocação acumulados (awardSignaturePoints do perfil). */
+  awardPoints?:number;
   stats?: {goals?:number; assists?:number; cleanSheets?:number; matchesPlayed?:number; matches?:number; averageRating?:number};
 }
 /** Pontos de conquista: produção + longevidade + nota + fama + OVR. */
@@ -74,7 +76,7 @@ export function earnedSignaturePoints(input:EarnedSignatureInput): number {
   const rating=Math.max(0,(st.averageRating||6)-6.5)*20;
   const fame=(input.reputation||0)/5;
   const ovr=Math.max(0,input.overall-82)*2;
-  return production+matches+rating+fame+ovr;
+  return production+matches+rating+fame+ovr+Math.max(0,input.awardPoints||0);
 }
 export function earnedSignatureLevel(input:EarnedSignatureInput): SignatureLevel {
   const pts=earnedSignaturePoints(input);

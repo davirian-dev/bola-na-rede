@@ -31,6 +31,7 @@ import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture } from './nationalTeam';
 import { deriveRelationships, relationshipGameplayEffects } from './careerStory';
 import { DIRECT_RED_REASONS, SECOND_YELLOW_REASONS, YELLOW_REASONS, pickReason } from './injuryDiscipline';
 import { earnedSignatureLevel, signatureEffect, withSignatureLevel } from './starPower';
+import { clutchMultiplier, signatureMomentFor } from './signatureMoment';
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
@@ -151,7 +152,7 @@ export function simulateMatch(
     // nota, fama, OVR): não nasce roubado, vira roubado.
     const earnedTraits = withSignatureLevel(
       userProfile.signatureTraits,
-      earnedSignatureLevel({ overall: calculatedOvr, reputation: userProfile.reputation, stats: userProfile.careerStats ?? userProfile.stats }),
+      earnedSignatureLevel({ overall: calculatedOvr, reputation: userProfile.reputation, awardPoints: userProfile.awardSignaturePoints, stats: userProfile.careerStats ?? userProfile.stats }),
     );
     const existingIdx = targetLineup.findIndex((p) => p.id === userPlayerId);
     if (existingIdx >= 0) {
@@ -232,13 +233,18 @@ export function simulateMatch(
   // Autor/assistente ponderados por posição e OVR (antes uniforme no pool
   // ofensivo, com o usuário levando 22–45% dos gols de graça).
   const assignGoals = (teamLineup: Player[], count: number, clubId: string, club?: Club) => {
-    const userBoost = (kind: 'scorer' | 'assist') => (player: Player) => {
-      if (player.id !== userPlayerId) return kind==='scorer'?signatureEffect(player).scorerBoost:signatureEffect(player).assistBoost;
+    // Clutch: reta final de jogo apertado (ou clássico) — craque/lenda pesa
+    // mais na autoria/assistência e o gol sai carimbado pra tela mostrar.
+    const bigMatch = userState?.specialMatchEvent?.type === 'high_stakes_derby';
+    const goalDiff = Math.abs(homeGoals - awayGoals);
+    const userBoost = (kind: 'scorer' | 'assist', minute: number) => (player: Player) => {
+      const clutch = clutchMultiplier(player, { minute, goalDiff, bigMatch });
+      if (player.id !== userPlayerId) return (kind==='scorer'?signatureEffect(player).scorerBoost:signatureEffect(player).assistBoost) * clutch;
       const specialties = userState?.playerSpecialties || [];
       if (kind === 'scorer') {
-        return (specialties.some((s) => ['finishing', 'attacking', 'heading'].includes(s)) ? 2.4 : 1.7) * signatureEffect(player).scorerBoost;
+        return (specialties.some((s) => ['finishing', 'attacking', 'heading'].includes(s)) ? 2.4 : 1.7) * signatureEffect(player).scorerBoost * clutch;
       }
-      return (specialties.some((s) => ['passing', 'playmaker', 'crossing'].includes(s)) ? 2.4 : 1.7) * signatureEffect(player).assistBoost;
+      return (specialties.some((s) => ['passing', 'playmaker', 'crossing'].includes(s)) ? 2.4 : 1.7) * signatureEffect(player).assistBoost * clutch;
     };
     // Batedores oficiais em campo: gol de bola parada vai pra quem bate
     // de verdade (pênalti ~11% dos gols, falta direta ~6%, escanteio
@@ -248,6 +254,7 @@ export function simulateMatch(
     const freeKickTaker = inLineup(club?.freeKickTakerPlayerId);
     const cornerTaker = inLineup(club?.cornerTakerPlayerId);
     for (let g = 0; g < count; g++) {
+      const minute = Math.floor(rng() * 90) + 1;
       const setPieceRoll = rng();
       let scorer: Player | undefined;
       let assist: Player | undefined;
@@ -258,7 +265,7 @@ export function simulateMatch(
       } else if (freeKickTaker && setPieceRoll < 0.17) {
         scorer = freeKickTaker;
       } else {
-        scorer = pickWeightedPlayer(teamLineup, SCORER_WEIGHT, rng, userBoost('scorer'))
+        scorer = pickWeightedPlayer(teamLineup, SCORER_WEIGHT, rng, userBoost('scorer', minute))
           || teamLineup.find((pl) => pl.position !== 'GOL')
           || teamLineup[0];
         if (scorer && cornerTaker && cornerTaker.id !== scorer.id && setPieceRoll < 0.31) {
@@ -266,12 +273,13 @@ export function simulateMatch(
         } else if (scorer && rng() < 0.72) {
           assist = pickWeightedPlayer(
             teamLineup.filter((pl) => pl.id !== scorer!.id),
-            ASSIST_WEIGHT, rng, userBoost('assist'),
+            ASSIST_WEIGHT, rng, userBoost('assist', minute),
           );
         }
       }
       if (!scorer) continue;
-      const minute = Math.floor(rng() * 90) + 1;
+      const moment = signatureMomentFor(scorer, { minute, goalDiff, bigMatch });
+      const assistMoment = assist ? signatureMomentFor(assist, { minute, goalDiff, bigMatch }) : undefined;
       scorers.push({
         playerId: scorer.id,
         playerName: scorer.nickname || scorer.name,
@@ -280,6 +288,9 @@ export function simulateMatch(
         isPenalty: isPenalty || undefined,
         assistPlayerId: assist?.id,
         assistPlayerName: assist ? (assist.nickname || assist.name) : undefined,
+        signatureLabel: moment?.label,
+        assistSignatureLabel: assistMoment?.label,
+        clutch: moment?.clutch || assistMoment?.clutch || undefined,
       });
       playerRatings[scorer.id] = Math.min(10.0, Number(((playerRatings[scorer.id] || 6.0) + 1.2).toFixed(1)));
       if (assist) {

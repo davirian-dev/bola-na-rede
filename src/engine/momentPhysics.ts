@@ -6,6 +6,8 @@
 // Sem foto/escudo/uniforme oficial: o visual usa cores + iniciais do kit.
 // ==============================================================================
 
+import { footAdvantage, sideFromAim, type Footedness } from './ambidexterity';
+
 export type MomentKind = 'pass' | 'shot';
 
 export type PassTypeId =
@@ -147,6 +149,8 @@ export interface MomentInput {
   combo?: number;
   /** Multiplicador de erro extra (pressão/tempo estourado = 1.8). */
   pressureFactor?: number;
+  /** Pé dominante: ambidestro sem pé fraco e imprevisível; pé fraco penaliza. */
+  preferredFoot?: Footedness;
 }
 
 export interface MomentResult {
@@ -181,7 +185,14 @@ export function resolveMoment(input: MomentInput): MomentResult {
   const def = MOMENT_TYPES[input.typeId];
   const seed = String(input.seed);
   const rng = seededRng(`${seed}:${def.id}`);
-  const attribute = clamp(input.attribute || 65, 30, 99);
+  // Ambidestria/pé fraco: lado do lance vem da mira (chute) ou do companheiro
+  // (passe/cruzamento). Sem preferredFoot, comportamento antigo intacto.
+  const foot = footAdvantage(
+    input.preferredFoot,
+    def.id === 'cruzamento' || def.id === 'escanteio' ? 'cross' : def.kind,
+    sideFromAim(def.kind === 'shot' ? input.aimX : (def.receiverX ?? 0) / 3),
+  );
+  const attribute = clamp((input.attribute || 65) + foot.attributeBonus, 30, 99);
   const opponent = clamp(input.opponentOverall ?? 70, 40, 99);
   const power = clamp(input.power, 0.3, 1.2);
   const combo = Math.max(0, input.combo ?? 0);
@@ -193,6 +204,7 @@ export function resolveMoment(input: MomentInput): MomentResult {
     def.sigma *
     (1.35 - attribute / 100) *
     Math.pow(0.88, combo) *
+    foot.sigmaFactor *
     pressure *
     (power > 1 ? 1 + (power - 1) * 2.2 : 1);
   const errX = gaussian(rng) * sigma;
@@ -234,7 +246,7 @@ export function resolveMoment(input: MomentInput): MomentResult {
   // Atributo importa: craque engana o goleiro, perna de pau é lido fácil.
   const typeReadBonus = def.id === 'bicicleta' ? 0.1 : def.id === 'falta' ? 0.06 : 0;
   const keeperReadChance = clamp(
-    0.62 - Math.max(0, 20 - def.distance) * 0.022 + typeReadBonus - (attribute - opponent) * 0.009,
+    0.62 - Math.max(0, 20 - def.distance) * 0.022 + typeReadBonus - (attribute - opponent) * 0.009 + foot.readDelta,
     0.16, 0.78,
   );
   const keeperDiveX = isShot
@@ -246,7 +258,7 @@ export function resolveMoment(input: MomentInput): MomentResult {
 
   // Defensor no caminho do passe (cápsula): posição pela seed.
   const defenderZ = def.distance * (0.45 + rng() * 0.2);
-  const defenderInLine = rng() < clamp(def.sigma * 0.45, 0.07, 0.25);
+  const defenderInLine = rng() < clamp(def.sigma * 0.45 + foot.readDelta, 0.05, 0.28);
   const defenderX =
     (def.receiverX ?? 0) * 0.55 +
     (defenderInLine ? (rng() - 0.5) * 1.1 : Math.sign(rng() - 0.5 || 1) * (1.5 + rng() * 2.2));

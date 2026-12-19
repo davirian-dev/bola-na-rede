@@ -24,6 +24,88 @@ export const CLUB_RANKING_POINTS = {
   sub20: { champion: 25, runnerUp: 15 },
 };
 
+export interface SeasonScorerAggregate {
+  playerId: string; name: string; clubId: string; clubName: string;
+  goals: number; assists: number; matches: number; isUser: boolean;
+}
+
+/**
+ * Artilharia da temporada de clube (Chuteira de Ouro): soma todas as
+ * competições de clube sênior. Seleção e Sub-20 ficam fora — Copa pesa na
+ * Bola de Ouro e nas consequências, não infla a Chuteira.
+ */
+export function aggregateSeasonScorers(state: GameState): SeasonScorerAggregate[] {
+  const byId = new Map<string, SeasonScorerAggregate>();
+  for (const [competition, scorers] of Object.entries(state.topScorers || {})) {
+    if (competition === 'selecoes' || competition === 'sub_20') continue;
+    for (const scorer of scorers || []) {
+      const cur = byId.get(scorer.playerId) || {
+        playerId: scorer.playerId, name: scorer.playerName, clubId: scorer.clubId,
+        clubName: scorer.clubName, goals: 0, assists: 0, matches: 0,
+        isUser: scorer.playerId === state.playerProfile?.id,
+      };
+      cur.goals += scorer.goals || 0;
+      cur.assists += scorer.assists || 0;
+      cur.matches += scorer.matches || 0;
+      cur.clubId = scorer.clubId; cur.clubName = scorer.clubName;
+      byId.set(scorer.playerId, cur);
+    }
+  }
+  // Lance manual do usuário pode não ter caído em topScorers: o perfil manda.
+  const profile = state.mode === 'player' ? state.playerProfile : undefined;
+  if (profile && !profile.isYouthTeam) {
+    const cur = byId.get(profile.id);
+    const clubName = state.clubs[profile.clubId]?.name || cur?.clubName || 'Clube';
+    byId.set(profile.id, {
+      playerId: profile.id, name: profile.name, clubId: profile.clubId, clubName,
+      goals: Math.max(cur?.goals || 0, profile.stats.goals || 0),
+      assists: Math.max(cur?.assists || 0, profile.stats.assists || 0),
+      matches: Math.max(cur?.matches || 0, profile.stats.matchesPlayed || 0),
+      isUser: true,
+    });
+  }
+  const senior = state.playerProfile?.isYouthTeam
+    ? [...byId.values()].filter((s) => !s.isUser)
+    : [...byId.values()];
+  return senior.sort((a, b) =>
+    b.goals - a.goals || b.assists - a.assists || a.matches - b.matches || a.name.localeCompare(b.name));
+}
+
+export interface AwardConsequences {
+  reputation: number; morale: number; bankBonus: number;
+  wageMultiplier: number; signaturePoints: number; labels: string[];
+}
+
+/**
+ * O que prêmio/Copa/convocação mudam de verdade na virada: fama (reputação,
+ * que alimenta salário justo, sondagem e assinatura), moral, bônus no banco,
+ * multiplicador salarial (com teto) e pontos permanentes de assinatura.
+ */
+export function awardConsequences(input: {
+  worldBestRank?: number; goldenBootRank?: number;
+  calledUpSenior?: boolean; wonWorldCup?: boolean; weeklyWage?: number;
+}): AwardConsequences {
+  const wage = Math.max(0, input.weeklyWage || 0);
+  const out: AwardConsequences = {
+    reputation: 0, morale: 0, bankBonus: 0, wageMultiplier: 1, signaturePoints: 0, labels: [],
+  };
+  const add = (label: string, rep: number, morale: number, bonus: number, mult: number, sig: number) => {
+    out.labels.push(label); out.reputation += rep; out.morale += morale;
+    out.bankBonus += bonus; out.wageMultiplier *= mult; out.signaturePoints += sig;
+  };
+  if (input.worldBestRank === 1) add('Melhor do Mundo (Bola de Ouro)', 12, 12, Math.max(250000, wage * 8), 1.25, 35);
+  else if (input.worldBestRank === 2) add('2º Melhor do Mundo', 6, 6, Math.max(100000, wage * 4), 1.10, 15);
+  else if (input.worldBestRank === 3) add('3º Melhor do Mundo', 4, 4, Math.max(60000, wage * 2), 1.05, 8);
+  if (input.goldenBootRank === 1) add('Chuteira de Ouro', 8, 8, Math.max(150000, wage * 6), 1.15, 20);
+  else if (input.goldenBootRank === 2) add('Vice-artilheiro da temporada', 3, 3, Math.max(50000, wage * 2), 1.05, 6);
+  else if (input.goldenBootRank === 3) add('3º artilheiro da temporada', 2, 2, Math.max(30000, wage), 1.03, 3);
+  if (input.wonWorldCup) add('Campeão do Mundial de Seleções', 15, 15, Math.max(500000, wage * 12), 1.30, 40);
+  else if (input.calledUpSenior) add('Convocado pra seleção principal', 3, 3, Math.max(30000, wage * 2), 1.05, 5);
+  out.bankBonus = Math.min(2000000, Math.round(out.bankBonus));
+  out.wageMultiplier = Math.min(1.6, Math.round(out.wageMultiplier * 100) / 100);
+  return out;
+}
+
 /**
  * Calcula a premiação de Melhor do Mundo e Melhor Técnico do Ano
  */
@@ -33,63 +115,90 @@ export function calculateSeasonAwards(
     champA: Club;
     champCopa: Club;
     champSub20: Club;
+    champEuropa?: Club;
+    champLibertadores?: Club;
+    champSelecoes?: Club;
   }
 ): SeasonAwards {
   const year = state.seasonYear;
+  const scorers = aggregateSeasonScorers(state);
+  const goldenBoot: AwardCandidate[] = scorers.filter((s) => s.goals > 0).slice(0, 3).map((s, idx) => {
+    const club = state.clubs[s.clubId];
+    return {
+      rank: (idx + 1) as 1 | 2 | 3, name: s.name, clubName: s.clubName,
+      clubPrimaryColor: club?.primaryColor || '#14532d', clubSecondaryColor: club?.secondaryColor || '#ffffff',
+      clubShortName: club?.shortName || s.clubName.slice(0, 3).toUpperCase(),
+      statsLabel: `${s.goals} gols · ${s.assists} assistências em ${s.matches} jogos de clube`,
+      votesPoints: s.goals, isUser: s.isUser, avatarIcon: '👟',
+    };
+  });
 
   // 1. ELEIÇÃO DO MELHOR DO MUNDO (BOLA DE OURO / THE BEST)
+  // Critério: métrica da posição (goleiro não compete só por gol) + nota +
+  // OVR + reputação, com bônus por título grande. Elegível: sênior, 10+
+  // jogos e média 6,8+. Rival sai da temporada real (artilharia agregada),
+  // não de número fixo sorteado.
   const candidatePool: {
-    name: string;
-    club: Club;
-    statsLabel: string;
-    votesPoints: number;
-    isUser: boolean;
-    avatarIcon?: string;
+    name: string; club: Club; statsLabel: string; votesPoints: number; isUser: boolean; avatarIcon?: string;
   }[] = [];
 
-  // Se o usuário estiver no Modo Jogador, calcula sua votação real
   if (state.mode === 'player' && state.playerProfile) {
     const p = state.playerProfile;
-    const userClub = state.clubs[p.clubId] || champions.champA;
-    const userWonTitle = [champions.champA.id, champions.champCopa.id, champions.champSub20.id].includes(p.clubId);
-
-    // Votação pela métrica do pacote da posição: goleiro não compete só
-    // por gol — defesas e jogos sem sofrer gol contam (Luva de Ouro etc.).
-    const packAward = positionAwardScore(p.position, p.positionStats, p);
-    const votes = packAward.score + (userWonTitle ? 35 : 0);
-
-    candidatePool.push({
-      name: p.name,
-      club: userClub,
-      statsLabel: `${packFor(p.position).award.name}: ${packAward.statsLabel}`,
-      votesPoints: votes,
-      isUser: true,
-      avatarIcon: '⭐',
-    });
+    const eligible = !p.isYouthTeam && p.stats.matchesPlayed >= 10 && p.stats.averageRating >= 6.8;
+    if (eligible) {
+      const userClub = state.clubs[p.clubId] || champions.champA;
+      let titleBonus = 0;
+      if ([champions.champA.id, champions.champCopa.id].includes(p.clubId)) titleBonus += 35;
+      if (champions.champEuropa?.id === p.clubId || champions.champLibertadores?.id === p.clubId) titleBonus += 45;
+      if (champions.champSelecoes?.id === 'brasil' && p.nationalTeam?.isCurrentlyCalledUp) titleBonus += 50;
+      const packAward = positionAwardScore(p.position, p.positionStats, p);
+      candidatePool.push({
+        name: p.name, club: userClub,
+        statsLabel: `${packFor(p.position).award.name}: ${packAward.statsLabel}`,
+        votesPoints: packAward.score + titleBonus, isUser: true, avatarIcon: '⭐',
+      });
+    }
   }
 
-  // Candidatos IA do Brasileirão e do Mundo
-  const starAiPlayers = [
-    { name: 'Vinícius Júnior', club: champions.champA, goals: 28, assists: 14, rating: 8.4, over: 90, avatar: '⚡' },
-    { name: 'Erling Haaland', club: champions.champA, goals: 36, assists: 6, rating: 8.3, over: 91, avatar: '🎯' },
-    { name: 'Kylian Mbappé', club: champions.champA, goals: 31, assists: 11, rating: 8.2, over: 91, avatar: '🔥' },
-    { name: 'Rodrygo Silva', club: champions.champCopa, goals: 22, assists: 16, rating: 8.1, over: 88, avatar: '👟' },
-    { name: 'Jude Bellingham', club: champions.champA, goals: 21, assists: 15, rating: 8.2, over: 90, avatar: '🪄' },
-  ];
-
-  starAiPlayers.forEach((ai) => {
-    const votes = Math.round(
-      (ai.goals * 3.5) + (ai.assists * 2.8) + (ai.rating * 9.0) + (ai.over * 0.45) + Math.random() * 15
-    );
+  const rosterById = new Map<string, { overall: number; rating: number }>();
+  for (const club of Object.values(state.clubs || {})) {
+    for (const player of [...(club.roster || []), ...(club.youthRoster || [])]) {
+      rosterById.set(player.id, { overall: player.overall, rating: player.stats?.averageRating || 0 });
+    }
+  }
+  for (const scorer of scorers.filter((s) => !s.isUser).slice(0, 8)) {
+    const club = state.clubs[scorer.clubId] || champions.champA;
+    const info = rosterById.get(scorer.playerId);
+    const rating = info?.rating || 7.2;
+    const overall = info?.overall || 84;
+    const titleBonus = [champions.champA.id, champions.champCopa.id].includes(scorer.clubId) ? 35 : 0;
     candidatePool.push({
-      name: ai.name,
-      club: ai.club,
-      statsLabel: `${ai.goals} gols · ${ai.assists} assistências · Nota ${ai.rating}`,
-      votesPoints: votes,
-      isUser: false,
-      avatarIcon: ai.avatar,
+      name: scorer.name, club,
+      statsLabel: `${scorer.goals} gols · ${scorer.assists} assistências · Nota ${rating.toFixed(1)}`,
+      votesPoints: Math.round(scorer.goals * 3.5 + scorer.assists * 2.8 + rating * 9 + overall * 0.45 + titleBonus),
+      isUser: false, avatarIcon: '⚽',
     });
-  });
+  }
+  // Temporada vazia (save novo/simulação curta): rivais de referência pra
+  // votação nunca ficar só com o usuário.
+  if (candidatePool.length < 3) {
+    const stars = [
+      { name: 'Vinícius Júnior', goals: 28, assists: 14, rating: 8.4, over: 90, avatar: '⚡' },
+      { name: 'Erling Haaland', goals: 36, assists: 6, rating: 8.3, over: 91, avatar: '🎯' },
+      { name: 'Kylian Mbappé', goals: 31, assists: 11, rating: 8.2, over: 91, avatar: '🔥' },
+    ];
+    for (const ai of stars) {
+      if (candidatePool.some((c) => c.name === ai.name)) continue;
+      const realClub = Object.values(state.clubs || {}).find((club) =>
+        [...(club.roster || []), ...(club.youthRoster || [])].some((player) => player.name === ai.name));
+      candidatePool.push({
+        name: ai.name, club: realClub || champions.champA,
+        statsLabel: `${ai.goals} gols · ${ai.assists} assistências · Nota ${ai.rating}`,
+        votesPoints: Math.round(ai.goals * 3.5 + ai.assists * 2.8 + ai.rating * 9 + ai.over * 0.45),
+        isUser: false, avatarIcon: ai.avatar,
+      });
+    }
+  }
 
   candidatePool.sort((a, b) => b.votesPoints - a.votesPoints);
 
@@ -218,6 +327,7 @@ export function calculateSeasonAwards(
   return {
     year,
     worldBest,
+    goldenBoot,
     bestManager,
     bestYouth,
   };

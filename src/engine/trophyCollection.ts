@@ -38,9 +38,9 @@ export interface AwardDef {
 
 /** Premiações com nomes genéricos (sem marca oficial de premiação real). */
 export const AWARD_CATALOG: AwardDef[] = [
-  { id: 'melhor_mundo', name: 'Melhor Jogador do Mundo', icon: '🌍', criteria: 'Votação da temporada: desempenho na posição + nota média + overall + títulos.' },
+  { id: 'melhor_mundo', name: 'Melhor Jogador do Mundo', icon: '🌍', criteria: 'Bola de Ouro: sênior com 10+ jogos e média 6,8+; métrica da posição + nota + OVR + fama, bônus por título grande e Copa. Vencer sobe fama/moral, paga bônus, multiplica salário e dá pontos de assinatura.' },
   { id: 'melhor_brasil', name: 'Melhor Jogador do Brasil', icon: '🇧🇷', criteria: 'Melhor desempenho entre jogadores de clubes brasileiros na temporada.' },
-  { id: 'chuteira_ouro', name: 'Chuteira de Ouro', icon: '👟', criteria: 'Artilheiro da temporada: mais gols somando as competições.' },
+  { id: 'chuteira_ouro', name: 'Chuteira de Ouro', icon: '👟', criteria: 'Mais gols de clube sênior na temporada (liga, copas e continental somadas; seleção/Sub-20 fora). Desempate: assistências. Vencer sobe fama/moral, paga bônus, multiplica salário e dá pontos de assinatura.' },
   { id: 'luva_ouro', name: 'Luva de Ouro', icon: '🧤', criteria: 'Goleiro com mais defesas + jogos sem sofrer gol na temporada.' },
   { id: 'revelacao', name: 'Revelação do Ano', icon: '🌱', criteria: 'Jogador da base/Sub-20 com melhor desempenho e evolução.' },
   { id: 'craque_liga', name: 'Craque da Liga', icon: '⭐', criteria: 'Maior nota média da liga com participação mínima em jogos.' },
@@ -118,6 +118,13 @@ export function buildTrophyCollection(state: GameState): CollectionItem[] {
         id: `melhor-mundo-${awards.year}`, name: 'Melhor Jogador do Mundo', icon: '🌍',
         category: 'premio', year: awards.year, clubName: awards.worldBest[0].clubName,
         detail: awards.worldBest[0].statsLabel, count: 1,
+      });
+    }
+    if (awards.goldenBoot?.[0]?.isUser) {
+      items.push({
+        id: `chuteira-ouro-${awards.year}`, name: 'Chuteira de Ouro', icon: '👟',
+        category: 'premio', year: awards.year, clubName: awards.goldenBoot[0].clubName,
+        detail: awards.goldenBoot[0].statsLabel, count: 1,
       });
     }
     if (awards.bestManager[0]?.isUser) {

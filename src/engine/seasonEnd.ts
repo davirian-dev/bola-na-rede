@@ -10,12 +10,12 @@ import {
   recomputeStandings,
 } from './calendar';
 import { simulateWeekMatches } from './quickSim';
-import { calculateSeasonAwards, updateClubRankings, checkAndUnlockEpicSkills } from './awardsEngine';
+import { aggregateSeasonScorers, awardConsequences, calculateSeasonAwards, updateClubRankings, checkAndUnlockEpicSkills } from './awardsEngine';
 import { emptyFinanceLedger } from './managerEngine';
 import { buildTeamOfYear } from './teamOfYear';
 import { emptyPositionStats } from './positionPacks';
 import { retirementFarewell, shouldRetireAfterSeason } from './freestyle';
-import { renegotiateWage } from './economyRules';
+import { clubWageCap, renegotiateWage } from './economyRules';
 import { applyVacationToPlayer } from './seasonPhases';
 
 export interface SeasonSummaryResult {
@@ -211,13 +211,16 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
   }
 
   // 4. Calcula Premiações de Fim de Temporada (Melhor Jogador do Mundo, Melhor Treinador, Revelação, Time do Ano)
-  const seasonAwards = calculateSeasonAwards(state, {
+  const seasonAwards = calculateSeasonAwards(completed, {
     champA,
     champCopa,
     champSub20,
+    champEuropa,
+    champLibertadores,
+    champSelecoes,
   });
   // Time do Ano entra no histórico de premiações (11 + banco + técnico).
-  seasonAwards.teamOfYear = buildTeamOfYear(state, {
+  seasonAwards.teamOfYear = buildTeamOfYear(completed, {
     year: currentYear,
     coachName: seasonAwards.bestManager[0]?.name,
     coachClubName: seasonAwards.bestManager[0]?.clubName,
@@ -256,8 +259,12 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
   let retirementNews: { headline: string; body: string } | null = null;
 
   if (updatedPlayerProfile) {
-    const isTopScorer = updatedPlayerProfile.stats.goals >= 12;
-    const isTopAssist = updatedPlayerProfile.stats.assists >= 7;
+    // Artilheiro/assistência de verdade na temporada agregada (antes era
+    // chute fixo: 12 gols = "artilheiro" mesmo ficando em 20º).
+    const seasonScorers = aggregateSeasonScorers(completed);
+    const isTopScorer = seasonAwards.goldenBoot?.[0]?.isUser === true;
+    const assistLeader = [...seasonScorers].sort((a, b) => b.assists - a.assists || b.goals - a.goals)[0];
+    const isTopAssist = assistLeader?.isUser === true && assistLeader.assists > 0;
     const isWorldBest = seasonAwards.worldBest[0]?.isUser === true;
     const isChampion = userWonTrophy;
 
@@ -269,6 +276,16 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     });
 
     const wonSelecoes = newTrophies.some((tr) => tr.title.includes('Mundial de Seleções') && tr.seasonYear === currentYear);
+    // Prêmio/Copa/convocação mudam fama, moral, banco, salário e assinatura.
+    const consequences = awardConsequences({
+      worldBestRank: seasonAwards.worldBest.find((c) => c.isUser)?.rank,
+      goldenBootRank: seasonAwards.goldenBoot?.find((c) => c.isUser)?.rank,
+      calledUpSenior: updatedPlayerProfile.nationalTeam?.status === 'senior'
+        && updatedPlayerProfile.nationalTeam?.isCurrentlyCalledUp === true,
+      wonWorldCup: wonSelecoes,
+      weeklyWage: updatedPlayerProfile.weeklyWage,
+    });
+    if (consequences.labels.length > 0) seasonAwards.userConsequences = consequences;
     const prevCareer = updatedPlayerProfile.careerStats || { matchesPlayed: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: 0 };
     const seasonStats = updatedPlayerProfile.stats;
     const careerMatches = prevCareer.matchesPlayed + seasonStats.matchesPlayed;
@@ -276,7 +293,10 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       ...updatedPlayerProfile,
       age: updatedPlayerProfile.age + 1,
       energy: Math.min(100, Math.max(88,(updatedPlayerProfile.energy??75)+28)),
-      morale: Math.min(100,(updatedPlayerProfile.morale??70)+8),
+      morale: Math.min(100,(updatedPlayerProfile.morale??70)+8+consequences.morale),
+      reputation: Math.min(100, updatedPlayerProfile.reputation + consequences.reputation),
+      bankBalance: updatedPlayerProfile.bankBalance + consequences.bankBonus,
+      awardSignaturePoints: (updatedPlayerProfile.awardSignaturePoints || 0) + consequences.signaturePoints,
       injuryWeeks: Math.max(0,(updatedPlayerProfile.injuryWeeks??0)-2),
       careerStats: {
         matchesPlayed: careerMatches,
@@ -310,9 +330,13 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
         reputation: updatedPlayerProfile.reputation,
         isYouthTeam: updatedPlayerProfile.isYouthTeam,
       });
-      if (ren.changed) {
-        updatedPlayerProfile = { ...updatedPlayerProfile, weeklyWage: ren.wage };
-        epicSkillNewsText = epicSkillNewsText || `Contrato reajustado: ${updatedPlayerProfile.name} passa a receber R$ ${ren.wage.toLocaleString('pt-BR')}/semana no ${wageClub.name}.`;
+      const awardedWage = Math.min(
+        clubWageCap(wageClub),
+        Math.round((ren.changed ? ren.wage : updatedPlayerProfile.weeklyWage) * consequences.wageMultiplier),
+      );
+      if (awardedWage !== updatedPlayerProfile.weeklyWage) {
+        updatedPlayerProfile = { ...updatedPlayerProfile, weeklyWage: awardedWage };
+        epicSkillNewsText = epicSkillNewsText || `Contrato reajustado: ${updatedPlayerProfile.name} passa a receber R$ ${awardedWage.toLocaleString('pt-BR')}/semana no ${wageClub.name}.`;
       }
     }
 
@@ -418,6 +442,24 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       body: `Comandando o ${seasonAwards.bestManager[0]?.clubName}, o estrategista foi consagrado como o treinador mais influente da temporada.`,
     },
   ];
+
+  if (seasonAwards.goldenBoot?.[0]) {
+    awardsNews.push({
+      id: `news-golden-boot-${currentYear}-${Date.now() + 3}`,
+      week: 1, seasonYear: nextYear, category: 'destaque' as const,
+      headline: `Chuteira de Ouro ${currentYear}: ${seasonAwards.goldenBoot[0].name} termina como artilheiro da temporada!`,
+      body: `${seasonAwards.goldenBoot[0].statsLabel} pelo ${seasonAwards.goldenBoot[0].clubName}.`,
+    });
+  }
+  const userCons = seasonAwards.userConsequences;
+  if (userCons && userCons.labels.length > 0 && state.playerProfile) {
+    awardsNews.push({
+      id: `news-award-consequences-${currentYear}-${Date.now() + 4}`,
+      week: 1, seasonYear: nextYear, category: 'destaque' as const,
+      headline: `${state.playerProfile.name} colhe os frutos: ${userCons.labels.join(' + ')}`,
+      body: `Fama +${userCons.reputation}, moral +${userCons.morale}, bônus de R$ ${userCons.bankBonus.toLocaleString('pt-BR')} no banco, salário x${userCons.wageMultiplier.toFixed(2)} (teto do clube) e +${userCons.signaturePoints} pontos permanentes de assinatura.`,
+    });
+  }
 
   if (retirementNews) {
     awardsNews.unshift({
