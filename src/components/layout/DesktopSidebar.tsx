@@ -23,7 +23,8 @@ import {
   Swords,
   Globe,
   Heart,
-  Crown
+  Crown,
+  Target
 } from 'lucide-react';
 
 export function DesktopSidebar() {
@@ -51,6 +52,12 @@ export function DesktopSidebar() {
       href: '/lendas',
       icon: Crown,
       badge: 'NOVO',
+    },
+    {
+      label: 'Treino de chute',
+      href: '/arena-2d',
+      icon: Target,
+      badge: 'VARIEDADE',
     },
     {
       label: 'Mercado da Bola',

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Trophy, Award, Newspaper, Swords, MoreHorizontal,
-  CalendarDays, ShoppingBag, ArrowLeftRight, PencilRuler, LifeBuoy, Crown,
+  CalendarDays, ShoppingBag, ArrowLeftRight, PencilRuler, LifeBuoy, Crown, Target,
 } from 'lucide-react';
 
 export function MobileBottomNav() {
@@ -20,6 +20,7 @@ export function MobileBottomNav() {
   ];
   const moreItems = [
     { label: 'Lendas', href: '/lendas', icon: Crown },
+    { label: 'Treino chute', href: '/arena-2d', icon: Target },
     { label: 'Calendário', href: '/calendario', icon: CalendarDays },
     { label: 'Loja', href: '/loja-pix', icon: ShoppingBag },
     { label: 'Transferências', href: '/transferencias', icon: ArrowLeftRight },
