@@ -778,7 +778,7 @@ export default function RankingPage() {
       {activeTab === 'lendas' && (
         <div className="space-y-6">
           <div className="p-5 rounded-3xl bg-card border border-border">
-            <h3 className="font-display text-lg font-black">⭐ 100 Lendas do Futebol</h3>
+            <h3 className="font-display text-lg font-black">⭐ {REAL_LEGENDS.length} Lendas do Futebol</h3>
             <p className="text-xs text-muted-foreground mb-4">Desbloqueáveis jogando — nome e era reais, sem foto nem carta paga de pessoa real.</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {REAL_LEGENDS.map(([name, era, pos, rating]) => (
@@ -790,8 +790,8 @@ export default function RankingPage() {
             </div>
           </div>
           <div className="p-5 rounded-3xl bg-card border border-border">
-            <h3 className="font-display text-lg font-black">👔 Técnicos Famosos e Lendas dos Bancos</h3>
-            <p className="text-xs text-muted-foreground mb-4">60 atuais ligados aos clubes no modo treinador + 40 lendas.</p>
+            <h3 className="font-display text-lg font-black">👔 {REAL_COACHES.length + REAL_COACH_LEGENDS.length} Técnicos Famosos e Lendas dos Bancos</h3>
+            <p className="text-xs text-muted-foreground mb-4">{REAL_COACHES.length} atuais ligados aos clubes no modo treinador + {REAL_COACH_LEGENDS.length} lendas.</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {[...REAL_COACHES, ...REAL_COACH_LEGENDS].map(([name, team, formation, style, rating]) => (
                 <div key={name} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-secondary/60 border border-border">

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { generateBrazilDatabase } from '@/data/brazilSeed';
 import { generateEuropeanClubs } from '@/data/europeanLeaguesSeed';
@@ -33,6 +34,18 @@ describe('dados reais integrados', () => {
 
   it('contagens da base: 425 times/seleções, 1672 jogadores, 176 lendas, 101 técnicos', () => {
     expect(REAL_COUNTS).toEqual({ teams: 425, players: 1672, legends: 176, coaches: 101, youthBases: 20 });
+    expect(REAL_COUNTS.legends).toBe(REAL_LEGENDS.length);
+    expect(REAL_COUNTS.coaches).toBe(REAL_COACHES.length + REAL_COACH_LEGENDS.length);
+  });
+
+  it('título do ranking conta lendas/técnicos dos arrays, sem número fixo', () => {
+    const page = readFileSync(new URL('../../app/ranking/page.tsx', import.meta.url), 'utf8');
+    expect(page).toContain('{REAL_LEGENDS.length} Lendas do Futebol');
+    expect(page).toContain('{REAL_COACHES.length + REAL_COACH_LEGENDS.length} Técnicos');
+    expect(page).toContain('{REAL_COACHES.length} atuais');
+    expect(page).toContain('{REAL_COACH_LEGENDS.length} lendas');
+    expect(page).not.toMatch(/\d+ Lendas do Futebol/);
+    expect(page).not.toMatch(/\d+ atuais ligados/);
   });
 
   it('lendas auditadas: 160 sem duplicado, posições cobertas, essenciais presentes', () => {
