@@ -64,6 +64,7 @@ import { SaveBackupPanel } from '@/components/game/SaveBackupPanel';
 import { SimulateSeasonButton, SimulateUntilDecisionButton, YearSummaryModal } from '@/components/game/SeasonSkip';
 import { CareerStoryPanel, InterviewModal } from '@/components/game/CareerStoryPanel';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
+import { Chibi3D } from '@/components/game/Chibi3D';
 import { QuickTutorial } from '@/components/onboarding/QuickTutorial';
 import { canClaimReward, dailyObjective, dailyReward, dayKey, nextReturnLoop, objectiveDone, type ObjectiveBaseline, type ReturnLoopState } from '@/lib/returnLoop';
 import { playWhistle, playKick, playGoal } from '@/lib/soundEffects';
@@ -761,23 +762,27 @@ export default function DashboardPage() {
                   {/* Identidade com Avatar SVG e Escudos */}
                   <div className="flex flex-wrap items-center gap-3 sm:gap-4 min-w-0 w-full">
                     {/* Avatar Gráfico Personalizável */}
-                    <div 
-                      className="relative group cursor-pointer shrink-0" 
-                      onClick={() => setIsAvatarCreatorOpen(true)}
-                      title="Clique para editar visual do atleta/treinador"
-                      role="button"
-                      aria-label="Editar visual do personagem"
-                    >
-                      <AvatarDisplay
-                        preferChibi
-                        avatar={mode === 'player' ? playerProfile?.avatar : managerProfile?.avatar} 
+                    <div className="relative shrink-0" title="Arraste pra girar; toque no lápis pra personalizar">
+                      <Chibi3D
+                        avatar={mode === 'player' ? playerProfile?.avatar : managerProfile?.avatar}
                         age={mode === 'player' ? playerProfile?.age : managerProfile?.age}
-                        size="md" 
-                        className="ring-2 ring-emerald-500/50 hover:ring-emerald-400 transition-all rounded-full shadow-lg" 
+                        name={mode === 'player' ? playerProfile?.name : managerProfile?.name}
+                        number={playerProfile?.jerseyNumber || 10}
+                        kitColor={currentClub?.primaryColor}
+                        scene={mode === 'manager' ? 'terno' : 'campo'}
+                        className="h-36 w-28 rounded-2xl ring-2 ring-emerald-500/50 shadow-lg"
+                        fallback={(
+                          <AvatarDisplay preferChibi
+                            avatar={mode === 'player' ? playerProfile?.avatar : managerProfile?.avatar}
+                            age={mode === 'player' ? playerProfile?.age : managerProfile?.age}
+                            size="md" className="ring-2 ring-emerald-500/50 rounded-full shadow-lg" />
+                        )}
                       />
-                      <span className="absolute -bottom-1 -right-1 bg-emerald-500 text-zinc-950 p-1 rounded-full shadow text-[10px]" aria-hidden>
+                      <button type="button" aria-label="Personalizar boneco 3D"
+                        onClick={() => setIsAvatarCreatorOpen(true)}
+                        className="absolute -bottom-2 -right-2 flex h-9 w-9 items-center justify-center rounded-full bg-emerald-500 text-sm shadow-lg cursor-pointer">
                         ✏️
-                      </span>
+                      </button>
                     </div>
 
                     {mode === 'player' && playerProfile && (

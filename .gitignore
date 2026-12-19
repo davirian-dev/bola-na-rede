@@ -40,3 +40,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# chibi3d: .glb gerado no build a partir do .glb.b64
+/public/chibi3d/assets/*.glb

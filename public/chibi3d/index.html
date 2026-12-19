@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bola na Rede — Chibi 3D (protótipo)</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app"></div>
+<div id="hud">
+  <div id="title">
+    <h1>⚽ Bola na Rede</h1>
+    <p>Chibi 3D em tempo real — protótipo</p>
+  </div>
+  <div id="fps">— fps</div>
+</div>
+<nav id="scenes">
+  <button data-scene="campo" class="on">Em Campo</button>
+  <button data-scene="apresentacao">Apresentação</button>
+  <button data-scene="terno">Terno VIP</button>
+  <button data-scene="chute">Chute</button>
+</nav>
+<div id="tools">
+  <button id="flipBtn" type="button">Girar 180°</button>
+  <button id="panelBtn" type="button">Recolher painel</button>
+</div>
+<section id="panel">
+  <div class="row"><span class="lbl">Idade</span>
+    <button class="chip age" data-age="crianca">Rua 10</button>
+    <button class="chip age" data-age="base">Base 16</button>
+    <button class="chip age on" data-age="adulto">Adulto 21</button>
+    <button class="chip age" data-age="auge">Auge 28</button>
+    <button class="chip age" data-age="veterano">Veterano 35</button>
+    <button class="chip age" data-age="lenda">Lenda 40</button>
+  </div>
+  <div class="row"><span class="lbl">Modelo .glb</span>
+    <label class="chip" id="glbLabel" for="glbFile">Carregar .glb</label>
+    <input id="glbFile" type="file" accept=".glb,.gltf" hidden>
+    <button class="chip" id="glbBack" style="display:none">Boneco procedural</button>
+    <span id="glbStatus">procedural</span>
+  </div>
+  <div class="row">
+    <span class="lbl">Nome</span>
+    <input id="inName" type="text" value="DAVI" maxlength="12" autocomplete="off">
+    <span class="lbl" style="width:auto">Nº</span>
+    <input id="inNum" type="number" value="10" min="1" max="99">
+  </div>
+  <div class="row"><span class="lbl">Kit</span><span id="kitSw"></span></div>
+  <div class="row"><span class="lbl">Cabelo</span>
+    <button class="chip hair on" data-hair="cornrows">Cornrows</button>
+    <button class="chip hair" data-hair="fade">Degradê</button>
+    <button class="chip hair" data-hair="moicano">Moicano</button>
+  </div>
+  <div class="row"><span class="lbl">Cor cabelo</span><span id="hairSw"></span></div>
+  <div class="row"><span class="lbl">Pele</span><span id="skinSw"></span></div>
+  <div class="row"><span class="lbl">Barba</span>
+    <button class="chip beard" data-beard="none">Sem</button>
+    <button class="chip beard on" data-beard="cavanhaque">Bigode + cavanhaque</button>
+    <button class="chip beard" data-beard="cheia">Cheia</button>
+  </div>
+  <div class="row"><span class="lbl">Tatuagem</span>
+    <button class="chip" id="tatBtn">Ligada</button>
+    <span id="hint">arrasta pra girar o boneco</span>
+  </div>
+</section>
+<script src="lib/three.min.js"></script>
+<script src="lib/GLTFLoader.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

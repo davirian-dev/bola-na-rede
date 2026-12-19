@@ -1,0 +1,75 @@
+import type { CharacterAvatar } from '@/types/game';
+import type { GraphicsQualityPreset } from '@/engine/momentPhysics';
+
+export type ChibiAgePhase = 'crianca' | 'base' | 'adulto' | 'auge' | 'veterano' | 'lenda';
+export type Chibi3dScene = 'campo' | 'apresentacao' | 'terno' | 'chute';
+
+export const CHIBI_AGE_PHASES: { id: ChibiAgePhase; label: string; age: number }[] = [
+  { id: 'crianca', label: 'Rua', age: 10 },
+  { id: 'base', label: 'Base', age: 16 },
+  { id: 'adulto', label: 'Adulto', age: 21 },
+  { id: 'auge', label: 'Auge', age: 28 },
+  { id: 'veterano', label: 'Veterano', age: 35 },
+  { id: 'lenda', label: 'Lenda', age: 40 },
+];
+
+/** Fase visual acompanha a idade da carreira (criança da rua -> lenda). */
+export function chibiAgePhase(age: number | undefined): ChibiAgePhase {
+  const a = Number.isFinite(age) ? Number(age) : 21;
+  if (a <= 13) return 'crianca';
+  if (a <= 18) return 'base';
+  if (a <= 24) return 'adulto';
+  if (a <= 32) return 'auge';
+  if (a <= 37) return 'veterano';
+  return 'lenda';
+}
+
+export function chibiAgeLabel(age: number | undefined): string {
+  const phase = chibiAgePhase(age);
+  return CHIBI_AGE_PHASES.find((p) => p.id === phase)?.label ?? 'Adulto';
+}
+
+/** Básico nunca baixa o pacote 3D; Equilibrado/Alto/Ultra carregam. */
+export function shouldLoadChibi3d(preset: GraphicsQualityPreset): boolean {
+  return preset !== 'basico';
+}
+
+export interface Chibi3dState {
+  scene: Chibi3dScene;
+  age: ChibiAgePhase;
+  name: string;
+  number: string;
+  kit: string;
+  hair: 'cornrows' | 'fade' | 'moicano' | 'none';
+  hairColor: string;
+  skin: string;
+  beard: 'none' | 'cavanhaque' | 'cheia';
+  tattoo: boolean;
+}
+
+export function chibi3dState(
+  avatar: CharacterAvatar | undefined,
+  opts: { age?: number; name?: string; number?: number; kitColor?: string; scene?: Chibi3dScene } = {},
+): Chibi3dState {
+  const legacyHair = avatar?.hairStyle === 'dreads' || avatar?.hairStyle === 'afro'
+    ? 'cornrows'
+    : avatar?.hairStyle === 'bald'
+      ? 'none'
+      : 'fade';
+  return {
+    scene: opts.scene ?? (avatar?.clothingStyle === 'suit' ? 'terno' : 'campo'),
+    age: chibiAgePhase(opts.age),
+    name: (opts.name || 'JOGADOR').toUpperCase().slice(0, 12),
+    number: String(Math.max(1, Math.min(99, Math.round(opts.number || avatar?.jerseyNumber || 10)))),
+    kit: avatar?.kitColor || opts.kitColor || '#16a34a',
+    hair: avatar?.chibiHair ?? legacyHair,
+    hairColor: avatar?.hairColor || '#140d08',
+    skin: avatar?.skinTone || '#c68642',
+    beard: avatar?.facialHair === 'beard'
+      ? 'cheia'
+      : avatar?.facialHair === 'none' || !avatar?.facialHair
+        ? 'none'
+        : 'cavanhaque',
+    tattoo: avatar?.tattoo ?? true,
+  };
+}

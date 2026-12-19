@@ -6,6 +6,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { CharacterAvatar } from '@/types/game';
 import { AvatarDisplay } from './AvatarDisplay';
+import { Chibi3D } from './Chibi3D';
+import { CHIBI_AGE_PHASES, chibiAgeLabel, type Chibi3dScene } from '@/engine/chibiAge';
 import { useGameStore } from '@/store/gameStore';
 import { useIsMounted } from '@/hooks/useIsMounted';
 import { Sparkles, Check, X, User } from 'lucide-react';
@@ -92,7 +94,10 @@ export function AvatarCreatorModal({
 
   const mounted = useIsMounted();
   const [previewAge, setPreviewAge] = useState<number>(
-    mode === 'player' ? (playerProfile?.age || 18) : (managerProfile?.age || 42)
+    mode === 'player' ? (playerProfile?.age || 21) : (managerProfile?.age || 40)
+  );
+  const [scene3d, setScene3d] = useState<Chibi3dScene>(
+    (initialAvatar?.clothingStyle || (mode === 'manager' ? 'suit' : 'jersey')) === 'suit' ? 'terno' : 'campo'
   );
 
   // Trava scroll da página ao abrir modal
@@ -185,13 +190,30 @@ export function AvatarCreatorModal({
 
         {/* Prévia do Avatar Central com Nome, Clube e Envelhecimento */}
         <div className="flex flex-col items-center justify-center py-4 bg-secondary/40 rounded-2xl border border-border/60 mb-5 relative">
-          <AvatarDisplay
+          <Chibi3D
             avatar={avatar}
             age={previewAge}
-            size="xl"
-            clubPrimaryColor={primaryCol}
-            clubSecondaryColor={secondaryCol}
+            name={displayName}
+            number={avatar.jerseyNumber || playerProfile?.jerseyNumber || 10}
+            kitColor={primaryCol}
+            scene={scene3d}
+            className="w-full h-[300px] rounded-2xl"
+            fallback={(
+              <div className="flex h-[300px] w-full items-center justify-center">
+                <AvatarDisplay avatar={avatar} age={previewAge} size="xl"
+                  clubPrimaryColor={primaryCol} clubSecondaryColor={secondaryCol} />
+              </div>
+            )}
           />
+          <div className="mt-3 flex flex-wrap justify-center gap-1.5" role="tablist" aria-label="Cena do boneco 3D">
+            {([['campo', 'Em Campo'], ['apresentacao', 'Apresentação'], ['terno', 'Terno VIP'], ['chute', 'Chute']] as [Chibi3dScene, string][]).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={scene3d === id}
+                onClick={() => setScene3d(id)}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-black cursor-pointer ${scene3d === id ? 'bg-emerald-500 text-zinc-950 border-emerald-500' : 'bg-secondary/60 border-border text-muted-foreground'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
           <span className="text-sm font-black text-foreground mt-2.5">
             {displayName}
           </span>
@@ -207,21 +229,21 @@ export function AvatarCreatorModal({
                 Simulação de Envelhecimento:
               </span>
               <span className="font-black text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                {previewAge} anos {previewAge <= 19 ? '• Promessa' : previewAge <= 29 ? '• Auge' : previewAge <= 36 ? '• Experiente' : previewAge <= 47 ? '• Veterano' : '• Comandante'}
+                {previewAge} anos • {chibiAgeLabel(previewAge)}
               </span>
             </div>
 
             <input
               type="range"
-              min={16}
-              max={65}
+              min={10}
+              max={45}
               value={previewAge}
               onChange={(e) => setPreviewAge(Number(e.target.value))}
               className="w-full accent-emerald-500 cursor-pointer h-2 bg-secondary rounded-lg"
             />
 
             <div className="flex items-center justify-between gap-1 mt-2">
-              {[17, 24, 34, 42, 55].map((agePreset) => (
+              {CHIBI_AGE_PHASES.map((phase) => phase.age).map((agePreset) => (
                 <button
                   key={agePreset}
                   type="button"
@@ -372,6 +394,49 @@ export function AvatarCreatorModal({
               </button>
             </div>
           </div>
+        </div>
+
+        {/* Boneco 3D: cabelo, tatuagem, kit e número (salva no save) */}
+        <div className="mt-5 space-y-4 border-t border-border pt-4">
+          <div>
+            <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-2">Cabelo do Boneco 3D</label>
+            <div className="grid grid-cols-4 gap-2">
+              {([['cornrows', 'Cornrows'], ['fade', 'Degradê'], ['moicano', 'Moicano'], ['none', 'Sem']] as const).map(([id, label]) => (
+                <button key={id} type="button"
+                  onClick={() => setAvatar({ ...avatar, chibiHair: id, hairStyle: id === 'cornrows' ? 'dreads' : id === 'none' ? 'bald' : 'undercut' })}
+                  className={`p-2 rounded-xl text-xs font-bold border cursor-pointer ${(avatar.chibiHair ?? (avatar.hairStyle === 'dreads' || avatar.hairStyle === 'afro' ? 'cornrows' : avatar.hairStyle === 'bald' ? 'none' : 'fade')) === id ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400' : 'bg-secondary/60 border-border text-foreground'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-end gap-4">
+            <div>
+              <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-2">Tatuagem</label>
+              <button type="button" onClick={() => setAvatar({ ...avatar, tattoo: !(avatar.tattoo ?? true) })}
+                className={`p-2 px-4 rounded-xl text-xs font-bold border cursor-pointer ${(avatar.tattoo ?? true) ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400' : 'bg-secondary/60 border-border text-foreground'}`}>
+                {(avatar.tattoo ?? true) ? 'Ligada' : 'Desligada'}
+              </button>
+            </div>
+            <div>
+              <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-2">Número</label>
+              <input type="number" min={1} max={99} value={avatar.jerseyNumber || 10}
+                onChange={(e) => setAvatar({ ...avatar, jerseyNumber: Math.max(1, Math.min(99, Number(e.target.value) || 10)) })}
+                className="w-20 rounded-xl border border-border bg-secondary px-3 py-2 text-sm font-bold" />
+            </div>
+            <div>
+              <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-2">Cor do Kit</label>
+              <div className="flex items-center gap-2">
+                {['#16a34a', '#dc2626', '#2563eb', '#facc15', '#111827', '#f8fafc', '#9333ea', '#ea580c'].map((c) => (
+                  <button key={c} type="button" aria-label={`Kit ${c}`}
+                    onClick={() => setAvatar({ ...avatar, kitColor: c })}
+                    className={`h-8 w-8 rounded-full border-2 cursor-pointer ${(avatar.kitColor || primaryCol) === c ? 'border-emerald-400 ring-2 ring-emerald-500/40' : 'border-border'}`}
+                    style={{ backgroundColor: c }} />
+                ))}
+              </div>
+            </div>
+          </div>
+          <p className="text-[11px] text-muted-foreground">A idade acompanha a carreira sozinha: criança da rua, base, adulto, auge, veterano e lenda. No Básico o boneco 3D não baixa.</p>
         </div>
 
         {/* Botão Salvar */}

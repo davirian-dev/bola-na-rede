@@ -24,6 +24,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { ProModal } from '@/components/game/ProModal';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
 import { AvatarCreatorModal } from '@/components/game/AvatarCreatorModal';
+import { Chibi3D } from '@/components/game/Chibi3D';
 import { formatCurrency } from '@/lib/calculations';
 import { CharacterAvatar, PlayStyleGoldId, ManagerPlayStyleGoldId, LegendArchetypeId } from '@/types/game';
 import { PLAYSTYLES_GOLD } from '@/data/playStylesSeed';
@@ -102,9 +103,11 @@ export default function NewCareerPage() {
   const [isAvatarModalOpen, setIsAvatarModalOpen] = useState(false);
   const [avatar, setAvatar] = useState<CharacterAvatar>({
     skinTone: '#c68b59',
-    hairStyle: 'undercut',
-    hairColor: '#18181b',
-    facialHair: 'none',
+    hairStyle: 'dreads',
+    hairColor: '#140d08',
+    facialHair: 'mustache',
+    chibiHair: 'cornrows',
+    tattoo: true,
     clothingStyle: 'jersey',
     jerseyNumber: 10,
   });
@@ -1282,14 +1285,19 @@ export default function NewCareerPage() {
                     </div>
 
                     {/* Avatar Oficial do Jogador com Envelhecimento e Personalização */}
-                    <div className="mx-auto flex justify-center mb-3 relative">
-                      <AvatarDisplay
-                        avatar={avatar}
-                        size="xl"
-                        clubPrimaryColor={selectedClub?.primaryColor}
-                        clubSecondaryColor={selectedClub?.secondaryColor}
-                        className="ring-2 ring-emerald-500/50 shadow-lg"
-                      />
+                    <div className="mx-auto mb-3 relative">
+                      <Chibi3D avatar={avatar} age={playerAge}
+                        name={playerNickname || playerName || 'JOGADOR'} number={jerseyNumber}
+                        kitColor={selectedClub?.primaryColor} scene="apresentacao"
+                        className="h-64 w-full rounded-2xl ring-2 ring-emerald-500/50 shadow-lg"
+                        fallback={(
+                          <div className="flex h-64 items-center justify-center">
+                            <AvatarDisplay avatar={avatar} age={playerAge} size="xl"
+                              clubPrimaryColor={selectedClub?.primaryColor}
+                              clubSecondaryColor={selectedClub?.secondaryColor}
+                              className="ring-2 ring-emerald-500/50 shadow-lg" />
+                          </div>
+                        )} />
                       <span className="absolute bottom-0 right-1/2 translate-x-10 text-sm bg-card p-0.5 rounded-full border border-border shadow">
                         {COUNTRIES.find((c) => c.name === nationality)?.flag || '🇧🇷'}
                       </span>

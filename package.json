@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/decode-chibi3d.mjs && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
