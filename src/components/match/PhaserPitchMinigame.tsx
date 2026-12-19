@@ -52,6 +52,8 @@ export default function PhaserPitchMinigame({
   const containerRef = useRef<HTMLDivElement>(null);
   const actionModeRef = useRef<PitchActionMode>('shoot');
   const triggerQuickPassRef = useRef<(() => void) | null>(null);
+  const triggerQuickShotRef = useRef<((side: -1 | 0 | 1) => void) | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const resetMatchStatsRef = useRef<(() => void) | null>(null);
 
   const [challengeMode, setChallengeMode] = useState<'free' | 'challenge5'>('free');
@@ -98,6 +100,12 @@ export default function PhaserPitchMinigame({
       setStatusBanner('Modo CHUTE: arraste a bola para trás e solte para finalizar!');
     }
   };
+
+  useEffect(() => {
+    // Lance decisivo nasce no fim do modal: rola até ele pra bola caber na tela.
+    const t = setTimeout(() => rootRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     let game: import('phaser').Game | null = null;
@@ -471,6 +479,12 @@ export default function PhaserPitchMinigame({
           });
 
           // Expor ações rápidas para os botões React (Tocar Agora / Zerar)
+          triggerQuickShotRef.current = (side: -1 | 0 | 1) => {
+            if (this.shotActive || this.passInFlight) return;
+            // Mesmo vetor do arrasto-estilingue: canto esq/centro/canto dir.
+            this.executeShot(side * 15, -122);
+          };
+
           triggerQuickPassRef.current = () => {
             if (this.shotActive || this.passInFlight || this.viaPassPhase) return;
             this.executePassToward(this.teammate.x, this.teammate.y);
@@ -846,7 +860,7 @@ export default function PhaserPitchMinigame({
   }, [mode, balance.difficultyScore]);
 
   return (
-    <div className="flex w-full max-w-[400px] flex-col items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-zinc-950 p-3.5 text-white shadow-2xl">
+    <div ref={rootRef} className="flex w-full max-w-[400px] flex-col items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-zinc-950 p-3.5 text-white shadow-2xl scroll-mt-3">
       {/* Header */}
       <div className="flex w-full items-center justify-between gap-2">
         <div className="flex items-center gap-2 truncate">
@@ -971,9 +985,23 @@ export default function PhaserPitchMinigame({
         </button>
       )}
 
-      {/* Canvas Phaser 3 */}
-      <div className="relative w-full overflow-hidden rounded-xl border border-white/10 touch-none">
-        <div ref={containerRef} className="w-full" />
+      {/* Instrução visível: o gesto é estilingue a partir da bola */}
+      <p className="w-full rounded-xl bg-emerald-500/10 border border-emerald-500/30 px-3 py-2 text-[11px] font-bold leading-snug text-emerald-100" aria-live="polite">
+        {actionMode === 'pass'
+          ? '👟 Passe: arraste da bola em direção ao parceiro e solte — ou toque em “Tocar Agora”.'
+          : '🎯 Chute: encoste na bola, arraste pra baixo (estilingue) mirando o canto e solte. Sem arrastar, usa os botões de direção:'}
+      </p>
+      {actionMode === 'shoot' && status !== 'shot' && (
+        <div className="grid w-full grid-cols-3 gap-2" role="group" aria-label="Chutar por direção">
+          <button type="button" onClick={() => triggerQuickShotRef.current?.(-1)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">◀ Canto esq.</button>
+          <button type="button" onClick={() => triggerQuickShotRef.current?.(0)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">Centro</button>
+          <button type="button" onClick={() => triggerQuickShotRef.current?.(1)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">Canto dir. ▶</button>
+        </div>
+      )}
+
+      {/* Canvas Phaser 3: altura limitada à tela pra bola não ficar fora */}
+      <div className="relative overflow-hidden rounded-xl border border-white/10 touch-none mx-auto" style={{ width: 'min(100%, calc((100dvh - 340px) * 0.6667))', minWidth: 'min(100%, 240px)' }}>
+        <div ref={containerRef} className="w-full aspect-[2/3]" />
 
         {challengeDone && (
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/85 backdrop-blur-sm p-5 text-center space-y-3 animate-in fade-in">
@@ -997,7 +1025,7 @@ export default function PhaserPitchMinigame({
 
       {/* Rodapé de Feedback */}
       <div className="flex w-full items-center justify-between gap-2 text-[11px] text-zinc-300">
-        <span className="truncate font-medium">{statusBanner}</span>
+        <span className="font-medium leading-snug">{statusBanner}</span>
         {mode !== 'match_clutch' && (
           <button
             type="button"

@@ -495,6 +495,26 @@ export const CUSTOM_OPTIONS = {
 export function customizationUnlocked(shells: number, premium: boolean): boolean {
   return !premium || shells >= 6;
 }
+/** Personalização do freestyle nasce do avatar da criação (mesma fonte). */
+export function customizationFromAvatar(
+  avatar: { skinTone?: string; hairColor?: string; chibiHair?: string; hairStyle?: string; kitColor?: string; jerseyNumber?: number } | undefined,
+  jerseyNumber?: number,
+  nickname?: string,
+): PlayerCustomization {
+  const hair = avatar?.chibiHair === 'moicano' ? 'moicano'
+    : avatar?.chibiHair === 'cornrows' ? 'tranca nagô'
+    : avatar?.chibiHair === 'none' ? 'careca'
+    : avatar?.chibiHair === 'fade' ? 'fade' : undefined;
+  return sanitizeCustomization({
+    ...(avatar?.skinTone ? { skin: avatar.skinTone } : {}),
+    ...(avatar?.hairColor ? { hairColor: avatar.hairColor } : {}),
+    ...(hair ? { hairStyle: hair } : {}),
+    ...(avatar?.kitColor ? { shirtColor: avatar.kitColor, socksColor: avatar.kitColor } : {}),
+    number: avatar?.jerseyNumber || jerseyNumber || 10,
+    ...(nickname ? { nickname } : {}),
+  });
+}
+
 export function sanitizeCustomization(input: Partial<PlayerCustomization> | undefined): PlayerCustomization {
   const c = { ...DEFAULT_CUSTOMIZATION, ...(input ?? {}) };
   c.heightCm = Math.max(150, Math.min(210, Math.round(c.heightCm || 178)));

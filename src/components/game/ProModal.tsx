@@ -222,7 +222,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
         {planTier !== 'pro' && (
           <>
             {/* Alternador de Preço */}
-            <div className="flex items-center justify-center p-1 bg-zinc-900 rounded-2xl mb-3.5 max-w-xs mx-auto border border-zinc-800">
+            <div className="flex items-center justify-center p-1 bg-zinc-900 rounded-2xl mb-3.5 w-full max-w-sm mx-auto border border-zinc-800">
               <button
                 type="button"
                 onClick={() => setBillingCycle('lifetime')}
@@ -232,8 +232,8 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
-                <span>Vitalício</span>
-                <span className="text-[9px] bg-zinc-950/20 px-1 rounded font-black">PRO</span>
+                <span className="whitespace-nowrap">Vitalício</span>
+                <span className="text-[9px] bg-zinc-950/20 px-1 rounded font-black shrink-0">PRO</span>
               </button>
               <button
                 type="button"
@@ -250,13 +250,13 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
 
             {/* Card de Preço & Pix Oficial */}
             <div className="p-3.5 sm:p-4 rounded-2xl bg-zinc-900/90 border border-amber-500/40 mb-3.5 space-y-3">
-              <div className="flex items-center justify-between">
-                <div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
                   <span className="text-[10px] text-zinc-400 uppercase font-black tracking-widest block">
                     {billingCycle === 'lifetime' ? 'Acesso Vitalício PRO' : 'Assinatura Mensal'}
                   </span>
-                  <div className="flex items-baseline gap-1 mt-0.5">
-                    <span className="text-2xl font-black text-amber-400 font-display">
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 mt-0.5">
+                    <span className="text-2xl font-black text-amber-400 font-display whitespace-nowrap shrink-0">
                       {selectedPrice}
                     </span>
                     <span className="text-xs text-zinc-400 font-bold">
@@ -266,7 +266,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
                 </div>
 
                 <div className="text-right">
-                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-block">
+                  <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-block whitespace-nowrap">
                     Liberação manual
                   </span>
                 </div>

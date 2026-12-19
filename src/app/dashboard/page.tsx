@@ -567,6 +567,7 @@ export default function DashboardPage() {
                     ? Math.max(0, 3 - (playerProfile.trainingGainsThisWeek || 0))
                     : 3,
                   retired: Boolean(playerProfile?.retired),
+                  mode: mode === 'manager' ? 'manager' : 'player',
                 })}
               </p>
               {playerProfile && !playerProfile.retired && (rewardClaimedToday ? (
@@ -768,7 +769,7 @@ export default function DashboardPage() {
                         age={mode === 'player' ? playerProfile?.age : managerProfile?.age}
                         name={mode === 'player' ? playerProfile?.name : managerProfile?.name}
                         number={playerProfile?.jerseyNumber || 10}
-                        kitColor={currentClub?.primaryColor}
+                        kitColor={(mode === 'player' ? playerProfile?.avatar?.kitColor : managerProfile?.avatar?.kitColor) || currentClub?.primaryColor}
                         scene={mode === 'manager' ? 'terno' : 'campo'}
                         className="h-36 w-28 rounded-2xl ring-2 ring-emerald-500/50 shadow-lg"
                         fallback={(
@@ -1418,8 +1419,8 @@ export default function DashboardPage() {
                                 : 'bg-secondary/40 border-border/60 opacity-65'
                             }`}
                           >
-                            <div className="flex items-center justify-between">
-                              <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center justify-between gap-1.5">
+                              <div className="flex items-center gap-1.5 min-w-0">
                                 <div className={`w-7 h-7 rounded-lg bg-gradient-to-br ${drink.bgGradient} text-white flex items-center justify-center text-sm shadow-sm`}>
                                   {drink.icon}
                                 </div>
@@ -1427,7 +1428,7 @@ export default function DashboardPage() {
                                   {drink.colorName}
                                 </span>
                               </div>
-                              <span className="font-mono text-xs font-black text-foreground">
+                              <span className="font-mono text-xs font-black text-foreground whitespace-nowrap shrink-0">
                                 {stock} {stock === 1 ? 'lata' : 'latas'}
                               </span>
                             </div>
@@ -2278,7 +2279,9 @@ export default function DashboardPage() {
                                        k === 'crossing' ? 'Cruzamento' :
                                        k === 'heading' ? 'Cabeceio' :
                                        k === 'jumping' ? 'Salto' :
-                                       k === 'elasticity' ? 'Elasticidade' : k}
+                                       k === 'elasticity' ? 'Elasticidade' :
+                                       k === 'attacking' ? 'Ataque' :
+                                       k === 'positioning' ? 'Posicionamento' : k}
                               </span>
                             ))}
                           </div>
@@ -3213,8 +3216,8 @@ export default function DashboardPage() {
       {/* MODAL 5: MINIGAMES LIVRES DE TREINO (NSS) */}
       {/* ============================================================ */}
       {isTrainingModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="bg-card border border-emerald-500/40 rounded-3xl max-w-2xl w-full max-h-[92vh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative space-y-4">
+        <div className="fixed inset-0 z-50 flex overflow-y-auto p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+          <div className="m-auto bg-card border border-emerald-500/40 rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative space-y-4">
             <div className="flex flex-col gap-3 border-b border-border pb-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

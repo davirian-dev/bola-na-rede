@@ -97,6 +97,8 @@ export interface DailyObjectiveInput {
   /** Ganhos de treino ainda disponíveis nesta semana (0..3). */
   trainingGainsLeft?: number;
   retired?: boolean;
+  /** Treinador não busca nota: comanda o time. */
+  mode?: 'player' | 'manager';
 }
 
 /** Objetivo curto e verdadeiro pra sessão de hoje. */
@@ -104,12 +106,19 @@ export function dailyObjective(input: DailyObjectiveInput): string {
   if (input.retired) return 'Decide teu legado: filho assume, virar técnico ou nova carreira.';
   if (input.currentWeek > 48) return 'Fecha a temporada e vê teu ano na vitrine de troféus.';
   if (input.hasMatchThisWeek) {
+    if (input.mode === 'manager') {
+      return input.opponentName
+        ? `Comanda a rodada contra o ${input.opponentName} e sai sem derrota.`
+        : 'Comanda a rodada desta semana e sai sem derrota.';
+    }
     return input.opponentName
       ? `Joga a rodada contra o ${input.opponentName} e busca nota 7+.`
       : 'Joga a rodada desta semana e busca nota 7+.';
   }
   if ((input.trainingGainsLeft ?? 0) > 0) {
-    return 'Sem jogo nesta semana: treina um fundamento e sobe atributo.';
+    return input.mode === 'manager'
+      ? 'Sem jogo nesta semana: ajusta treino e tática do elenco.'
+      : 'Sem jogo nesta semana: treina um fundamento e sobe atributo.';
   }
   return 'Semana de folga: confere a tabela e prepara a próxima rodada.';
 }

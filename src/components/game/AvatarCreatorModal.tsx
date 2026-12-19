@@ -161,8 +161,8 @@ export function AvatarCreatorModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-zinc-950 text-foreground border border-border/80 rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl relative flex flex-col max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-[99999] flex overflow-y-auto p-3 sm:p-5 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="m-auto bg-zinc-950 text-foreground border border-border/80 rounded-3xl max-w-xl w-full p-5 sm:p-7 shadow-2xl relative flex flex-col max-h-[92dvh] overflow-y-auto">
         
         {/* Cabeçalho */}
         <div className="flex items-center justify-between border-b border-border pb-3 mb-4">
@@ -195,7 +195,7 @@ export function AvatarCreatorModal({
             age={previewAge}
             name={displayName}
             number={avatar.jerseyNumber || playerProfile?.jerseyNumber || 10}
-            kitColor={primaryCol}
+            kitColor={avatar.kitColor || primaryCol}
             scene={scene3d}
             className="w-full h-[300px] rounded-2xl"
             fallback={(

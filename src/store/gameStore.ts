@@ -142,7 +142,7 @@ import {
   trainingAttributeCap,
   TRANSFER_PROBE_COOLDOWN_WEEKS,
 } from '@/engine/economyRules';
-import { CELEBRATIONS } from '@/engine/freestyle';
+import { CELEBRATIONS, customizationFromAvatar } from '@/engine/freestyle';
 import { decideSimulatedTransfer } from '@/engine/transferDecision';
 import { accumulatePositionStats, applyPositionSwitch, emptyPositionStats, packFor } from '@/engine/positionPacks';
 import { LegendArchetypeId } from '@/types/game';
@@ -2012,13 +2012,17 @@ export const useGameStore = create<GameStore>()(
           positionStats: emptyPositionStats(),
           positionHistory: [],
           lifestyleAssets: ['Chuteira Básica de Treino', 'Celular Simples'],
-          avatar: avatar || {
+          avatar: avatar ? { ...avatar, jerseyNumber } : {
             skinTone: '#c68b59',
             hairStyle: 'undercut',
             hairColor: '#18181b',
             facialHair: 'none',
             clothingStyle: 'jersey',
             jerseyNumber,
+          },
+          freestyle: {
+            bestScore: 0, bestChain: 0, sessions: 0, shells: 0,
+            customization: customizationFromAvatar(avatar, jerseyNumber, nickname || name.split(' ')[0]),
           },
         };
 

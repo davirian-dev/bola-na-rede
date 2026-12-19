@@ -936,12 +936,12 @@ export default function NewCareerPage() {
 
                     {/* Idade Inicial Calibrando o Overall */}
                     <div className="p-4 rounded-2xl bg-secondary/50 border border-border space-y-2">
-                      <div className="flex items-center justify-between">
-                        <label className="text-xs font-bold text-foreground uppercase flex items-center gap-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <label className="text-xs font-bold text-foreground uppercase flex items-center gap-1.5 whitespace-nowrap">
                           <span>Idade de Início:</span>
                           <span className="text-emerald-500 font-black">{playerAge} anos</span>
                         </label>
-                        <span className="text-[11px] font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md">
+                        <span className="text-[11px] font-mono font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md whitespace-nowrap">
                           OVR Inicial: ~{estimatedOverall} · Potencial: {estimatedPotential} ⭐
                         </span>
                       </div>
@@ -1172,7 +1172,7 @@ export default function NewCareerPage() {
                           min={1}
                           max={99}
                           value={jerseyNumber}
-                          onChange={(e) => setJerseyNumber(Math.max(0, Math.min(99, Number(e.target.value) || 0)))}
+                          onChange={(e) => { const n = Math.max(0, Math.min(99, Number(e.target.value) || 0)); setJerseyNumber(n); if (n >= 1) setAvatar((prev) => ({ ...prev, jerseyNumber: n })); }}
                           onBlur={() => setJerseyNumber((n) => Math.max(1, Math.min(99, n || 10)))}
                           disabled={autoJerseyNumber}
                           className="w-full px-3.5 py-2 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 disabled:opacity-50"
@@ -1275,8 +1275,8 @@ export default function NewCareerPage() {
                   
                   {/* Card do Atleta Estilo FUT / NSS */}
                   <div className="p-6 rounded-3xl bg-gradient-to-b from-card to-secondary border border-border shadow-xl text-center relative overflow-hidden">
-                    <div className="absolute top-4 right-4">
-                      <span className="text-2xl font-black font-display text-emerald-500">
+                    <div className="absolute top-4 right-4 z-10 rounded-2xl bg-zinc-950/75 px-2.5 py-1 ring-1 ring-emerald-500/40">
+                      <span className="text-2xl font-black font-display text-emerald-400 leading-none">
                         {estimatedOverall}
                       </span>
                       <span className="text-[10px] uppercase font-bold text-muted-foreground block -mt-1">
@@ -1287,8 +1287,8 @@ export default function NewCareerPage() {
                     {/* Avatar Oficial do Jogador com Envelhecimento e Personalização */}
                     <div className="mx-auto mb-3 relative">
                       <Chibi3D avatar={avatar} age={playerAge}
-                        name={playerNickname || playerName || 'JOGADOR'} number={jerseyNumber}
-                        kitColor={selectedClub?.primaryColor} scene="apresentacao"
+                        name={playerNickname || playerName || 'JOGADOR'} number={avatar.jerseyNumber || jerseyNumber}
+                        kitColor={avatar.kitColor || selectedClub?.primaryColor} scene="apresentacao"
                         className="h-64 w-full rounded-2xl ring-2 ring-emerald-500/50 shadow-lg"
                         fallback={(
                           <div className="flex h-64 items-center justify-center">
@@ -1307,7 +1307,7 @@ export default function NewCareerPage() {
                       {playerNickname || playerName}
                     </h4>
                     <span className="text-xs font-black uppercase tracking-wider text-emerald-500">
-                      {playerPosition} · Camisa #{jerseyNumber} · {nationality}
+                      {playerPosition} · Camisa #{avatar.jerseyNumber || jerseyNumber} · {nationality}
                     </span>
 
                     <div className="mt-4 pt-4 border-t border-border grid grid-cols-3 gap-2 text-center text-xs font-bold">
@@ -1327,7 +1327,7 @@ export default function NewCareerPage() {
 
                     {/* Painel Completo dos 14 Atributos de Jogo em Tempo Real */}
                     <div className="mt-5 pt-4 border-t border-border text-left space-y-2.5">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-black uppercase tracking-wider text-foreground flex items-center gap-1.5">
                           <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
                           Atributos Iniciais (14 Oficiais)
@@ -1492,7 +1492,9 @@ export default function NewCareerPage() {
                                            k === 'crossing' ? 'Cru' :
                                            k === 'heading' ? 'Cab' :
                                            k === 'jumping' ? 'Sal' :
-                                           k === 'elasticity' ? 'Ela' : k}
+                                           k === 'elasticity' ? 'Ela' :
+                                           k === 'attacking' ? 'Ata' :
+                                           k === 'positioning' ? 'Pos' : k}
                                   </span>
                                 ))}
                               </div>
@@ -2241,6 +2243,7 @@ export default function NewCareerPage() {
         initialAvatar={avatar}
         onSave={(newAvatar) => {
           setAvatar(newAvatar);
+          if (newAvatar.jerseyNumber) setJerseyNumber(newAvatar.jerseyNumber);
           const tone = SKIN_TONES.find((t) => t.color === newAvatar.skinTone);
           if (tone) setSkinTone(tone.id);
         }}

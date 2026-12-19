@@ -59,8 +59,13 @@ export function Chibi3D({
   }, [preset]);
 
   useEffect(() => {
-    frameRef.current?.contentWindow?.postMessage(
+    const send = () => frameRef.current?.contentWindow?.postMessage(
       { type: 'bnr-chibi', state: JSON.parse(stateKey) }, window.location.origin);
+    send();
+    // Iframe lazy: se ainda não carregou, a 1ª mensagem se perde — reenvia.
+    const t1 = setTimeout(send, 400);
+    const t2 = setTimeout(send, 1400);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [stateKey]);
 
   if (!shouldLoadChibi3d(preset)) return <>{fallback}</>;

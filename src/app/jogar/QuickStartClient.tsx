@@ -4,7 +4,7 @@
 // carreira (jogador/treinador, slot próprio) ou freestyle rápido.
 // Nada sobrescreve sem confirmação; slot atual salva antes de trocar.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Play, UserRound, ClipboardList, Flame, Download, ChevronRight, Save } from 'lucide-react';
@@ -27,6 +27,12 @@ export function QuickStartClient() {
   const [hasCareer, setHasCareer] = useState(false);
   const [summaryLabel, setSummaryLabel] = useState('');
   const [error, setError] = useState('');
+  const confirmRef = useRef<HTMLDivElement>(null);
+
+  // Confirmação nasce no fim da lista: rola até ela (não fica abaixo da dobra).
+  useEffect(() => {
+    if (confirmNew) confirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [confirmNew]);
 
   const refresh = useCallback(() => {
     const state = useGameStore.getState();
@@ -228,7 +234,7 @@ export function QuickStartClient() {
         )}
 
         {confirmNew && (
-          <div role="alertdialog" aria-label="Confirmar sobrescrever slot" className="rounded-2xl border border-amber-500/50 bg-card p-4 space-y-3">
+          <div ref={confirmRef} role="alertdialog" aria-label="Confirmar sobrescrever slot" className="rounded-2xl border-2 border-amber-500/70 bg-card p-4 space-y-3 scroll-mt-4">
             <p className="font-black text-sm">Sobrescrever o slot {confirmNew.slot}?</p>
             <p className="text-xs text-muted-foreground font-semibold">A carreira desse slot sai do aparelho. Exporta o backup antes se quiser guardar.</p>
             <div className="flex flex-wrap gap-2">

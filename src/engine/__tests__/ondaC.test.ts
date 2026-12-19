@@ -100,6 +100,26 @@ describe('cartão de objetivo antes de jogo importante', () => {
     expect(classifyImportantMatch(state(), fixture({ week: 46, awayClubId: 'outro' }))?.reason).toBe('reta_final');
   });
 
+  it('semana 2 não é estreia e título segue mandante × visitante (playtest 19/12)', () => {
+    const estreante = profile({ stats: { matchesPlayed: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: 6 } });
+    const semana2 = state({
+      playerProfile: estreante, currentWeek: 2,
+      clubs: { meu: club('meu', 'B', []), outro: club('outro', 'B', []) },
+      allFixtures: [
+        fixture({ id: 'f1', week: 1, isPlayed: true, awayClubId: 'outro' }),
+        fixture({ id: 'f2', week: 2, homeClubId: 'outro', awayClubId: 'meu' }),
+      ],
+    });
+    expect(classifyImportantMatch(semana2, semana2.allFixtures[1])).toBeNull();
+    // Visitante: título abre com o mandante, não com o clube do jogador.
+    const classicoFora = state({
+      clubs: { meu: club('meu', 'B', ['rival']), rival: club('rival', 'B', ['meu']) },
+      allFixtures: [fixture({ homeClubId: 'rival', awayClubId: 'meu' })],
+    });
+    const card = buildObjectiveCard(classicoFora)!;
+    expect(card.title.indexOf('rival')).toBeLessThan(card.title.indexOf('meu'));
+  });
+
   it('avaliação: vitória com gol e nota alta fecha 3 estrelas e recompensa relação', () => {
     const s = state();
     const card = buildObjectiveCard(s)!;

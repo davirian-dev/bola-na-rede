@@ -6,7 +6,7 @@ import {
   SCENARIOS, duelBonusForTrick, duelShotChance, finishDuel, narrationLine,
   playerLook, scenarioById, unlockedCelebrations, unlockedTricks,
   STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
-  ALTINHA_TOUCHES, HOUSE_TIERS, TRICK_CATEGORIES, ballTouchPhysics, flowGain, judgeFreestyleRun, pannaResult, trickCategory, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, trickCardsForShells, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
+  ALTINHA_TOUCHES, HOUSE_TIERS, TRICK_CATEGORIES, ballTouchPhysics, flowGain, judgeFreestyleRun, pannaResult, trickCategory, managerRetirement, physicalDecline, regenerationProspect, retirementChance, retirementFarewell, TRICK_CARDS, contractStageForShells, fameFollowers, houseTierForShells, nearestHouseSpot, trickCardsForShells, ORIGIN_PHASES, TEMPTATION_EVENTS, altinhaJudge, altinhaWind, ageScaleForPhase, originPhaseForShells, temptationAllowedForPhase, careerRiskOutcome, judgeTournamentRun, lifeEventForWeek, sanitizeCustomization, customizationFromAvatar, temptationForWeek, tournamentAdvance, tournamentOpponent, unlockedLifestyle,
 } from '../freestyle';
 
 describe('freestyle Circuito da Praia', () => {
@@ -183,5 +183,18 @@ describe('freestyle Circuito da Praia', () => {
     const ranking = styleRanking(99999, 'seed');
     expect(ranking[0].you).toBe(true);
     expect(ranking.slice(1).every((r) => r.name.includes('CPU'))).toBe(true);
+  });
+});
+
+describe('customizationFromAvatar (playtest 19/12)', () => {
+  it('moicano/roxo/nº7 da criação refletem no freestyle', () => {
+    const c = customizationFromAvatar(
+      { chibiHair: 'moicano', kitColor: '#9333ea', jerseyNumber: 7, skinTone: '#8d5524', hairColor: '#2563eb' },
+      10, 'PT10',
+    );
+    expect(c.hairStyle).toBe('moicano');
+    expect(c.shirtColor).toBe('#9333ea');
+    expect(c.number).toBe(7);
+    expect(c.nickname).toBe('PT10');
   });
 });

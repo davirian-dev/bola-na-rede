@@ -79,3 +79,12 @@ describe('recompensa do objetivo: balanceada e anti-farm', () => {
     expect(canClaimReward(next, new Date(2026, 11, 19, 8, 0), true)).toBe(true);
   });
 });
+
+describe('objetivo de hoje por modo (playtest 19/12)', () => {
+  it('treinador comanda, não busca nota', () => {
+    const txt = dailyObjective({ hasMatchThisWeek: true, opponentName: 'Tombense', currentWeek: 3, mode: 'manager' });
+    expect(txt).toContain('Comanda');
+    expect(txt).not.toContain('nota 7');
+    expect(dailyObjective({ hasMatchThisWeek: false, currentWeek: 3, trainingGainsLeft: 2, mode: 'manager' })).toContain('tática');
+  });
+});

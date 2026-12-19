@@ -286,7 +286,12 @@ export function classifyImportantMatch(
   const matches = state.mode === 'player'
     ? state.playerProfile?.stats.matchesPlayed ?? 0
     : state.managerProfile?.stats.matchesPlayed ?? 0;
-  if (matches === 0) return { reason: 'estreia', label: 'Estreia' };
+  // Semana 2 não é estreia mesmo se o contador do perfil não andou (base):
+  // jogo já disputado do clube nesta temporada encerra a estreia.
+  const alreadyPlayed = (state.allFixtures || []).some((f) =>
+    f.isPlayed && f.week < fixture.week
+    && (f.homeClubId === clubId || f.awayClubId === clubId));
+  if (matches === 0 && !alreadyPlayed) return { reason: 'estreia', label: 'Estreia' };
   if (fixture.week >= 44) return { reason: 'reta_final', label: 'Reta final da temporada' };
   return null;
 }
@@ -336,7 +341,7 @@ export function buildObjectiveCard(state: GameState): MatchObjectiveCard | null 
     seasonYear: state.seasonYear,
     reason: classified.reason,
     reasonLabel: classified.label,
-    title: `${classified.label}: ${myClub?.name || 'Seu clube'} × ${oppName}`,
+    title: `${classified.label}: ${isHome ? (myClub?.name || 'Seu clube') : oppName} × ${isHome ? oppName : (myClub?.name || 'Seu clube')}`,
     primary,
     secondary,
     rewardLabel: 'Cumprir rende moral e relação (estrela é coleção, nunca trava a carreira).',

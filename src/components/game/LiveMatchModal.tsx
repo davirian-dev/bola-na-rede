@@ -1275,8 +1275,8 @@ export function LiveMatchModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/90 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-card text-foreground border border-emerald-500/40 rounded-3xl max-w-4xl w-full p-4 sm:p-7 shadow-2xl relative flex flex-col max-h-[95vh] overflow-hidden">
+    <div className="fixed inset-0 z-50 flex overflow-y-auto p-3 sm:p-5 bg-black/90 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="m-auto bg-card text-foreground border border-emerald-500/40 rounded-3xl max-w-4xl w-full p-4 sm:p-7 shadow-2xl relative flex flex-col max-h-[95dvh] overflow-hidden">
         
         {/* Glow decorativo de estádio */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-96 h-28 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
@@ -1812,7 +1812,7 @@ export function LiveMatchModal({
                 </div>
               </div>
             ) : activeMoment === 'phaser_arena' ? (
-              <div className="flex-1 flex flex-col items-center justify-center overflow-y-auto py-1">
+              <div className="flex-1 min-h-0 flex flex-col items-center justify-start overflow-y-auto py-1">
                 <PhaserPitchMinigame
                   mode="match_clutch"
                   title="Lance Decisivo — Arena 2D"
@@ -1830,7 +1830,7 @@ export function LiveMatchModal({
                 />
               </div>
             ) : activeMoment === 'moment_play' || activeMoment === 'continuity_play' || activeMoment === 'swipe_play' ? (
-              <div className="flex-1 flex flex-col justify-center overflow-y-auto py-1">
+              <div className="flex-1 min-h-0 flex flex-col justify-start overflow-y-auto py-1">
                 <MomentPlayMinigame
                   mode="match_clutch"
                   initialPlayMode={activeMoment === 'continuity_play' ? 'continuity' : activeMoment === 'swipe_play' ? 'swipe' : 'moment'}
