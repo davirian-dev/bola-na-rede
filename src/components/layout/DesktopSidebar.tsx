@@ -23,7 +23,8 @@ import {
   Swords,
   Globe,
   Heart,
-  Target
+  Target,
+  Crown
 } from 'lucide-react';
 
 export function DesktopSidebar() {
@@ -50,6 +51,12 @@ export function DesktopSidebar() {
       label: 'Arena 2D (Phaser)',
       href: '/arena-2d',
       icon: Target,
+      badge: 'NOVO',
+    },
+    {
+      label: 'Modo Lendas',
+      href: '/lendas',
+      icon: Crown,
       badge: 'NOVO',
     },
     {

@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Trophy, Award, Newspaper, Swords, MoreHorizontal,
-  CalendarDays, ShoppingBag, ArrowLeftRight, PencilRuler, LifeBuoy,
+  CalendarDays, ShoppingBag, ArrowLeftRight, PencilRuler, LifeBuoy, Crown,
 } from 'lucide-react';
 
 export function MobileBottomNav() {
@@ -19,6 +19,7 @@ export function MobileBottomNav() {
     { label: 'Notícias', href: '/noticias', icon: Newspaper },
   ];
   const moreItems = [
+    { label: 'Lendas', href: '/lendas', icon: Crown },
     { label: 'Calendário', href: '/calendario', icon: CalendarDays },
     { label: 'Loja', href: '/loja-pix', icon: ShoppingBag },
     { label: 'Transferências', href: '/transferencias', icon: ArrowLeftRight },
@@ -28,7 +29,7 @@ export function MobileBottomNav() {
   return (
     <>
       {moreOpen && (
-        <div className="md:hidden fixed bottom-[5rem] left-3 right-3 z-40 rounded-3xl border border-border bg-card/95 backdrop-blur-xl p-2 grid grid-cols-5 gap-1 shadow-2xl">
+        <div className="md:hidden fixed bottom-[5rem] left-3 right-3 z-40 rounded-3xl border border-border bg-card/95 backdrop-blur-xl p-2 grid grid-cols-3 gap-1 shadow-2xl">
           {moreItems.map((item) => {
             const Icon = item.icon;
             return (

@@ -173,6 +173,12 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
                 Cartas desbloqueiam jogando, nunca são vendidas. Equipar dá bônus de treino semanal —
                 carta do mesmo grupo da tua posição rende o bônus cheio, fora dele rende metade.
               </p>
+              <a
+                href="/lendas"
+                className="block text-center rounded-xl bg-amber-400 text-zinc-950 text-xs font-black py-2.5 active:scale-[0.98] transition"
+              >
+                👑 Jogar com as lendas no Modo Lendas
+              </a>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {LEGEND_CARDS.map((card) => {

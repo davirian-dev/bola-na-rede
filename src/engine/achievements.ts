@@ -171,9 +171,9 @@ export const LEGEND_CARDS: LegendCard[] = (() => {
 export function positionGroup(position: string | undefined): 'GOL' | 'DEF' | 'MEI' | 'ATA' | undefined {
   if (!position) return undefined;
   if (position === 'GOL') return 'GOL';
-  if (['ZAG', 'LE', 'LD'].includes(position)) return 'DEF';
-  if (['VOL', 'MC', 'MEI'].includes(position)) return 'MEI';
-  if (['PE', 'PD', 'ATA'].includes(position)) return 'ATA';
+  if (['ZAG', 'LE', 'LD', 'ALD', 'ALE'].includes(position)) return 'DEF';
+  if (['VOL', 'MC', 'MEI', 'MD', 'ME'].includes(position)) return 'MEI';
+  if (['PE', 'PD', 'ATA', 'CA'].includes(position)) return 'ATA';
   return undefined;
 }
 
