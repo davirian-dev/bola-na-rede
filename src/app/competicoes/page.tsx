@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { Division, CompetitionType } from '@/types/game';
 import { DIVISION_TABS, DIVISION_COMPETITION, COMPETITION_LABEL } from '@/data/divisionTabs';
@@ -41,8 +41,18 @@ export default function CompeticoesPage() {
   const managerProfile = useGameStore((s) => s.managerProfile);
   const mode = useGameStore((s) => s.mode);
 
-  const [activeTab, setActiveTab] = useState<Division | 'sub_20' | 'copa' | 'libertadores' | 'estadual'>('A');
+  const userClubIdForTab = mode === 'player' ? playerProfile?.clubId : managerProfile?.clubId;
+  const userDivision = (userClubIdForTab ? clubs[userClubIdForTab]?.division : undefined) as Division | undefined;
+  const [activeTab, setActiveTab] = useState<Division | 'sub_20' | 'copa' | 'libertadores' | 'estadual'>(() =>
+    mode === 'player' && playerProfile?.isYouthTeam ? 'sub_20' : (userDivision ?? 'A'));
   const [estadualUf, setEstadualUf] = useState<string>('BA');
+  // Save reidrata depois do mount: quando o clube do usuário aparece,
+  // abre na divisão dele uma única vez (sem atropelar clique manual).
+  const tabTouched = useRef(false);
+  useEffect(() => {
+    if (tabTouched.current || !userDivision) return;
+    setActiveTab(mode === 'player' && playerProfile?.isYouthTeam ? 'sub_20' : userDivision);
+  }, [userDivision, mode, playerProfile?.isYouthTeam]);
   const [subTab, setSubTab] = useState<'tabela' | 'artilharia' | 'mata_mata'>('tabela');
 
   const userClubId = mode === 'player' ? playerProfile?.clubId : managerProfile?.clubId;
@@ -139,6 +149,7 @@ export default function CompeticoesPage() {
                 <button
                   key={div}
                   onClick={() => {
+                    tabTouched.current = true;
                     setActiveTab(div);
                     setSubTab('tabela');
                   }}
@@ -157,6 +168,7 @@ export default function CompeticoesPage() {
 
             <button
               onClick={() => {
+                tabTouched.current = true;
                 setActiveTab('sub_20');
                 setSubTab('tabela');
               }}
@@ -171,6 +183,7 @@ export default function CompeticoesPage() {
 
             <button
               onClick={() => {
+                tabTouched.current = true;
                 setActiveTab('libertadores');
                 setSubTab('tabela');
               }}
@@ -185,6 +198,7 @@ export default function CompeticoesPage() {
 
             <button
               onClick={() => {
+                tabTouched.current = true;
                 setActiveTab('copa');
                 setSubTab('mata_mata');
               }}
@@ -199,6 +213,7 @@ export default function CompeticoesPage() {
 
             <button
               onClick={() => {
+                tabTouched.current = true;
                 setActiveTab('estadual');
                 setSubTab('artilharia');
               }}

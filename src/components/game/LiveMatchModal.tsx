@@ -136,7 +136,7 @@ export function LiveMatchModal({
   // Estados do Placar e Cronômetro
   const [minute, setMinute] = useState(snapshot?.minute ?? 0);
   const [isPlaying, setIsPlaying] = useState(!snapshot?.isFinished);
-  const [simSpeed, setSimSpeed] = useState<number>(() => matchPlayPreference === 'moments' ? 60 : matchPlayPreference === 'simulate' ? 35 : 350); // ms por minuto
+  const [simSpeed, setSimSpeed] = useState<number>(() => matchPlayPreference === 'moments' ? 160 : matchPlayPreference === 'simulate' ? 35 : 350); // ms por minuto
   const [homeScore, setHomeScore] = useState(snapshot?.homeScore ?? 0);
   const [awayScore, setAwayScore] = useState(snapshot?.awayScore ?? 0);
   const [scorers, setScorers] = useState<{ playerId: string; name: string; minute: number; assistPlayerId?: string; assistPlayerName?: string }[]>(snapshot?.scorers ?? []);
@@ -613,6 +613,11 @@ export function LiveMatchModal({
 
         if (Math.random() < 0.08) {
           generateRandomMatchEvent(nextMin);
+        } else if (nextMin % 10 === 0 && nextMin !== 45 && nextMin < 90) {
+          setComments((c) => [
+            { minute: nextMin, text: `⏱️ ${nextMin}' — jogo segue disputado no meio-campo, ${homeClub.name} ${homeScore} x ${awayScore} ${awayClub.name}.`, type: 'normal' as const },
+            ...c,
+          ]);
         }
 
         if (nextMin === 45 && prev === 44) {
@@ -1307,7 +1312,7 @@ export function LiveMatchModal({
                       const simulating = pref === 'simulate';
                       setSimRest(simulating);
                       simRestRef.current = simulating;
-                      setSimSpeed(pref === 'full' ? 350 : pref === 'moments' ? 60 : 35);
+                      setSimSpeed(pref === 'full' ? 350 : pref === 'moments' ? 160 : 35);
                       setIsPlaying(true);
                       setComments((c) => [{ minute, text: pref === 'full' ? '▶️ Partida inteira, lance a lance.' : pref === 'moments' ? '⚡ Só momentos decisivos: relógio rápido, pausa nos lances.' : '⏩ Simulando o restante (sem lances decisivos)…', type: 'normal' as const }, ...c]);
                     }}

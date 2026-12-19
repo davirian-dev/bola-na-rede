@@ -141,7 +141,9 @@ import {
   FREESTYLE_REWARD_CHAIN,
   trainingAttributeCap,
   TRANSFER_PROBE_COOLDOWN_WEEKS,
+  clubMinOverallForInterest,
 } from '@/engine/economyRules';
+import { rescissionQuote, negotiateWage, freeAgentBaseWage } from '@/engine/contractExit';
 import { CELEBRATIONS, customizationFromAvatar } from '@/engine/freestyle';
 import { decideSimulatedTransfer } from '@/engine/transferDecision';
 import { accumulatePositionStats, applyPositionSwitch, emptyPositionStats, packFor } from '@/engine/positionPacks';
@@ -231,6 +233,8 @@ interface GameStoreActions {
   acceptTransferOffer: () => void;
   rejectTransferOffer: () => void;
   triggerTransferOffer: () => { success: boolean; message: string };
+  negotiateTransferOffer: () => { success: boolean; message: string };
+  requestRescission: () => { success: boolean; message: string };
 
   // Editor da Comunidade
   updateClub: (clubId: string, clubData: Partial<Club>) => void;
@@ -1437,8 +1441,10 @@ export const useGameStore = create<GameStore>()(
         if (!offer) return;
 
         const targetClub = state.clubs[offer.fromClubId];
-        // Proposta só vale dentro da janela e para clube de verdade (sem seleção).
-        if (!targetClub || targetClub.isNationalTeam || !isTransferWindowOpen(state.currentWeek)) {
+        // Proposta só vale dentro da janela e para clube de verdade (sem
+        // seleção). Agente livre assina a qualquer momento (regra real).
+        const freeAgentSigning = state.mode === 'player' && !!state.playerProfile?.isFreeAgent;
+        if (!targetClub || targetClub.isNationalTeam || (!freeAgentSigning && !isTransferWindowOpen(state.currentWeek))) {
           set({ pendingTransferOffer: undefined });
           return;
         }
@@ -1446,7 +1452,7 @@ export const useGameStore = create<GameStore>()(
         if (state.mode === 'player' && state.playerProfile) {
           const profile = state.playerProfile;
           const oldClub = state.clubs[profile.clubId];
-          if (!oldClub || oldClub.id === targetClub.id) {
+          if ((!oldClub && !profile.isFreeAgent) || (oldClub && oldClub.id === targetClub.id && !profile.isFreeAgent)) {
             set({ pendingTransferOffer: undefined });
             return;
           }
@@ -1458,6 +1464,10 @@ export const useGameStore = create<GameStore>()(
             weeklyWage: offer.weeklyWageOffer,
             bankBalance: profile.bankBalance + offer.signingBonus,
             reputation: Math.min(99, profile.reputation + 6),
+            isFreeAgent: false,
+            freeAgentSinceWeek: undefined,
+            contractWeeksRemaining: offer.contractDurationYears * 48,
+            morale: Math.min(100, profile.morale + 6),
           };
 
           // Move o atleta de verdade: sai do elenco/base do clube antigo
@@ -1488,12 +1498,14 @@ export const useGameStore = create<GameStore>()(
           const stripUser = (list: Player[] | undefined) => (list || []).filter((pl) => pl.id !== profile.id);
           const updatedClubs = {
             ...state.clubs,
-            [oldClub.id]: {
-              ...oldClub,
-              roster: stripUser(oldClub.roster),
-              youthRoster: stripUser(oldClub.youthRoster),
-              lineup: (oldClub.lineup || []).filter((id) => id !== profile.id),
-            },
+            ...(oldClub && oldClub.id !== targetClub.id ? {
+              [oldClub.id]: {
+                ...oldClub,
+                roster: stripUser(oldClub.roster),
+                youthRoster: stripUser(oldClub.youthRoster),
+                lineup: (oldClub.lineup || []).filter((id) => id !== profile.id),
+              },
+            } : {}),
             [targetClub.id]: {
               ...targetClub,
               roster: [...stripUser(targetClub.roster), userEntry],
@@ -1571,15 +1583,115 @@ export const useGameStore = create<GameStore>()(
         set({ pendingTransferOffer: undefined });
       },
 
+      negotiateTransferOffer: () => {
+        const state = get();
+        const offer = state.pendingTransferOffer;
+        if (!offer || state.mode !== 'player' || !state.playerProfile) {
+          return { success: false, message: 'Nenhuma proposta pra negociar.' };
+        }
+        const club = state.clubs[offer.fromClubId];
+        const result = negotiateWage({
+          currentOffer: offer.weeklyWageOffer,
+          division: offer.division,
+          overall: state.playerProfile.overall,
+          minOverallForClub: club ? clubMinOverallForInterest(club) : 60,
+          roundsUsed: offer.negotiationRounds ?? 0,
+        });
+        set({
+          pendingTransferOffer: {
+            ...offer,
+            weeklyWageOffer: result.weeklyWageOffer,
+            negotiationRounds: (offer.negotiationRounds ?? 0) + 1,
+          },
+        });
+        return { success: result.accepted, message: result.message };
+      },
+
+      requestRescission: () => {
+        const state = get();
+        if (state.mode !== 'player' || !state.playerProfile) {
+          return { success: false, message: 'Rescisão é do modo jogador.' };
+        }
+        const profile = state.playerProfile;
+        if (profile.isFreeAgent) {
+          return { success: false, message: 'Você já está sem clube (agente livre). Sonde propostas no Mercado da Bola.' };
+        }
+        const club = state.clubs[profile.clubId];
+        const quote = rescissionQuote({
+          weeklyWage: profile.weeklyWage,
+          contractWeeksRemaining: profile.contractWeeksRemaining,
+          boardRelationship: profile.boardRelationship,
+          relationshipFans: profile.relationshipFans,
+          isYouthTeam: profile.isYouthTeam,
+        });
+        if (profile.bankBalance < quote.fine) {
+          return {
+            success: false,
+            message: `Multa de R$ ${quote.fine.toLocaleString('pt-BR')} maior que seu saldo (R$ ${profile.bankBalance.toLocaleString('pt-BR')}). Junte grana ou espere proposta de transferência.`,
+          };
+        }
+        const stripUser = (list: Player[] | undefined) => (list || []).filter((pl) => pl.id !== profile.id);
+        const updatedClubs = club ? {
+          ...state.clubs,
+          [club.id]: {
+            ...club,
+            roster: stripUser(club.roster),
+            youthRoster: stripUser(club.youthRoster),
+            lineup: (club.lineup || []).filter((id) => id !== profile.id),
+          },
+        } : state.clubs;
+        const clamp = (v: number) => Math.max(0, Math.min(100, v));
+        const newsItem: NewsItem = {
+          id: `news-rescisao-${Date.now()}`,
+          week: state.currentWeek,
+          seasonYear: state.seasonYear,
+          category: 'club',
+          headline: `${profile.name} rescinde com o ${club?.name || 'clube'} e fica livre no mercado!`,
+          body: quote.fine > 0
+            ? `O atleta pagou a multa de R$ ${quote.fine.toLocaleString('pt-BR')} e está sem clube. Torcida e diretoria não esconderam a mágoa.`
+            : 'O atleta deixou o clube sem multa e está livre para assinar com quem quiser.',
+          imageUrl: '/images/news/mercado.webp',
+          imageCaption: `${profile.name} deixa o clube e vira agente livre`,
+          portalName: 'GE Globo Esporte',
+          authorName: 'André Rizek',
+          likesCount: 2400,
+          commentsCount: 610,
+        };
+        set({
+          clubs: updatedClubs,
+          playerProfile: {
+            ...profile,
+            isFreeAgent: true,
+            freeAgentSinceWeek: state.currentWeek,
+            contractWeeksRemaining: 0,
+            weeklyWage: 0,
+            bankBalance: profile.bankBalance - quote.fine,
+            morale: clamp(profile.morale + quote.moraleDelta),
+            boardRelationship: clamp((profile.boardRelationship ?? 60) + quote.boardDelta),
+            relationshipFans: clamp(profile.relationshipFans + quote.fansDelta),
+            fanApproval: clamp((profile.fanApproval ?? profile.relationshipFans) + quote.fansDelta),
+            relationshipManager: clamp(profile.relationshipManager - 10),
+            reputation: clamp(profile.reputation + quote.reputationDelta),
+            isCaptain: false,
+          },
+          pendingTransferOffer: undefined,
+          newsFeed: [newsItem, ...state.newsFeed].slice(0, 60),
+          lastSavedAt: new Date().toISOString(),
+        });
+        if (!state.isGuest) get().syncWithSupabase();
+        return { success: true, message: `Contrato rescindido. ${quote.message}` };
+      },
+
       triggerTransferOffer: () => {
         const state = get();
         if (state.pendingTransferOffer) {
           return { success: true, message: 'Você já tem uma proposta na mesa.' };
         }
-        if (!isTransferWindowOpen(state.currentWeek)) {
+        const isFreeAgent = state.mode === 'player' && !!state.playerProfile?.isFreeAgent;
+        if (!isFreeAgent && !isTransferWindowOpen(state.currentWeek)) {
           return {
             success: false,
-            message: 'Janela de transferências fechada. Sondagens só nas semanas 1–6 e 22–26.',
+            message: 'Janela de transferências fechada. Sondagens só nas semanas 1–6 e 22–26. (Agente livre pode assinar fora da janela.)',
           };
         }
         const nowAbs = absoluteWeek(state.seasonYear, state.currentWeek);
@@ -1600,17 +1712,18 @@ export const useGameStore = create<GameStore>()(
         const athleteOverall = isPlayerMode
           ? (state.playerProfile?.overall || 50)
           : (state.managerProfile?.reputation || 50);
-        const currentWage = isPlayerMode ? (state.playerProfile?.weeklyWage || 1200) : 0;
+        const currentWage = isPlayerMode ? (state.playerProfile?.isFreeAgent ? freeAgentBaseWage(state.playerProfile.overall) : (state.playerProfile?.weeklyWage || 1200)) : 0;
 
         // Só clubes com interesse real: nível compatível com o OVR, sem
         // seleção nacional e com teto salarial acima do salário atual.
         // No modo treinador, o "OVR" é a reputação e não há salário em jogo.
         const candidates = Object.values(state.clubs).filter((club) => {
-          if (currentClub && divisionRank(club.division) < divisionRank(currentClub.division)) return false;
+          if (!isFreeAgent && currentClub && divisionRank(club.division) < divisionRank(currentClub.division)) return false;
           const interest = checkClubInterest(club, {
             overall: athleteOverall,
-            weeklyWage: isPlayerMode ? currentWage : 0,
-            currentClubId,
+            // Agente livre não tem salário atual a cobrir: interesse é por OVR.
+            weeklyWage: isPlayerMode && !isFreeAgent ? currentWage : 0,
+            currentClubId: isFreeAgent ? undefined : currentClubId,
             reputation: state.playerProfile?.reputation,
             age: state.playerProfile?.age,
           });
@@ -1995,6 +2108,7 @@ export const useGameStore = create<GameStore>()(
           energy: 100,
           morale: 95,
           weeklyWage: isSeniorStarter ? 4500 : 1200,
+          contractWeeksRemaining: 96,
           bankBalance: 5000,
           reputation: isSeniorStarter ? 35 : 15,
           relationshipManager: 70,
@@ -2151,6 +2265,7 @@ export const useGameStore = create<GameStore>()(
           potential: heir.potential,
           energy: 100, morale: 85,
           weeklyWage: 1200,
+          contractWeeksRemaining: 96,
           bankBalance: heir.inheritedMoney,
           reputation: heir.startingReputation,
           relationshipFans: Math.min(90, 45 + heir.startingReputation / 2),
@@ -3200,7 +3315,7 @@ export const useGameStore = create<GameStore>()(
           // Lesionado/suspenso não entra em campo: o clube joga, mas o jogo
           // não conta p/ ele. Suspensão cumpre 1 jogo por fixture do clube.
           const userSuspended = (updatedPlayerProfile.suspensionMatches ?? 0) > 0;
-          const userClubMatch = updatedPlayerProfile.isInjured || userSuspended ? undefined : userClubFixture;
+          const userClubMatch = updatedPlayerProfile.isInjured || userSuspended || updatedPlayerProfile.isFreeAgent ? undefined : userClubFixture;
           const suspensionAfterServing = userSuspended && userClubFixture && !updatedPlayerProfile.isInjured
             ? Math.max(0, (updatedPlayerProfile.suspensionMatches ?? 0) - 1)
             : (updatedPlayerProfile.suspensionMatches ?? 0);
@@ -3422,6 +3537,7 @@ export const useGameStore = create<GameStore>()(
             activeBoot: updatedBoot,
             sponsors: updatedSponsors,
             bankBalance: Math.max(0, prog.updatedProfile.bankBalance + netWeeklyEarnings),
+            contractWeeksRemaining: Math.max(0, (prog.updatedProfile.contractWeeksRemaining ?? 48) - 1),
           };
 
           if (prog.promotedToSenior) {
@@ -3429,7 +3545,7 @@ export const useGameStore = create<GameStore>()(
           }
 
           // Atualiza posicionamento do atleta no elenco conforme status (Titular vs Banco)
-          if (!updatedPlayerProfile.isYouthTeam && healedClubs[updatedPlayerProfile.clubId]) {
+          if (!updatedPlayerProfile.isYouthTeam && !updatedPlayerProfile.isFreeAgent && healedClubs[updatedPlayerProfile.clubId]) {
             const uClub = healedClubs[updatedPlayerProfile.clubId];
             const isReserve = currentSquadStatus === 'reserve';
             const organized = organizeRosterForFormation(

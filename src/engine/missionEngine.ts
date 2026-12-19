@@ -329,7 +329,7 @@ export function evaluateFlashMissions(
         done = (ctx.userRating || 0) >= 7.5;
         break;
       case 'player_no_cards':
-        done = (ctx.userCards?.yellow || 0) === 0 && (ctx.userCards?.red || 0) === 0;
+        done = (ctx.userCards?.yellow || 0) === 0 && (ctx.userCards?.red || 0) === 0 && (ctx.userRating || 0) >= 6.5;
         break;
       case 'player_dribble_success':
         done = (ctx.dribblesCompleted || 0) >= 1 || (ctx.userRating || 0) >= 7.0;

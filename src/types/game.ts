@@ -596,6 +596,9 @@ export interface PlayerCareerProfile {
   family?: FamilyMember[];       // Membros da família (namorada, esposa, filhos)
   familyEvents?: FamilyEvent[];
   contractOffer?: ContractOffer; // Oferta de renovação pendente
+  isFreeAgent?: boolean;       // Agente livre após rescisão (clubId = último clube)
+  contractWeeksRemaining?: number; // Semanas de contrato (save antigo: assume 48)
+  freeAgentSinceWeek?: number; // Semana em que ficou sem clube
   trainingGainsWeek?: number;      // Semana (1-48) do contador de treino em minigame
   trainingGainsSeasonYear?: number;
   trainingGainsThisWeek?: number;  // Ganhos de atributo via minigame nesta semana
@@ -1047,6 +1050,7 @@ export interface TransferOffer {
   contractDurationYears: number;
   roleOffered: string;
   reason: string;
+  negotiationRounds?: number; // Rodadas de negociação salarial já usadas
 }
 
 export interface FanPost {

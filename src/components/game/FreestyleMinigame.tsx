@@ -98,14 +98,14 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const opponent = tournamentOpponent(seed, tournamentRound);
   const lifeEvent = lifeEventForWeek(weekSeed, run);
   const temptation = temptationForWeek(weekSeed, run + 3);
-  const [hud, setHud] = useState<Hud>({ score: 0, chain: 0, time: 75, progress: 0, message: 'Conduza driblando os cones e bonecos até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
+  const [hud, setHud] = useState<Hud>({ score: 0, chain: 0, time: 75, progress: 0, message: 'Toque em SKILL ou mova pra começar — o relógio só anda depois do primeiro toque!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
   const dribbling = attributes?.dribbling ?? attributes?.overall ?? 65;
   const cpuScore = cpuBattleScore(seed, cpuLevelForShells(shells));
   const gameRef = useRef({
     x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
     lastTrickId: null as string | null, time: 75, hits: 0, invulnUntil: 0,
     trickUntil: 0, message: '', finished: false, reported: false,
-    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(),
+    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(),
   });
   const skillStart = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
   const joyStart = useRef<{ x: number; id: number } | null>(null);
@@ -130,7 +130,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
       lastTrickId: null, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, hits: 0,
       invulnUntil: 0, trickUntil: 0, message: '', finished: false, reported: false,
-      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(),
+      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(),
     };
     setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, progress: 0, message: nextMode === 'equilibrio' ? 'Equilíbrio da Bola: microajuste no MOVE pra manter no ponto verde. SKILL ↑ = pose arriscada (pontos x2,4, zona menor)!' : nextMode === 'altinha' ? 'Altinha na roda: pé ↑, cabeça ↓, peito ◀, coxa ▶, calcanhar ↓ rápido. Vento empurra — não deixa cair!' : nextMode === 'rua' ? 'Rua 4x4: dribla, toca bonito, enche a Barra de Estilo e ativa o ESPECIAL!' : nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
     void nextRun;
@@ -139,6 +139,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const doSkill = useCallback((direction: SkillDirection, fast = false) => {
     const g = gameRef.current;
     if (g.finished) return;
+    g.started = true;
     const now = performance.now();
     // Cooldown do truque: spam de botão não mantém invulnerabilidade eterna.
     if (now < g.trickUntil) return;
@@ -274,7 +275,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (canvas && ctx) {
-        if (!g.finished) {
+        if (!g.finished && g.started) {
           g.time -= dt;
           if (mode === 'rua') g.styleMeter = decayStyleMeter(g.styleMeter, dt, now < g.specialUntil);
           if (mode === 'equilibrio') {
@@ -400,8 +401,8 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       if (target && (target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
       if (e.repeat && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       const g = gameRef.current;
-      if (e.key === 'ArrowLeft') { e.preventDefault(); g.move = -1; }
-      if (e.key === 'ArrowRight') { e.preventDefault(); g.move = 1; }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); g.move = -1; g.started = true; }
+      if (e.key === 'ArrowRight') { e.preventDefault(); g.move = 1; g.started = true; }
       if (e.key === 'a' || e.key === 'A') doSkill('left');
       if (e.key === 'd' || e.key === 'D') doSkill('right');
       if (e.key === 'w' || e.key === 'W' || e.key === ' ') { e.preventDefault(); doSkill('up'); }
@@ -568,7 +569,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           aria-label="Joystick mover"
           className="absolute bottom-2 left-2 w-[4.5rem] h-[4.5rem] rounded-full bg-black/20 border border-white/30 backdrop-blur-[2px] touch-none flex items-center justify-center text-white text-[10px] font-black"
           onPointerDown={(e) => { if (joyStart.current) return; joyStart.current = { x: e.clientX, id: e.pointerId }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
-          onPointerMove={(e) => { if (joyStart.current?.id !== e.pointerId) return; const raw = Math.max(-1, Math.min(1, (e.clientX - joyStart.current.x) / 36)); const v = Math.abs(raw) < 0.12 ? 0 : raw; gameRef.current.move = v; setJoyKnob(v); }}
+          onPointerMove={(e) => { if (joyStart.current?.id !== e.pointerId) return; const raw = Math.max(-1, Math.min(1, (e.clientX - joyStart.current.x) / 36)); const v = Math.abs(raw) < 0.12 ? 0 : raw; gameRef.current.move = v; if (v !== 0) gameRef.current.started = true; setJoyKnob(v); }}
           onPointerUp={(e) => { if (joyStart.current?.id !== e.pointerId) return; joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); }}
           onPointerCancel={() => { joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); }}
         ><span className="relative block w-10 h-10 rounded-full border border-white/50"><span className="absolute top-1/2 left-1/2 w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/85 text-zinc-900 flex items-center justify-center" style={{ transform: `translate(calc(-50% + ${joyKnob * 20}px), -50%)` }}>◀▶</span></span><span className="absolute bottom-1">MOVE</span></div>

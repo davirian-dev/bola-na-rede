@@ -2,7 +2,7 @@
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Image from 'next/image';
 import confetti from 'canvas-confetti';
 import { useGameStore } from '@/store/gameStore';
@@ -30,6 +30,8 @@ export function TransferOfferModal({ isOpen, onClose }: TransferOfferModalProps)
   const pendingTransferOffer = useGameStore((s) => s.pendingTransferOffer);
   const acceptTransferOffer = useGameStore((s) => s.acceptTransferOffer);
   const rejectTransferOffer = useGameStore((s) => s.rejectTransferOffer);
+  const negotiateTransferOffer = useGameStore((s) => s.negotiateTransferOffer);
+  const [negotiationMsg, setNegotiationMsg] = useState<string | null>(null);
   const mode = useGameStore((s) => s.mode);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);
@@ -137,6 +139,19 @@ export function TransferOfferModal({ isOpen, onClose }: TransferOfferModalProps)
           <span>Status: <strong className="text-emerald-400">{pendingTransferOffer.roleOffered}</strong></span>
         </div>
 
+        {mode === 'player' && (
+          <div className="space-y-2">
+            <button
+              type="button"
+              onClick={() => setNegotiationMsg(negotiateTransferOffer().message)}
+              disabled={(pendingTransferOffer.negotiationRounds ?? 0) >= 2}
+              className="w-full py-2.5 min-h-[44px] rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-400 text-xs font-black cursor-pointer disabled:opacity-50"
+            >
+              💬 Negociar salário (+15%) {(pendingTransferOffer.negotiationRounds ?? 0) > 0 ? `• rodada ${pendingTransferOffer.negotiationRounds}/2` : ''}
+            </button>
+            {negotiationMsg && <p className="text-[11px] font-semibold text-amber-400 text-center">{negotiationMsg}</p>}
+          </div>
+        )}
         <button type="button" onClick={onClose} className="w-full py-2.5 min-h-[44px] rounded-xl text-xs font-bold text-muted-foreground hover:text-foreground cursor-pointer">
           Decidir depois (a proposta fica no painel)
         </button>
@@ -147,7 +162,7 @@ export function TransferOfferModal({ isOpen, onClose }: TransferOfferModalProps)
             onClick={handleReject}
             className="flex-1 py-3 px-4 rounded-xl border border-border bg-secondary hover:bg-secondary/80 text-muted-foreground hover:text-foreground font-bold text-xs transition-colors cursor-pointer"
           >
-            Recusar e Ficar no Clube
+            Recusar Proposta
           </button>
 
           <button

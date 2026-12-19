@@ -941,8 +941,8 @@ export function MomentPlayMinigame({
         style={{ aspectRatio: `${W}/${H}` }}
       />
 
-      <p aria-live="polite" className="text-sm font-semibold text-zinc-100 min-h-[40px]">
-        {feedback}
+      <p aria-live="polite" className={`text-sm font-bold min-h-[44px] rounded-xl px-3 py-2 border ${phase === 'result' && lastResult ? (lastResult.success ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' : 'bg-rose-500/15 border-rose-500/50 text-rose-300') : 'border-transparent text-zinc-100'}`}>
+        {phase === 'result' && lastResult ? (lastResult.kind === 'pass' ? (lastResult.success ? '✅ Passe certo! ' : '❌ Passe errado. ') : (lastResult.success ? '✅ ' : '❌ ')) : ''}{feedback}
       </p>
 
       {playMode === 'moment' && (

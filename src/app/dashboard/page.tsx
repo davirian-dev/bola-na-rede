@@ -117,6 +117,24 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
+const TRAINING_TABS = [
+                  { id: 'arena2d', label: '🎯 Treino de chute' },
+                  { id: 'penalty', label: '🎯 Pênalti' },
+                  { id: 'free_kick', label: '🎯 Falta' },
+                  { id: 'long_shot', label: '💥 Bomba 26m' },
+                  { id: 'inside_box', label: '⚡ Cara a Cara' },
+                  { id: 'header', label: '👤 Cabeceio' },
+                  { id: 'pass', label: '👟 Passe' },
+                  { id: 'dribble', label: '🕺 Drible 1v1' },
+                  { id: 'nss_defense', label: '🛡️ Desarme NSS' },
+                  { id: 'defense_pro', label: '🛡️ Defesa Pro' },
+                  { id: 'goalkeeper_pro', label: '🧤 Goleiro Pro' },
+                  { id: 'moment_play', label: '🎯 Chutes/Passes Física' },
+                  { id: 'continuity_play', label: '🔁 Continuidade' },
+                  { id: 'swipe_play', label: '👆 Deslize' },
+                  { id: 'freestyle', label: '🏖️ Freestyle' },
+];
+
 export default function DashboardPage() {
   const router = useRouter();
   const mode = useGameStore((s) => s.mode);
@@ -143,6 +161,8 @@ export default function DashboardPage() {
   const triggerRandomControversy = useGameStore((s) => s.triggerRandomControversy);
   const pendingTransferOffer = useGameStore((s) => s.pendingTransferOffer);
   const triggerTransferOffer = useGameStore((s) => s.triggerTransferOffer);
+  const requestRescission = useGameStore((s) => s.requestRescission);
+  const [confirmRescission, setConfirmRescission] = useState(false);
   const buyLifestyleAsset = useGameStore((s) => s.buyLifestyleAsset);
   const drinkEnergyCan = useGameStore((s) => s.drinkEnergyCan);
   const applyMinigameResult = useGameStore((s) => s.applyMinigameResult);
@@ -470,6 +490,17 @@ export default function DashboardPage() {
 
         <main className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 pt-4 pb-28 md:py-8 md:pb-8 max-w-6xl mx-auto w-full space-y-5">
           {mode === 'player' && playerProfile?.retired && <RetirementLegacy />}
+          {mode === 'player' && playerProfile?.isFreeAgent && !playerProfile?.retired && (
+            <div className="p-4 rounded-2xl bg-amber-500/10 border-2 border-amber-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h4 className="font-display text-sm font-black text-amber-400">Você está sem clube (agente livre)</h4>
+                <p className="text-xs text-muted-foreground mt-0.5">Sem salário e sem jogo até assinar. Vantagem: agente livre assina a qualquer momento, mesmo fora da janela. Sonde propostas no Mercado da Bola.</p>
+              </div>
+              <button type="button" onClick={() => { const res = triggerTransferOffer(); setTransferFeedback(res.message); if (res.success) setIsTransferModalOpen(true); }} className="shrink-0 py-2 px-4 rounded-xl bg-amber-500 text-zinc-950 text-xs font-black uppercase tracking-wide cursor-pointer min-h-11">
+                Sondar propostas
+              </button>
+            </div>
+          )}
           {mode === 'manager' && managerProfile?.dismissed && (
             <div className="p-4 rounded-2xl bg-red-500/10 border-2 border-red-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
@@ -2123,6 +2154,20 @@ export default function DashboardPage() {
                         {transferFeedback}
                       </p>
                     )}
+                    {mode === 'player' && playerProfile && !playerProfile.isFreeAgent && !confirmRescission && (
+                      <button type="button" onClick={() => setConfirmRescission(true)} className="w-full p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-bold flex items-center justify-between cursor-pointer min-h-11">
+                        <span>✂️ Pedir rescisão e sair do clube</span><ChevronRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    {mode === 'player' && confirmRescission && (
+                      <div className="p-3 rounded-xl bg-rose-500/10 border-2 border-rose-500/50 space-y-2">
+                        <p className="text-[11px] font-semibold text-rose-300">Rescindir paga multa (metade dos salários restantes; base sem multa), derruba moral/relação com diretoria e torcida e te deixa agente livre, sem salário até assinar com outro clube. Confirmar?</p>
+                        <div className="flex gap-2">
+                          <button type="button" onClick={() => setConfirmRescission(false)} className="flex-1 py-2 rounded-lg bg-secondary text-xs font-bold cursor-pointer min-h-11">Voltar</button>
+                          <button type="button" onClick={() => { const res = requestRescission(); setTransferFeedback(res.message); setConfirmRescission(false); }} className="flex-1 py-2 rounded-lg bg-rose-600 text-white text-xs font-black cursor-pointer min-h-11">Rescindir</button>
+                        </div>
+                      </div>
+                    )}
 
                     <button
                       onClick={() => setActiveTab('roster')}
@@ -3227,7 +3272,7 @@ export default function DashboardPage() {
                       {isFirstPlay ? 'Teu primeiro lance 🎯' : 'Centro de Treinamento • Todos os Minigames'}
                     </h3>
                     <span className="text-[10px] text-muted-foreground uppercase font-bold">
-                      {isFirstPlay ? 'Arraste pra mirar, solte pra executar. Depois disso a carreira é tua.' : 'Pratique os 14 fundamentos (inclui freestyle na praia): até 3 ganhos de atributo por semana (treino não conta gol/assistência de carreira)'}
+                      {isFirstPlay ? 'Arraste pra mirar, solte pra executar. Depois disso a carreira é tua.' : `Pratique os ${TRAINING_TABS.length} fundamentos (inclui freestyle na praia): até 3 ganhos de atributo por semana (treino não conta gol/assistência de carreira)`}
                     </span>
                   </div>
                 </div>
@@ -3247,23 +3292,7 @@ export default function DashboardPage() {
             )}
             {!isFirstPlay && (
             <div className="flex flex-wrap items-center gap-1.5">
-                {[
-                  { id: 'arena2d', label: '🎯 Treino de chute' },
-                  { id: 'penalty', label: '🎯 Pênalti' },
-                  { id: 'free_kick', label: '🎯 Falta' },
-                  { id: 'long_shot', label: '💥 Bomba 26m' },
-                  { id: 'inside_box', label: '⚡ Cara a Cara' },
-                  { id: 'header', label: '👤 Cabeceio' },
-                  { id: 'pass', label: '👟 Passe' },
-                  { id: 'dribble', label: '🕺 Drible 1v1' },
-                  { id: 'nss_defense', label: '🛡️ Desarme NSS' },
-                  { id: 'defense_pro', label: '🛡️ Defesa Pro' },
-                  { id: 'goalkeeper_pro', label: '🧤 Goleiro Pro' },
-                  { id: 'moment_play', label: '🎯 Chutes/Passes Física' },
-                  { id: 'continuity_play', label: '🔁 Continuidade' },
-                  { id: 'swipe_play', label: '👆 Deslize' },
-                  { id: 'freestyle', label: '🏖️ Freestyle' },
-                ].map((tab) => (
+                {TRAINING_TABS.map((tab) => (
                   <button
                     key={tab.id}
                     type="button"

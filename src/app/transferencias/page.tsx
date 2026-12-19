@@ -37,6 +37,11 @@ export default function TransferenciasPage() {
   const clubs = useGameStore((s) => s.clubs);
   const buyPlayerForClub = useGameStore((s) => s.buyPlayerForClub);
   const sellPlayerFromClub = useGameStore((s) => s.sellPlayerFromClub);
+  const pendingTransferOffer = useGameStore((s) => s.pendingTransferOffer);
+  const triggerTransferOffer = useGameStore((s) => s.triggerTransferOffer);
+  const requestRescission = useGameStore((s) => s.requestRescission);
+  const currentWeek = useGameStore((s) => s.currentWeek);
+  const [confirmRescission, setConfirmRescission] = useState(false);
 
   const activeClubId = mode === 'player' ? playerProfile?.clubId : managerProfile?.clubId;
   const currentClub = activeClubId ? clubs[activeClubId] : null;
@@ -135,7 +140,7 @@ export default function TransferenciasPage() {
                 </h1>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Contrate reforços pontuais e negocie atletas para equilibrar as finanças do seu clube.
+                {mode === 'player' ? 'Suas propostas, seu contrato e sua saída: sonde clubes, negocie salário ou rescinda.' : 'Contrate reforços pontuais e negocie atletas para equilibrar as finanças do seu clube.'}
               </p>
             </div>
 
@@ -177,6 +182,35 @@ export default function TransferenciasPage() {
                 ✕
               </button>
             </div>
+          )}
+
+          {mode === 'player' && playerProfile && (
+            <section className="p-4 rounded-2xl bg-card border border-emerald-500/30 space-y-3" aria-label="Minha carreira no mercado">
+              <h2 className="font-display text-base font-black">{playerProfile.isFreeAgent ? '🆓 Você está sem clube (agente livre)' : `Seu contrato: ${currentClub?.name || 'clube atual'}`}</h2>
+              <p className="text-xs text-muted-foreground">
+                {playerProfile.isFreeAgent
+                  ? 'Sem salário até assinar — mas agente livre assina a qualquer momento, mesmo fora da janela (semanas 1–6 e 22–26).'
+                  : `Salário ${formatCurrency(playerProfile.weeklyWage)}/semana • ${playerProfile.contractWeeksRemaining ?? 48} semanas de contrato • janela ${((currentWeek >= 1 && currentWeek <= 6) || (currentWeek >= 22 && currentWeek <= 26)) ? 'ABERTA agora' : 'fechada (abre nas semanas 1–6 e 22–26)'} • propostas chegam conforme OVR/desempenho.`}
+              </p>
+              {pendingTransferOffer && (
+                <p className="text-xs font-bold text-emerald-400">💼 Proposta do {pendingTransferOffer.fromClubName} na mesa: {formatCurrency(pendingTransferOffer.weeklyWageOffer)}/semana + luvas de {formatCurrency(pendingTransferOffer.signingBonus)}. <Link href="/dashboard" className="underline">Analisar, negociar ou recusar no painel →</Link></p>
+              )}
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => { const r = triggerTransferOffer(); setFeedback({ message: r.message, type: r.success ? 'success' : 'error' }); }} className="py-2.5 px-4 rounded-xl bg-emerald-500 text-zinc-950 text-xs font-black cursor-pointer min-h-11">Sondar propostas de clubes</button>
+                {!playerProfile.isFreeAgent && !confirmRescission && (
+                  <button type="button" onClick={() => setConfirmRescission(true)} className="py-2.5 px-4 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-400 text-xs font-black cursor-pointer min-h-11">✂️ Pedir rescisão</button>
+                )}
+              </div>
+              {confirmRescission && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border-2 border-rose-500/50 space-y-2">
+                  <p className="text-[11px] font-semibold text-rose-300">Rescindir paga multa (metade dos salários restantes; base sem multa), derruba moral/relação com diretoria e torcida e te deixa agente livre, sem salário até assinar. Confirmar?</p>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setConfirmRescission(false)} className="flex-1 py-2 rounded-lg bg-secondary text-xs font-bold cursor-pointer min-h-11">Voltar</button>
+                    <button type="button" onClick={() => { const r = requestRescission(); setFeedback({ message: r.message, type: r.success ? 'success' : 'error' }); setConfirmRescission(false); }} className="flex-1 py-2 rounded-lg bg-rose-600 text-white text-xs font-black cursor-pointer min-h-11">Rescindir</button>
+                  </div>
+                </div>
+              )}
+            </section>
           )}
 
           {/* Alternador de Abas: Comprar vs. Vender */}
