@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildBugReportMessage, deviceSummary, validateBugReport } from '@/lib/bugReport';
+import {
+  buildBugReportMessage,
+  bugReportContactUrl,
+  deviceSummary,
+  validateBugReport,
+} from '@/lib/bugReport';
 
 describe('reporte de bug', () => {
   it('valida descrição mínima', () => {
@@ -20,6 +25,20 @@ describe('reporte de bug', () => {
     expect(msg).toContain('/dashboard');
     expect(msg).toContain('390×844');
     expect(msg).toContain('Android · Chrome');
+  });
+
+  it('envia por e-mail com assunto de bug, nunca pelo canal de vendas', () => {
+    const url = bugReportContactUrl('tela ficou preta', 'davi@example.com');
+    expect(url.startsWith('mailto:davi@example.com?')).toBe(true);
+    expect(decodeURIComponent(url)).toContain('subject=Bola na Rede — reporte de bug');
+    expect(decodeURIComponent(url)).toContain('body=tela ficou preta');
+    expect(url).not.toContain('pedido%2Fcomprovante');
+  });
+
+  it('sem e-mail configurado, cai no e-mail conhecido do Davi', () => {
+    expect(bugReportContactUrl('teste de reporte', '  ')).toContain(
+      'mailto:elisantos157h@gmail.com?',
+    );
   });
 
   it('resumo do aparelho sem expor user agent inteiro', () => {

@@ -1,18 +1,19 @@
 'use client';
 
-// Botão discreto de reportar bug: fica no canto, não atrapalha o jogo.
-// Abre formulário curto e manda pelo WhatsApp (ou e-mail) do próprio
-// jogador, com tela/aparelho já preenchidos p/ reproduzir o erro.
+// Botão discreto de reportar bug: só na tela de Suporte (pedido do Davi),
+// nunca flutuando nas telas do jogo.
+// Abre formulário curto e manda por e-mail pro Davi, com tela/aparelho
+// já preenchidos p/ reproduzir o erro.
 import React, { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
-import { Bug, Copy, MessageCircle, X } from 'lucide-react';
+import { Bug, Copy, Mail, X } from 'lucide-react';
 import {
   BUG_REPORT_KINDS,
   BugReportKind,
   buildBugReportMessage,
+  bugReportContactUrl,
   validateBugReport,
 } from '@/lib/bugReport';
-import { salesContactUrl } from '@/lib/whatsappSales';
 
 export function BugReportButton() {
   const pathname = usePathname();
@@ -53,7 +54,7 @@ export function BugReportButton() {
       return;
     }
     setError(null);
-    const url = salesContactUrl(buildBugReportMessage(input));
+    const url = bugReportContactUrl(buildBugReportMessage(input));
     window.open(url, '_blank', 'noopener,noreferrer');
     setOpen(false);
   };
@@ -102,7 +103,7 @@ export function BugReportButton() {
               <div>
                 <h2 className="text-base font-black text-foreground">Achou um bug? Conta aí 🐞</h2>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Vai pelo teu WhatsApp/e-mail, já com a tela e o aparelho preenchidos.
+                  Vai pelo teu e-mail pro Davi, já com a tela e o aparelho preenchidos.
                   Nada é enviado sem tu apertares enviar.
                 </p>
               </div>
@@ -149,7 +150,7 @@ export function BugReportButton() {
             </label>
 
             <label className="block space-y-1.5">
-              <span className="text-xs font-bold text-foreground">Como reproduzir (opcional)</span>
+              <span className="text-xs font-bold text-foreground">Em qual tela / como reproduzir (opcional)</span>
               <input
                 value={steps}
                 onChange={(e) => setSteps(e.target.value)}
@@ -169,7 +170,7 @@ export function BugReportButton() {
                 onClick={send}
                 className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-500 px-4 py-3 text-sm font-black text-zinc-950 transition hover:bg-emerald-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
               >
-                <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                <Mail className="w-4 h-4" aria-hidden="true" />
                 Enviar reporte
               </button>
               <button
@@ -182,7 +183,7 @@ export function BugReportButton() {
               </button>
             </div>
             <p className="text-[11px] text-muted-foreground">
-              Tela atual ({pathname || '/'}) e tamanho do aparelho vão junto pra gente reproduzir.
+              Tamanho do aparelho vai junto pra gente reproduzir.
             </p>
           </div>
         </div>

@@ -1,4 +1,4 @@
-// Reporte de bug do Bola na Rede: monta mensagem pronta p/ WhatsApp/e-mail.
+// Reporte de bug do Bola na Rede: monta mensagem pronta p/ e-mail do Davi.
 // Nada é enviado em silêncio — o jogador revisa e manda pelo canal dele.
 
 export type BugReportKind = 'bug' | 'travou' | 'visual' | 'sugestao';
@@ -41,6 +41,21 @@ export function deviceSummary(userAgent: string): string {
     : /Chrome/i.test(ua) ? 'Chrome'
     : /Safari/i.test(ua) ? 'Safari' : 'navegador desconhecido';
   return `${os} · ${browser}`;
+}
+
+const DEFAULT_BUG_REPORT_EMAIL = 'elisantos157h@gmail.com';
+
+/**
+ * Destino do reporte: e-mail configurado na Vercel
+ * (NEXT_PUBLIC_BUG_REPORT_EMAIL) ou, sem configuração, o e-mail conhecido
+ * do Davi. Nunca cai no canal de vendas/comprovante.
+ */
+export function bugReportContactUrl(
+  message: string,
+  email = process.env.NEXT_PUBLIC_BUG_REPORT_EMAIL || DEFAULT_BUG_REPORT_EMAIL,
+): string {
+  const recipient = email.trim() || DEFAULT_BUG_REPORT_EMAIL;
+  return `mailto:${recipient}?subject=${encodeURIComponent('Bola na Rede — reporte de bug')}&body=${encodeURIComponent(message)}`;
 }
 
 export function buildBugReportMessage(input: BugReportInput): string {

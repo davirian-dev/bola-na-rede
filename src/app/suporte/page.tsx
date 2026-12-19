@@ -6,6 +6,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
+import { BugReportButton } from '@/components/layout/BugReportButton';
 import { 
   HelpCircle, 
   MessageSquare, 
@@ -196,6 +197,7 @@ export default function SuportePage() {
         </main>
       </div>
 
+      <BugReportButton />
       <MobileBottomNav />
     </div>
   );
