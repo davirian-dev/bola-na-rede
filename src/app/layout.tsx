@@ -5,6 +5,7 @@ import './globals.css';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { PWARegistration } from '@/components/layout/PWARegistration';
 import { LgpdBanner } from '@/components/layout/LgpdBanner';
+import { PresenceHeartbeat } from '@/components/layout/PresenceHeartbeat';
 import { PersistFailureBanner } from '@/components/layout/PersistFailureBanner';
 
 // Etapa B: fonte display esportiva OFL (Anton) nos títulos/.font-display.
@@ -126,6 +127,7 @@ export default function RootLayout({
           <PWARegistration />
           {children}
           <LgpdBanner />
+          <PresenceHeartbeat />
           <PersistFailureBanner />
         </ThemeProvider>
       </body>
