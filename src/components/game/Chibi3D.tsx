@@ -54,7 +54,8 @@ export function Chibi3D({
       hairColor: state.hairColor, skin: state.skin, beard: state.beard,
       tattoo: state.tattoo ? '1' : '0',
     });
-    return `/chibi3d/index.html?${q.toString()}`;
+    // cleanUrls (vercel.json) redireciona /index.html com 308; apontar direto.
+    return `/chibi3d/?${q.toString()}`;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset]);
 

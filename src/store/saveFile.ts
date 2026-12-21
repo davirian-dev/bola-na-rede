@@ -292,6 +292,18 @@ export function flushPersistStorage(): void {
   if (pending && !persistPaused) pending.write();
 }
 
+/**
+ * Descarta a gravação pendente SEM gravar. Só p/ apagar a carreira ativa:
+ * sem isto, o timer de 800ms (ou o flush de pagehide/beforeunload)
+ * regravava a chave principal logo depois da exclusão e a carreira
+ * apagada ressuscitava no reload. Nunca usar ao apagar slot inativo —
+ * a gravação pendente é da carreira ativa e descartá-la perderia progresso.
+ */
+export function cancelPendingPersist(): void {
+  if (persistTimer) { clearTimeout(persistTimer); persistTimer = null; }
+  pendingPersist = null;
+}
+
 export function createCompressedPersistStorage(getStorage: () => StorageLike) {
   const stringStorage = createCompressedStorage(getStorage);
   if (!flushHooked && typeof window !== 'undefined') {
@@ -802,4 +814,92 @@ export function exportSlotSaveFile(storage: StorageLike, slot: number): string |
     const state = isPlainRecord(parsed.state) ? parsed.state : (parsed as UnknownRecord);
     return serializeSaveFile(state);
   } catch { return null; }
+}
+
+export type DeleteSlotResult =
+  | { ok: true; wasActive: boolean; backupFileName?: string }
+  | {
+      ok: false;
+      reason: 'invalid-slot' | 'empty' | 'backup-unavailable' | 'download-failed' | 'storage-error';
+    };
+
+/**
+ * Apaga UM slot (cópia + meta + eventual resgate de corrupção dele) e
+ * nenhum outro. Slot ativo: limpa também a chave principal e cancela a
+ * gravação pendente do persist, senão o timer/flush de saída regravava a
+ * carreira apagada e ela ressuscitava no reload. ACTIVE_SLOT_KEY fica
+ * apontando p/ o slot agora vazio (mesma semântica de prepareEmptySlot):
+ * apagar a chave faria readActiveSlot cair no padrão 1 e, com a principal
+ * limpa, o slot 1 ocupado ficaria sem botão "Jogar" na tela de entrada.
+ * Quem chama com wasActive=true PRECISA recarregar a página em seguida:
+ * a carreira continua na memória da store e qualquer snapshot/flush
+ * posterior a regravaria. Não toca SAVE_BACKUP_KEY (backup de importação/
+ * simulação, sem dono de slot conhecido; restaurá-lo é ação manual).
+ */
+export function deleteSlot(storage: StorageLike, slot: number): DeleteSlotResult {
+  if (!isValidSlot(slot)) return { ok: false, reason: 'invalid-slot' };
+  let raw: string | null;
+  let meta: string | null;
+  try {
+    raw = storage.getItem(saveSlotKey(slot));
+    meta = storage.getItem(saveSlotMetaKey(slot));
+  } catch {
+    return { ok: false, reason: 'storage-error' };
+  }
+  if (!raw && !meta) return { ok: false, reason: 'empty' };
+  const wasActive = readActiveSlot(storage) === slot;
+  try {
+    if (wasActive) cancelPendingPersist();
+    storage.removeItem(saveSlotKey(slot));
+    storage.removeItem(saveSlotMetaKey(slot));
+    storage.removeItem(`${saveSlotKey(slot)}:corrupt-backup`);
+    if (wasActive) {
+      storage.removeItem(SAVE_STORAGE_KEY);
+      storage.removeItem(`${SAVE_STORAGE_KEY}:corrupt-backup`);
+      // Normaliza a chave (pode estar ausente/inválida valendo o padrão 1);
+      // se falhar, o valor atual já resolve p/ este slot.
+      try { storage.setItem(ACTIVE_SLOT_KEY, String(slot)); } catch { /* segue */ }
+    }
+    return { ok: true, wasActive };
+  } catch {
+    return { ok: false, reason: 'storage-error' };
+  }
+}
+
+/**
+ * Apagar com rede de segurança: gera o backup JSON do slot e entrega p/
+ * download ANTES de apagar qualquer coisa. Backup impossível (slot
+ * corrompido) ou download que lança erro = nada é apagado. Meta órfã
+ * (registro sem carreira) não tem o que baixar: só limpa o registro.
+ * Limite honesto: download no navegador não confirma que o arquivo foi
+ * salvo (a pessoa pode cancelar o diálogo); aqui garantimos geração +
+ * disparo antes da exclusão, nessa ordem.
+ */
+export function deleteSlotWithBackup(
+  storage: StorageLike,
+  slot: number,
+  download: (fileName: string, content: string) => void,
+  now: Date = new Date(),
+): DeleteSlotResult {
+  if (!isValidSlot(slot)) return { ok: false, reason: 'invalid-slot' };
+  let raw: string | null;
+  let meta: string | null;
+  try {
+    raw = storage.getItem(saveSlotKey(slot));
+    meta = storage.getItem(saveSlotMetaKey(slot));
+  } catch {
+    return { ok: false, reason: 'storage-error' };
+  }
+  if (!raw && !meta) return { ok: false, reason: 'empty' };
+  if (!raw) return deleteSlot(storage, slot); // meta órfã: sem carreira p/ baixar
+  const backup = exportSlotSaveFile(storage, slot);
+  if (!backup) return { ok: false, reason: 'backup-unavailable' };
+  const backupFileName = saveFileName(`bola-na-rede-slot-${slot}-backup-antes-de-apagar`, now);
+  try {
+    download(backupFileName, backup);
+  } catch {
+    return { ok: false, reason: 'download-failed' };
+  }
+  const result = deleteSlot(storage, slot);
+  return result.ok ? { ...result, backupFileName } : result;
 }

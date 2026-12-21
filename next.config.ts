@@ -31,6 +31,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }];
   },
+  async rewrites() {
+    // Iframe do chibi aponta pra /chibi3d/ (cleanUrls evita 308 do .html na
+    // Vercel); localmente o Next precisa do rewrite pro index estático.
+    return [{ source: '/chibi3d', destination: '/chibi3d/index.html' }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

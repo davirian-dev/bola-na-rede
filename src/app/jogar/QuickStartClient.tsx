@@ -7,11 +7,12 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Play, UserRound, ClipboardList, Flame, Download, ChevronRight, Save } from 'lucide-react';
+import { Play, UserRound, ClipboardList, Flame, Download, ChevronRight, Save, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
 import { decideQuickStart } from '@/lib/quickStart';
 import { ChibiCharacter } from '@/components/game/ChibiCharacter';
+import { DeleteSlotConfirm } from '@/components/game/DeleteSlotConfirm';
 import {
   SaveSlotMeta, activateSlot, exportSlotSaveFile, flushPersistStorage, listSlotMetas,
   prepareEmptySlot, readActiveSlot, saveFileName, serializeSaveFile,
@@ -24,6 +25,8 @@ export function QuickStartClient() {
   const [slots, setSlots] = useState<(SaveSlotMeta | null)[]>([null, null, null]);
   const [activeSlot, setActiveSlot] = useState(1);
   const [confirmNew, setConfirmNew] = useState<{ slot: number; mode: 'player' | 'manager' } | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<SaveSlotMeta | null>(null);
+  const [notice, setNotice] = useState('');
   const [hasCareer, setHasCareer] = useState(false);
   const [summaryLabel, setSummaryLabel] = useState('');
   const [error, setError] = useState('');
@@ -73,7 +76,7 @@ export function QuickStartClient() {
   };
 
   const switchSlot = (slot: number) => {
-    if (slot === activeSlot) { router.push('/dashboard'); return; }
+    if (slot === activeSlot && hasCareer) { router.push('/dashboard'); return; }
     if (!snapshotActive()) return;
     if (activateSlot(localStorage, slot)) window.location.href = '/dashboard';
     else setError('Não consegui abrir esse slot neste aparelho. Sua carreira atual continua intacta.');
@@ -169,6 +172,9 @@ export function QuickStartClient() {
         {error && (
           <div role="alert" className="rounded-2xl border border-red-500/60 bg-card p-3 text-xs font-bold">{error}</div>
         )}
+        {notice && (
+          <div role="status" aria-live="polite" className="rounded-2xl border border-emerald-500/50 bg-card p-3 text-xs font-bold">{notice}</div>
+        )}
 
         {!hasCareer && (
           <button type="button" onClick={playNow}
@@ -215,24 +221,33 @@ export function QuickStartClient() {
           {slots.map((meta, i) => {
             const slot = i + 1;
             return (
-              <div key={slot} className="bnr-card flex items-center gap-3 p-3">
-                <div className="flex-1 min-w-0">
+              <div key={slot} className="bnr-card p-3 space-y-2">
+                <div className="min-w-0">
                   <p className="font-black text-sm truncate">Slot {slot}{slot === activeSlot && hasCareer ? ' • atual' : ''}</p>
                   <p className="text-xs text-muted-foreground truncate">
                     {meta ? `${meta.name} • ${meta.modeLabel} • ${meta.clubName}${meta.seasonYear ? ` • ${meta.seasonYear} sem. ${meta.currentWeek}` : ''}` : 'Vazio'}
                   </p>
                 </div>
-                {meta && slot !== activeSlot && (
-                  <button type="button" onClick={() => switchSlot(slot)}
-                    className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Jogar</button>
-                )}
-                {meta ? (
-                  <button type="button" onClick={() => setConfirmNew({ slot, mode: 'player' })}
-                    className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
-                ) : (
-                  <button type="button" onClick={() => startNew(slot, 'player')}
-                    className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {meta && (slot !== activeSlot || !hasCareer) && (
+                    <button type="button" onClick={() => switchSlot(slot)}
+                      className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Jogar</button>
+                  )}
+                  {meta ? (
+                    <button type="button" onClick={() => { setConfirmDelete(null); setNotice(''); setConfirmNew({ slot, mode: 'player' }); }}
+                      className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
+                  ) : (
+                    <button type="button" onClick={() => startNew(slot, 'player')}
+                      className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
+                  )}
+                  {meta && (
+                    <button type="button" aria-label={`Apagar slot ${slot}`}
+                      onClick={() => { setConfirmNew(null); setNotice(''); setConfirmDelete(meta); }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 text-rose-400 font-black text-xs px-3 min-h-[44px]">
+                      <Trash2 className="w-4 h-4" />Apagar
+                    </button>
+                  )}
+                </div>
               </div>
             );
           })}
@@ -250,6 +265,22 @@ export function QuickStartClient() {
               <button type="button" onClick={() => setConfirmNew(null)} className="rounded-xl font-black text-xs px-3 min-h-[44px]">Cancelar</button>
             </div>
           </div>
+        )}
+
+        {confirmDelete && (
+          <DeleteSlotConfirm
+            meta={confirmDelete}
+            isActive={confirmDelete.slot === activeSlot}
+            onCancel={() => setConfirmDelete(null)}
+            onDeleted={(deleted, backupFileName) => {
+              setConfirmDelete(null);
+              setError('');
+              refresh();
+              setNotice(backupFileName
+                ? `Slot ${deleted.slot} apagado. O backup ${backupFileName} foi baixado — confira na pasta de downloads.`
+                : `Slot ${deleted.slot} limpo (não tinha carreira salva, só o registro).`);
+            }}
+          />
         )}
 
         <p className="text-center text-xs font-bold text-muted-foreground">

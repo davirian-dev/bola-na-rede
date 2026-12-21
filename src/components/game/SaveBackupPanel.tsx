@@ -6,17 +6,22 @@
 // no navegador (botão "Restaurar backup anterior").
 
 import React, { useRef, useState, useSyncExternalStore } from 'react';
-import { Download, History, ShieldCheck, Upload } from 'lucide-react';
+import { Download, History, Save, ShieldCheck, Trash2, Upload } from 'lucide-react';
 import { useGameStore, type GameStore } from '@/store/gameStore';
 import {
   MAX_SAVE_FILE_BYTES,
   SAVE_BACKUP_KEY,
   buildReplacementState,
+  listSlotMetas,
   parseSaveFile,
+  readActiveSlot,
   saveFileName,
   serializeSaveFile,
+  summarizeSave,
   type ParseSaveResult,
+  type SaveSlotMeta,
 } from '@/store/saveFile';
+import { DeleteSlotConfirm } from '@/components/game/DeleteSlotConfirm';
 
 type Feedback = { success: boolean; message: string } | null;
 type PendingImport = Extract<ParseSaveResult, { ok: true }>;
@@ -51,6 +56,26 @@ export function SaveBackupPanel() {
     () => false,
   );
   const [backupOverride, setBackupOverride] = useState<boolean | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<SaveSlotMeta | null>(null);
+  const [, bumpSlots] = useState(0);
+  const hasCareer = useGameStore((state) => Boolean(state.playerProfile || state.managerProfile));
+  // Slots lidos do localStorage sem divergir do HTML do servidor (string
+  // JSON = snapshot estável p/ useSyncExternalStore); bumpSlots relê após apagar.
+  const slotsJson = useSyncExternalStore(
+    () => () => {},
+    () => {
+      try {
+        return JSON.stringify({ active: readActiveSlot(localStorage), metas: listSlotMetas(localStorage) });
+      } catch {
+        return '{"active":1,"metas":[null,null,null]}';
+      }
+    },
+    () => '{"active":1,"metas":[null,null,null]}',
+  );
+  const { active: activeSlot, metas: slotMetas } = JSON.parse(slotsJson) as {
+    active: number;
+    metas: (SaveSlotMeta | null)[];
+  };
   const hasLocalBackup = backupOverride ?? storedBackup;
   const setHasLocalBackup = setBackupOverride;
 
@@ -185,6 +210,65 @@ export function SaveBackupPanel() {
             event.target.value = '';
           }}
         />
+      </div>
+
+      <div className="space-y-2">
+        <h4 className="text-sm font-black text-foreground flex items-center gap-2">
+          <Save className="w-4 h-4 text-emerald-500" />
+          Slots neste aparelho
+        </h4>
+        {slotMetas.map((storedMeta, i) => {
+          const slot = i + 1;
+          const isActive = slot === activeSlot;
+          // Slot ativo: nome/clube/semana vêm da carreira em memória (a
+          // cópia do slot só atualiza ao abrir /jogar e pode estar velha
+          // ou nem existir ainda).
+          const meta: SaveSlotMeta | null = isActive && hasCareer
+            ? { slot, updatedAt: storedMeta?.updatedAt ?? '', ...summarizeSave(currentState()) }
+            : storedMeta;
+          return (
+            <div key={slot} className="flex flex-wrap items-center gap-3 rounded-2xl bg-secondary/60 border border-border p-3">
+              <div className="flex-1 min-w-40">
+                <p className="font-black text-sm text-foreground">
+                  Slot {slot}{isActive && hasCareer ? ' • atual' : ''}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {meta
+                    ? `${meta.name}${meta.modeLabel ? ` • ${meta.modeLabel}` : ''}${meta.clubName ? ` • ${meta.clubName}` : ''}${meta.seasonYear ? ` • temporada ${meta.seasonYear}, semana ${meta.currentWeek}` : ''}`
+                    : 'Vazio'}
+                </p>
+              </div>
+              {meta && (
+                <button
+                  type="button"
+                  aria-label={`Apagar slot ${slot}`}
+                  onClick={() => { setFeedback(null); setConfirmDelete(meta); }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 font-black text-xs px-3 min-h-[44px] cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Apagar
+                </button>
+              )}
+            </div>
+          );
+        })}
+        {confirmDelete && (
+          <DeleteSlotConfirm
+            meta={confirmDelete}
+            isActive={confirmDelete.slot === activeSlot}
+            onCancel={() => setConfirmDelete(null)}
+            onDeleted={(deleted, backupFileName) => {
+              setConfirmDelete(null);
+              bumpSlots((v) => v + 1);
+              setFeedback({
+                success: true,
+                message: backupFileName
+                  ? `Slot ${deleted.slot} apagado. O backup ${backupFileName} foi baixado — confira na pasta de downloads.`
+                  : `Slot ${deleted.slot} limpo (não tinha carreira salva, só o registro).`,
+              });
+            }}
+          />
+        )}
       </div>
 
       {pendingImport && (
