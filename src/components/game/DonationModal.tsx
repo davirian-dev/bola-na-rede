@@ -1,5 +1,6 @@
 'use client';
 import { salesContactUrl } from '@/lib/whatsappSales';
+import { PRO_LIFETIME_LABEL } from '@/lib/pricing';
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
@@ -209,7 +210,7 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
             <Crown className="w-5 h-5 text-amber-400 shrink-0" />
             <div>
               <span className="font-extrabold text-amber-300 block">
-                Doou a partir de R$ 9,90?
+                Doou a partir de {PRO_LIFETIME_LABEL}?
               </span>
               <span className="text-[10px] text-zinc-400 block">
                 Apoiadores ganham o Modo PRO Vitalício, com ativação manual após o comprovante.

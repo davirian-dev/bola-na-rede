@@ -148,6 +148,7 @@ export default function DashboardPage() {
   const currentWeek = useGameStore((s) => s.currentWeek);
   const newsFeed = useGameStore((s) => s.newsFeed);
   const advanceWeek = useGameStore((s) => s.advanceWeek);
+  const advanceToNextMatchWeek = useGameStore((s) => s.advanceToNextMatchWeek);
   const roundResultModalOpen = useGameStore((s) => s.roundResultModalOpen);
   const setRoundResultModalOpen = useGameStore((s) => s.setRoundResultModalOpen);
   const initDatabaseIfEmpty = useGameStore((s) => s.initDatabaseIfEmpty);
@@ -463,7 +464,15 @@ export default function DashboardPage() {
   // Como jogar a partida: inteira / só momentos / simular (preferência salva)
   const hasMatchThisWeek = Boolean(nextFixture && nextFixture.week === currentWeek && !nextFixture.isPlayed);
   const handlePlayMatch = () => {
-    if (!hasMatchThisWeek || matchPlayPreference === 'simulate') {
+    if (!hasMatchThisWeek) {
+      // Folga (Série D tem dezenas): um toque atravessa as semanas vazias
+      // até a semana do jogo — para se chegar proposta/decisão no caminho.
+      playKick();
+      const res = advanceToNextMatchWeek();
+      setTransferFeedback(res.message);
+      return;
+    }
+    if (matchPlayPreference === 'simulate') {
       handleAdvanceWeek();
       return;
     }
@@ -523,6 +532,12 @@ export default function DashboardPage() {
               <p className="text-xs text-muted-foreground mt-0.5">{managerProfile.boardWarning}</p>
             </div>
           )}
+          {transferFeedback && (
+            <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/40 text-xs font-bold text-emerald-300 flex items-center justify-between gap-2">
+              <span>{transferFeedback}</span>
+              <button type="button" onClick={() => setTransferFeedback(null)} aria-label="Fechar aviso" className="min-w-11 min-h-11 font-black cursor-pointer">✕</button>
+            </div>
+          )}
           {/* CTA JOGAR no topo (mobile): próximo confronto sem rolar a tela */}
           <div className="md:hidden bnr-card border-emerald-500/50 p-4 space-y-3 shadow-lg shadow-emerald-950/30">
             <div className="flex items-center justify-between gap-2">
@@ -559,7 +574,7 @@ export default function DashboardPage() {
                 className="w-full min-h-14 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 text-zinc-950 font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 transition-transform active:scale-95 cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" aria-hidden />
-                {!hasMatchThisWeek ? `FOLGA — AVANÇAR SEMANA${nextFixture ? ` (jogo na semana ${nextFixture.week})` : ''}` : matchPlayPreference === 'simulate' ? 'SIMULAR PARTIDA' : matchPlayPreference === 'moments' ? 'JOGAR MOMENTOS' : 'JOGAR PARTIDA INTEIRA'}
+                {!hasMatchThisWeek ? (nextFixture ? `⏩ IR ATÉ O JOGO (semana ${nextFixture.week})` : 'FOLGA — AVANÇAR SEMANA') : matchPlayPreference === 'simulate' ? 'SIMULAR PARTIDA' : matchPlayPreference === 'moments' ? 'JOGAR MOMENTOS' : 'JOGAR PARTIDA INTEIRA'}
                 <ChevronRight className="w-5 h-5 stroke-[3]" />
               </button>
               <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Como jogar a partida">
@@ -2006,7 +2021,7 @@ export default function DashboardPage() {
                         className="py-2.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-transform active:scale-95 shadow-lg shadow-emerald-500/25 cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />
-                        {hasMatchThisWeek ? 'Jogar Partida (Ao Vivo)' : 'Folga — avançar semana'}
+                        {hasMatchThisWeek ? 'Jogar Partida (Ao Vivo)' : nextFixture ? `⏩ Ir até o jogo (semana ${nextFixture.week})` : 'Folga — avançar semana'}
                       </button>
 
                       <button

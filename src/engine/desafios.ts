@@ -28,38 +28,45 @@ export interface DesafioScenario {
   teamStrength: number;
   opponentStrength: number;
   rewardPoints: number;
+  /**
+   * Chance estimada de cumprir a missão com a melhor postura, medida por
+   * Monte Carlo (20 mil sims/cenário, 21/12/2026). O rótulo de
+   * dificuldade deriva dela: Fácil ≥45% · Médio 25–44% · Difícil 12–24%
+   * · Lendário <12%. Rótulo sem número enganava (auditoria 21/12).
+   */
+  winRateEstimate: number;
 }
 
-type Row = [string, string, string, DesafioScenario['difficulty'], string, string, string, string, number, DesafioKind, number, number, number, number];
+type Row = [string, string, string, DesafioScenario['difficulty'], string, string, string, string, number, DesafioKind, number, number, number, number, number];
 
-// id, título, tag, dificuldade, clube, descrição, situação, missão, jogos, tipo, meta, força time, força rival, recompensa
+// id, título, tag, dificuldade (derivada da chance), clube, descrição, situação, missão, jogos, tipo, meta, força time, força rival, recompensa, chance estimada %
 const ROWS: Row[] = [
-  ['degola-serie-a', 'Milagre Contra a Degola', 'Série A • Salvação', 'Difícil', 'Vasco da Gama', 'Afundado no Z4 a 8 rodadas do fim, torcida em desespero. Cada ponto é oxigênio.', '18º lugar • 31 pontos', 'Somar 13 pontos em 8 jogos e sair do Z4', 8, 'pontos', 13, 72, 76, 120],
-  ['virada-final-copa', 'Virada Histórica na Final', 'Copa do Brasil • Decisão', 'Lendário', 'Flamengo', 'Final em casa, rival forte e a taça a 3 jogos de distância no mata-mata curto.', 'Quartas de final • jogo único', 'Vencer os 3 jogos do mata-mata (9 pontos)', 3, 'pontos', 9, 84, 83, 200],
-  ['garoto-copinha', 'O Garoto de Ouro da Copinha', 'Base Sub-20 • Oportunidade', 'Médio', 'Palmeiras Sub-20', '16 anos e titular nas últimas rodadas da Copinha. Olheiro de clube europeu na arquibancada.', 'Fase final da Copinha', 'Marcar 4 gols em 5 jogos', 5, 'gols', 4, 70, 66, 90],
-  ['g4-serie-b', 'Arrancada do Acesso', 'Série B • Subida', 'Médio', 'Sport Recife', 'A 4 pontos do G4 com 5 rodadas restantes. Tropeço em casa é proibido.', '5º lugar • 5 rodadas', 'Somar 11 pontos em 5 jogos e subir', 5, 'pontos', 11, 74, 72, 110],
-  ['baiano-classico', 'Ba-Vi da Vida', 'Baiano • Clássico', 'Médio', 'Bahia', 'Semifinal do Baiano em dois jogos contra o rival. Salvador para.', 'Semifinal • ida e volta', 'Somar 4 pontos nos 2 clássicos', 2, 'pontos', 4, 76, 76, 100],
-  ['serie-d-peneira', 'Da Poeira da Série D', 'Série D • Raiz', 'Fácil', 'Águia de Marabá', 'Elenco curto, viagem longa e campo pesado. É vencer ou voltar pra casa cedo.', 'Fase de grupos • 6 jogos', 'Somar 12 pontos em 6 jogos', 6, 'pontos', 12, 62, 58, 80],
-  ['muralha-serie-c', 'Muralha da Série C', 'Série C • Defesa', 'Médio', 'Remo', 'O acesso passa pela defesa: o time não pode perder na reta final.', 'Reta final • 6 jogos', 'Passar 6 jogos invicto', 6, 'invicto', 6, 68, 68, 110],
-  ['artilheiro-serie-b', 'Artilheiro da Série B', 'Série B • Gols', 'Difícil', 'Goiás', 'Briga pela artilharia a 6 rodadas do fim: faltam 5 gols pro troféu.', '6 rodadas restantes', 'Marcar 5 gols em 6 jogos', 6, 'gols', 5, 75, 74, 130],
-  ['liberta-grupo-morte', 'Grupo da Morte', 'Libertadores • Grupo', 'Lendário', 'Botafogo', 'Grupo com dois gigantes do continente. Classificar é façanha.', 'Fase de grupos • 6 jogos', 'Somar 11 pontos em 6 jogos', 6, 'pontos', 11, 82, 85, 190],
-  ['sulamericana-fora', 'Noite de Sul-Americana', 'Sul-Americana • Fora de casa', 'Difícil', 'Fortaleza', 'Altitude, torcida hostil e mata-mata curto no continente.', 'Oitavas • ida e volta + quartas', 'Somar 7 pontos em 4 jogos', 4, 'pontos', 7, 78, 80, 140],
-  ['paulistao-zebra', 'Zebra do Paulistão', 'Paulistão • Interior', 'Difícil', 'Mirassol', 'Interior contra os grandes da capital na fase final do estadual.', 'Quartas, semi e final', 'Somar 7 pontos em 3 jogos', 3, 'pontos', 7, 74, 80, 150],
-  ['carioca-flu-fla', 'Fla-Flu Decisivo', 'Carioca • Clássico', 'Médio', 'Fluminense', 'Semifinal do Carioca contra o maior rival, Maracanã dividido.', 'Semifinal • 2 jogos', 'Somar 4 pontos nos 2 jogos', 2, 'pontos', 4, 80, 81, 110],
-  ['gauchao-grenal', 'Grenal da Final', 'Gaúcho • Clássico', 'Médio', 'Grêmio', 'Final do Gauchão em dois Grenais. Quem perde, ouve o ano inteiro.', 'Final • 2 jogos', 'Não perder nenhum dos 2 Grenais', 2, 'invicto', 2, 79, 79, 110],
-  ['mineiro-atletico', 'Mineiro Pegado', 'Mineiro • Reta final', 'Fácil', 'Atlético Mineiro', 'Favorito no estadual, mas tropeço vira crise na imprensa.', 'Reta final • 5 jogos', 'Somar 12 pontos em 5 jogos', 5, 'pontos', 12, 81, 70, 80],
-  ['selecao-eliminatorias', 'Rumo à Copa', 'Seleção • Eliminatórias', 'Difícil', 'Seleção do Brasil', 'Data Fifa dupla contra rivais sul-americanos. Convocação em jogo.', '2 jogos de Eliminatórias', 'Somar 6 pontos nos 2 jogos', 2, 'pontos', 6, 86, 82, 160],
-  ['sub20-mundial', 'Mundial Sub-20', 'Base • Seleção', 'Difícil', 'Brasil Sub-20', 'Mata-mata do Mundial Sub-20: cada jogo é vitrine pra Europa.', 'Mata-mata • 4 jogos', 'Marcar 4 gols em 4 jogos', 4, 'gols', 4, 76, 77, 150],
-  ['salvar-serie-b', 'Fugir da Série C', 'Série B • Degola', 'Difícil', 'Ponte Preta', 'Z4 da Série B a 6 rodadas do fim. Cair é desastre financeiro.', '17º lugar • 6 rodadas', 'Somar 10 pontos em 6 jogos', 6, 'pontos', 10, 68, 71, 120],
-  ['invicto-casa', 'Fortaleza em Casa', 'Série A • Mandante', 'Médio', 'Athletico Paranaense', 'Sequência de jogos em casa contra times do G6. A torcida cobra invencibilidade.', '5 jogos em casa', 'Passar 5 jogos invicto', 5, 'invicto', 5, 78, 80, 120],
-  ['hat-trick-classico', 'Noite de Hat-Trick', 'Clássico • Gols', 'Lendário', 'Corinthians', 'Três clássicos seguidos no calendário. A torcida quer gol, não empate.', '3 clássicos seguidos', 'Marcar 4 gols em 3 clássicos', 3, 'gols', 4, 79, 80, 180],
-  ['acesso-serie-c', 'Acesso da Série C', 'Série C • Mata-mata', 'Médio', 'Náutico', 'Quadrangular do acesso: 6 jogos pra voltar à Série B.', 'Quadrangular • 6 jogos', 'Somar 11 pontos em 6 jogos', 6, 'pontos', 11, 69, 68, 110],
+  ['degola-serie-a', 'Milagre Contra a Degola', 'Série A • Salvação', 'Difícil', 'Vasco da Gama', 'Afundado no Z4 a 8 rodadas do fim, torcida em desespero. Cada ponto é oxigênio.', '18º lugar • 31 pontos', 'Somar 13 pontos em 8 jogos e sair do Z4', 8, 'pontos', 13, 72, 76, 120, 22],
+  ['virada-final-copa', 'Virada Histórica na Final', 'Copa do Brasil • Decisão', 'Lendário', 'Flamengo', 'Final em casa, rival forte e a taça a 3 jogos de distância no mata-mata curto.', 'Quartas de final • jogo único', 'Vencer os 3 jogos do mata-mata (9 pontos)', 3, 'pontos', 9, 84, 83, 200, 8],
+  ['garoto-copinha', 'O Garoto de Ouro da Copinha', 'Base Sub-20 • Oportunidade', 'Fácil', 'Palmeiras Sub-20', '16 anos e titular nas últimas rodadas da Copinha. Olheiro de clube europeu na arquibancada.', 'Fase final da Copinha', 'Marcar 4 gols em 5 jogos', 5, 'gols', 4, 70, 66, 90, 76],
+  ['g4-serie-b', 'Arrancada do Acesso', 'Série B • Subida', 'Difícil', 'Sport Recife', 'A 4 pontos do G4 com 5 rodadas restantes. Tropeço em casa é proibido.', '5º lugar • 5 rodadas', 'Somar 11 pontos em 5 jogos e subir', 5, 'pontos', 11, 74, 72, 110, 20],
+  ['baiano-classico', 'Ba-Vi da Vida', 'Baiano • Clássico', 'Médio', 'Bahia', 'Semifinal do Baiano em dois jogos contra o rival. Salvador para.', 'Semifinal • ida e volta', 'Somar 4 pontos nos 2 clássicos', 2, 'pontos', 4, 76, 76, 100, 38],
+  ['serie-d-peneira', 'Da Poeira da Série D', 'Série D • Raiz', 'Médio', 'Águia de Marabá', 'Elenco curto, viagem longa e campo pesado. É vencer ou voltar pra casa cedo.', 'Fase de grupos • 6 jogos', 'Somar 12 pontos em 6 jogos', 6, 'pontos', 12, 62, 58, 80, 41],
+  ['muralha-serie-c', 'Muralha da Série C', 'Série C • Defesa', 'Difícil', 'Remo', 'O acesso passa pela defesa: o time não pode perder na reta final.', 'Reta final • 6 jogos', 'Passar 6 jogos invicto', 6, 'invicto', 6, 68, 68, 110, 12],
+  ['artilheiro-serie-b', 'Artilheiro da Série B', 'Série B • Gols', 'Fácil', 'Goiás', 'Briga pela artilharia a 6 rodadas do fim: faltam 5 gols pro troféu.', '6 rodadas restantes', 'Marcar 5 gols em 6 jogos', 6, 'gols', 5, 75, 74, 130, 67],
+  ['liberta-grupo-morte', 'Grupo da Morte', 'Libertadores • Grupo', 'Difícil', 'Botafogo', 'Grupo com dois gigantes do continente. Classificar é façanha.', 'Fase de grupos • 6 jogos', 'Somar 11 pontos em 6 jogos', 6, 'pontos', 11, 82, 85, 190, 18],
+  ['sulamericana-fora', 'Noite de Sul-Americana', 'Sul-Americana • Fora de casa', 'Médio', 'Fortaleza', 'Altitude, torcida hostil e mata-mata curto no continente.', 'Oitavas • ida e volta + quartas', 'Somar 7 pontos em 4 jogos', 4, 'pontos', 7, 78, 80, 140, 34],
+  ['paulistao-zebra', 'Zebra do Paulistão', 'Paulistão • Interior', 'Lendário', 'Mirassol', 'Interior contra os grandes da capital na fase final do estadual.', 'Quartas, semi e final', 'Somar 7 pontos em 3 jogos', 3, 'pontos', 7, 74, 80, 150, 7],
+  ['carioca-flu-fla', 'Fla-Flu Decisivo', 'Carioca • Clássico', 'Médio', 'Fluminense', 'Semifinal do Carioca contra o maior rival, Maracanã dividido.', 'Semifinal • 2 jogos', 'Somar 4 pontos nos 2 jogos', 2, 'pontos', 4, 80, 81, 110, 34],
+  ['gauchao-grenal', 'Grenal da Final', 'Gaúcho • Clássico', 'Fácil', 'Grêmio', 'Final do Gauchão em dois Grenais. Quem perde, ouve o ano inteiro.', 'Final • 2 jogos', 'Não perder nenhum dos 2 Grenais', 2, 'invicto', 2, 79, 79, 110, 49],
+  ['mineiro-atletico', 'Mineiro Pegado', 'Mineiro • Reta final', 'Fácil', 'Atlético Mineiro', 'Favorito no estadual, mas tropeço vira crise na imprensa.', 'Reta final • 5 jogos', 'Somar 12 pontos em 5 jogos', 5, 'pontos', 12, 81, 70, 80, 57],
+  ['selecao-eliminatorias', 'Rumo à Copa', 'Seleção • Eliminatórias', 'Médio', 'Seleção do Brasil', 'Data Fifa dupla contra rivais sul-americanos. Convocação em jogo.', '2 jogos de Eliminatórias', 'Somar 6 pontos nos 2 jogos', 2, 'pontos', 6, 86, 82, 160, 26],
+  ['sub20-mundial', 'Mundial Sub-20', 'Base • Seleção', 'Fácil', 'Brasil Sub-20', 'Mata-mata do Mundial Sub-20: cada jogo é vitrine pra Europa.', 'Mata-mata • 4 jogos', 'Marcar 4 gols em 4 jogos', 4, 'gols', 4, 76, 77, 150, 48],
+  ['salvar-serie-b', 'Fugir da Série C', 'Série B • Degola', 'Médio', 'Ponte Preta', 'Z4 da Série B a 6 rodadas do fim. Cair é desastre financeiro.', '17º lugar • 6 rodadas', 'Somar 10 pontos em 6 jogos', 6, 'pontos', 10, 68, 71, 120, 28],
+  ['invicto-casa', 'Fortaleza em Casa', 'Série A • Mandante', 'Lendário', 'Athletico Paranaense', 'Sequência de jogos em casa contra times do G6. A torcida cobra invencibilidade.', '5 jogos em casa', 'Passar 5 jogos invicto', 5, 'invicto', 5, 78, 80, 120, 11],
+  ['hat-trick-classico', 'Noite de Hat-Trick', 'Clássico • Gols', 'Médio', 'Corinthians', 'Três clássicos seguidos no calendário. A torcida quer gol, não empate.', '3 clássicos seguidos', 'Marcar 4 gols em 3 clássicos', 3, 'gols', 4, 79, 80, 180, 28],
+  ['acesso-serie-c', 'Acesso da Série C', 'Série C • Mata-mata', 'Médio', 'Náutico', 'Quadrangular do acesso: 6 jogos pra voltar à Série B.', 'Quadrangular • 6 jogos', 'Somar 11 pontos em 6 jogos', 6, 'pontos', 11, 69, 68, 110, 35],
 ];
 
 export const DESAFIO_SCENARIOS: DesafioScenario[] = ROWS.map(
-  ([id, title, tag, difficulty, clubName, description, startingSituation, winCondition, matches, kind, target, teamStrength, opponentStrength, rewardPoints]) => ({
+  ([id, title, tag, difficulty, clubName, description, startingSituation, winCondition, matches, kind, target, teamStrength, opponentStrength, rewardPoints, winRateEstimate]) => ({
     id, title, tag, difficulty, clubName, description, startingSituation, winCondition,
-    matches, kind, target, teamStrength, opponentStrength, rewardPoints,
+    matches, kind, target, teamStrength, opponentStrength, rewardPoints, winRateEstimate,
   }),
 );
 

@@ -318,3 +318,8 @@ select option {
   100% { transform: scale(1); opacity: 1; }
 }
 .signature-badge { animation: signaturePop .38s cubic-bezier(.2,1.4,.4,1) both; }
+
+/* Banner LGPD aberto: reserva espaço no fim da página p/ não cobrir
+   botões do rodapé (qualidade da Altinha 3D, CTA) — auditoria 21/12. */
+body.lgpd-open { padding-bottom: 168px; }
+@media (min-width: 640px) { body.lgpd-open { padding-bottom: 0; } }

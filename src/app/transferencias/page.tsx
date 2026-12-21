@@ -9,6 +9,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
+import { HelpTip } from '@/components/layout/HelpTip';
 import { OverallBadge } from '@/components/game/OverallBadge';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { PerformanceIndicator } from '@/components/game/PerformanceIndicator';
@@ -144,8 +145,21 @@ export default function TransferenciasPage() {
               </p>
             </div>
 
-            {/* Card de Orçamento do Clube */}
-            {currentClub && (
+            <HelpTip
+              id="transferencias"
+              title="Como funciona o mercado"
+              lines={mode === 'player' ? [
+                'Você é atleta: quem contrata e vende pelo clube é o treinador, não você.',
+                'Aqui você sonda propostas de outros clubes, negocia salário no painel e pode pedir rescisão (multa = metade dos salários restantes; base sem multa).',
+                'Janela de transferências: semanas 1–6 e 22–26. Agente livre assina a qualquer momento.',
+              ] : [
+                'Contrate reforços e venda atletas do seu elenco — só do seu clube.',
+                'Proposta abaixo de 80% do valor de mercado é recusada pelo vendedor.',
+                'Janela de transferências: semanas 1–6 e 22–26. Olhe orçamento e folha salarial antes de fechar.',
+              ]}
+            />
+            {/* Card de Orçamento do Clube: só treinador comanda o caixa */}
+            {mode === 'manager' && currentClub && (
               <div className="flex items-center gap-3 p-3 rounded-2xl bg-secondary/60 border border-border shadow-sm">
                 <ClubBadge
                   primaryColor={currentClub.primaryColor}
@@ -213,7 +227,13 @@ export default function TransferenciasPage() {
             </section>
           )}
 
-          {/* Alternador de Abas: Comprar vs. Vender */}
+          {mode === 'player' && (
+            <p className="text-xs text-muted-foreground p-3 rounded-2xl bg-secondary/50 border border-border">
+              Contratar e vender pelo clube é papel do treinador — no Modo Jogador essa parte fica fechada pra você focar na sua carreira.
+            </p>
+          )}
+          {/* Alternador de Abas: Comprar vs. Vender (só treinador) */}
+          {mode === 'manager' && (
           <div className="flex items-center gap-2 border-b border-border pb-2">
             <button
               onClick={() => setActiveTab('buy')}
@@ -239,9 +259,10 @@ export default function TransferenciasPage() {
               Vender do Meu Elenco ({squadPlayers.length} Atletas)
             </button>
           </div>
+          )}
 
           {/* ABA 1: CONTRATAR REFORÇOS */}
-          {activeTab === 'buy' && (
+          {mode === 'manager' && activeTab === 'buy' && (
             <div className="space-y-4">
               {/* Filtros Rápidos */}
               <div className="p-4 rounded-2xl bg-card border border-border shadow-sm space-y-3">
@@ -356,7 +377,7 @@ export default function TransferenciasPage() {
           )}
 
           {/* ABA 2: VENDER DO MEU ELENCO */}
-          {activeTab === 'sell' && (
+          {mode === 'manager' && activeTab === 'sell' && (
             <div className="space-y-4">
               <div className="p-4 rounded-2xl bg-card border border-border shadow-sm overflow-x-auto">
                 <table className="w-full text-left text-xs">

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { PRO_LIFETIME_LABEL } from '@/lib/pricing';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
@@ -181,7 +182,7 @@ export function DesktopSidebar() {
           </div>
           <p className="text-[11px] text-muted-foreground mb-2.5 leading-snug">
             {planTier === 'pro' 
-              ? 'Multiplayer, dinastias infinitas e ligas europeias liberadas!' 
+              ? 'Dinastia sem limites e ligas europeias liberadas!' 
               : 'Desbloqueie dinastia de gerações, torneios continentais e editor ilimitado.'}
           </p>
           {planTier !== 'pro' ? (
@@ -190,7 +191,7 @@ export function DesktopSidebar() {
               onClick={() => setIsProModalOpen(true)}
               className="w-full py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-black transition-colors cursor-pointer shadow-sm active:scale-95"
             >
-              Virar Pro (Pix R$ 9,90)
+              Virar Pro (Pix {PRO_LIFETIME_LABEL} vitalício)
             </button>
           ) : (
             <button

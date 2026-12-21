@@ -368,8 +368,10 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
               : finishedTrack ? 'Chegou no gol! +500 de chegada' : 'Fim da sessão — veja suas conchas';
             const dailyHit = !dailyDone && mode === dailyObjective.mode && g.score >= dailyObjective.targetScore;
             if (dailyHit) {
-              result.shells += dailyObjective.rewardShells;
-              g.message += ` 🎯 Objetivo do dia cumprido: +${dailyObjective.rewardShells} conchas!`;
+              // Objetivo garante o teto da sessão (3), não soma por cima:
+              // a store paga min(3, shells, 6/semana) — promessa = pagamento.
+              result.shells = Math.max(result.shells, dailyObjective.rewardShells);
+              g.message += ` 🎯 Objetivo do dia cumprido: sessão paga ${dailyObjective.rewardShells} conchas (teto da sessão, máx. 6/semana)!`;
               try {
                 const n = new Date();
                 window.localStorage.setItem('bnr_freestyle_daily', `${n.getFullYear()}-${n.getMonth() + 1}-${n.getDate()}`);
@@ -484,7 +486,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       >
         {dailyDone
           ? '✅ Objetivo do dia cumprido — volta amanhã pra outro'
-          : `🎯 Objetivo do dia: ${dailyObjective.targetScore.toLocaleString('pt-BR')} pts no ${dailyObjective.modeLabel} · +${dailyObjective.rewardShells} conchas (toca pra ir)`}
+          : `🎯 Objetivo do dia: ${dailyObjective.targetScore.toLocaleString('pt-BR')} pts no ${dailyObjective.modeLabel} · garante ${dailyObjective.rewardShells} conchas na sessão (toca pra ir)`}
       </button>
       <div className="bnr-scroll-row" aria-label="Modos freestyle (deslize para ver mais)">
         {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1'], ['equilibrio', '⚖️ Equilíbrio']] as [FreestyleMode, string][]).map(([id, label]) => (

@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { salesContactUrl } from '@/lib/whatsappSales';
+import { PRICING, PRO_MONTHLY_LABEL, PRO_LIFETIME_LABEL, formatBRL, MANUAL_DELIVERY_DEADLINE } from '@/lib/pricing';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
@@ -34,14 +35,14 @@ const PACKAGES: ShopPackage[] = [
   {
     id: 'pkg_iniciante',
     name: 'Pacote Aspirante',
-    price: 'R$ 4,90',
+    price: formatBRL(PRICING.packages.aspiranteBRL),
     icon: '⚡',
     items: ['500 Moedas no Banco', '2x Energéticos NRG Focus', 'Bônus de Moral no Vestiário'],
   },
   {
     id: 'pkg_craque',
     name: 'Pacote Craque da Rodada',
-    price: 'R$ 9,90',
+    price: formatBRL(PRICING.packages.craqueBRL),
     icon: '🔥',
     popular: true,
     badge: 'Mais Popular',
@@ -50,17 +51,17 @@ const PACKAGES: ShopPackage[] = [
   {
     id: 'pkg_lendario',
     name: 'Pacote Galáctico',
-    price: 'R$ 19,90',
+    price: formatBRL(PRICING.packages.galacticoBRL),
     icon: '👑',
     items: ['4.000 Moedas no Banco', '10x Energéticos NRG Gold', '1x Chuteira Lendária Exclusiva', 'Acesso Prioritário Arena X1'],
   },
   {
     id: 'pkg_vip_mensal',
-    name: 'Passe VIP Mensal (30 Dias)',
-    price: 'R$ 7,90',
+    name: 'PRO Mensal (30 Dias)',
+    price: PRO_MONTHLY_LABEL,
     icon: '💎',
     badge: 'Vantagem VIP',
-    items: ['Customização de Clima nos Estádios', 'Padrões Visuais de Gramado', 'Multiplicador 1.5x XP nos Treinos', 'Selo Dourado VIP no Ranking'],
+    items: ['Começar em qualquer clube/divisão', 'Ligas da Europa, MLS e Saudita', 'Customização de clima nos estádios', 'Selo VIP no ranking', `Ou vitalício por ${PRO_LIFETIME_LABEL}`],
   },
 ];
 
@@ -90,7 +91,7 @@ export default function LojaPixPage() {
               </div>
               <p className="text-xs md:text-sm text-zinc-400 mt-1">
                 Pagamento automático em breve. Por enquanto a compra é manual pelo WhatsApp,
-                com entrega após a confirmação do comprovante.
+                com entrega {MANUAL_DELIVERY_DEADLINE}.
               </p>
             </div>
 
@@ -107,7 +108,7 @@ export default function LojaPixPage() {
               <strong>Pagamento em breve, entrega manual no WhatsApp:</strong> esta página não
               gera código Pix nem libera itens automaticamente. Toque em um pacote para chamar
               no WhatsApp, combine a chave Pix, envie o comprovante e aguarde a entrega manual
-              após a confirmação.
+              após a confirmação — prazo: {MANUAL_DELIVERY_DEADLINE}. Arrependimento em até 7 dias: ver Termos.
             </p>
           </div>
 
@@ -179,7 +180,7 @@ export default function LojaPixPage() {
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-black flex items-center justify-center shrink-0 text-[11px]">3</span>
-                <span>Após a confirmação do pagamento, a entrega é feita manualmente e combinada na mesma conversa. Não é instantânea.</span>
+                <span>Após a confirmação do pagamento, a entrega é feita manualmente {MANUAL_DELIVERY_DEADLINE}, na mesma conversa. Não é instantânea.</span>
               </li>
             </ol>
           </div>

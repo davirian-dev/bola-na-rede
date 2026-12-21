@@ -21,6 +21,7 @@ import {
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { PositionPackCard } from '@/components/game/PositionPackPanel';
 import { AppHeader } from '@/components/layout/AppHeader';
+import { HelpTip } from '@/components/layout/HelpTip';
 import { ProModal } from '@/components/game/ProModal';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
 import { AvatarCreatorModal } from '@/components/game/AvatarCreatorModal';
@@ -689,9 +690,21 @@ export default function NewCareerPage() {
               <span className="text-xs font-black uppercase tracking-widest text-emerald-500">
                 Início de Jornada
               </span>
-              <h2 className="font-display text-3xl sm:text-4xl font-black text-foreground">
-                Escolha o seu Modo de Carreira
-              </h2>
+              <div className="flex items-center justify-center gap-2">
+                <h2 className="font-display text-3xl sm:text-4xl font-black text-foreground">
+                  Escolha o seu Modo de Carreira
+                </h2>
+                <HelpTip
+                  id="new-career"
+                  title="Jogador ou treinador?"
+                  lines={[
+                    'Jogador: você é o atleta — treina, joga os lances, recebe propostas e sobe da base à Europa.',
+                    'Treinador: você comanda o clube — escalação, tática, mercado, finanças e diretoria cobrando resultado.',
+                    'Grátis começa na Série D; PRO libera qualquer clube/divisão. Dá pra ter até 3 carreiras salvas neste aparelho.',
+                    'Save fica neste aparelho (sem nuvem no visitante): exporte backup no painel pra trocar de celular.',
+                  ]}
+                />
+              </div>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 Você prefere criar um atleta do zero rumo à Europa ou comandar a prancheta tática à beira do gramado?
               </p>

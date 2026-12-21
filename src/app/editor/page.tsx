@@ -37,46 +37,8 @@ export default function EditorPage() {
   const [selectedClubId, setSelectedClubId] = useState<string>('fla');
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Pacotes Prontos da Galeria da Comunidade
-  const communityGalleryPacks = [
-    {
-      id: 'pack-anos-2000',
-      title: 'Patch Brasileirão Clássico 2000s',
-      author: 'Comunidade Raiz BNR',
-      downloads: 4820,
-      likes: 985,
-      version: 'v2.4',
-      badge: '🔥 Mais Baixado',
-      description: 'Reviva as lendas dos anos 2000 com elencos clássicos, rivalidade acirrada e camisas retrô.',
-    },
-    {
-      id: 'pack-promessas-2026',
-      title: 'Jovens Promessas Brasileiras 2026/27',
-      author: 'Scouting Brasil Lab',
-      downloads: 3140,
-      likes: 740,
-      version: 'v1.8',
-      badge: '⚡ Atualizado',
-      description: 'Potenciais refinados para os jovens de 16 a 19 anos da base dos clubes brasileiros das Séries A a D.',
-    },
-    {
-      id: 'pack-lendas-classicos',
-      title: 'Lendas Históricas dos Maiores Clássicos',
-      author: 'Arquivo do Futebol',
-      downloads: 6400,
-      likes: 1450,
-      version: 'v3.0',
-      badge: '⭐ Nota 5.0',
-      description: 'Zico, Roberto Dinamite, Rivellino, Ademir da Guia e Tostão com atributos lendários.',
-    },
-  ];
-
-  const handleInstallGalleryPack = (packTitle: string) => {
-    setStatusMessage({
-      type: 'success',
-      text: `Pacote "${packTitle}" instalado com sucesso com 1 clique!`,
-    });
-  };
+  // Galeria: ainda não há pacote publicado pela comunidade. Nada de
+  // downloads/likes fixos nem botão "instalar" que não instala (auditoria 21/12).
 
   // Filtra clubes pela divisão e busca
   const divisionClubs = Object.values(clubs).filter(
@@ -107,6 +69,10 @@ export default function EditorPage() {
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 16 * 1024 * 1024) {
+      setStatusMessage({ type: 'error', text: 'Arquivo grande demais pra um patch (máx. 16 MB).' });
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -144,7 +110,7 @@ export default function EditorPage() {
                 </h1>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Edite clubes, escudos, orçamentos e elencos. Exporte ou instale patches da comunidade.
+                Edite clubes, escudos, orçamentos e elencos. Exporte seu patch ou importe um arquivo JSON.
               </p>
             </div>
 
@@ -202,7 +168,7 @@ export default function EditorPage() {
                   : 'bg-secondary text-muted-foreground hover:text-foreground'
               }`}
             >
-              🌟 Galeria de Patches (1 Clique)
+              🌟 Galeria de Patches
             </button>
           </div>
 
@@ -230,61 +196,16 @@ export default function EditorPage() {
             <CommunityKitHub initialClubId={selectedClubId} />
           )}
 
-          {/* Conteúdo da Galeria de Pacotes (1 Clique) */}
+          {/* Galeria: estado vazio honesto até existir pacote real publicado */}
           {editorTab === 'gallery' && (
-            <div className="space-y-4">
-              <div className="p-4 rounded-2xl bg-secondary/40 border border-border">
-                <h3 className="font-display text-base font-black text-foreground">
-                  Pacotes Criados pela Comunidade Bola na Rede
-                </h3>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Baixe e ative patches de elencos, ligas históricas e jovens promessas com apenas um clique, sem precisar editar arquivo por arquivo.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {communityGalleryPacks.map((pack) => (
-                  <div
-                    key={pack.id}
-                    className="p-5 rounded-2xl bg-card border border-border shadow-sm flex flex-col justify-between hover:border-emerald-500/50 transition-colors"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-wider py-1 px-2.5 rounded-full bg-emerald-500/15 text-emerald-400">
-                          {pack.badge}
-                        </span>
-                        <span className="text-xs font-mono font-bold text-muted-foreground">
-                          {pack.version}
-                        </span>
-                      </div>
-
-                      <h4 className="font-display text-base font-black text-foreground">
-                        {pack.title}
-                      </h4>
-
-                      <p className="text-xs text-muted-foreground leading-relaxed">
-                        {pack.description}
-                      </p>
-
-                      <div className="pt-2 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground">
-                        <span>Por: <strong className="text-foreground">{pack.author}</strong></span>
-                        <div className="flex items-center gap-3">
-                          <span>📥 {pack.downloads}</span>
-                          <span>❤️ {pack.likes}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => handleInstallGalleryPack(pack.title)}
-                      className="mt-4 w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95 cursor-pointer"
-                    >
-                      <Download className="w-4 h-4" />
-                      Ativar com 1 Clique
-                    </button>
-                  </div>
-                ))}
-              </div>
+            <div className="p-6 rounded-2xl bg-secondary/40 border border-border space-y-3 text-center">
+              <p className="text-3xl" aria-hidden>🌟</p>
+              <h3 className="font-display text-base font-black text-foreground">Nenhum patch publicado ainda</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed max-w-md mx-auto">
+                A galeria da comunidade ainda não abriu — por isso não tem download nem curtida aqui.
+                Enquanto isso: edite os clubes na aba ao lado, exporte seu patch em JSON e compartilhe
+                o arquivo; quem receber importa pelo botão &quot;Importar Patch&quot; no topo.
+              </p>
             </div>
           )}
 

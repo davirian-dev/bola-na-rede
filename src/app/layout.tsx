@@ -7,6 +7,7 @@ import { PWARegistration } from '@/components/layout/PWARegistration';
 import { LgpdBanner } from '@/components/layout/LgpdBanner';
 import { PresenceHeartbeat } from '@/components/layout/PresenceHeartbeat';
 import { PersistFailureBanner } from '@/components/layout/PersistFailureBanner';
+import { IncognitoWarning } from '@/components/layout/IncognitoWarning';
 
 // Etapa B: fonte display esportiva OFL (Anton) nos títulos/.font-display.
 const anton = Anton({
@@ -129,6 +130,7 @@ export default function RootLayout({
           <LgpdBanner />
           <PresenceHeartbeat />
           <PersistFailureBanner />
+          <IncognitoWarning />
         </ThemeProvider>
       </body>
     </html>

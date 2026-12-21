@@ -27,7 +27,7 @@ export default function TermosPage() {
           </div>
           <div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Termos de Uso</h1>
-            <p className="text-xs md:text-sm text-zinc-400 mt-0.5">Última atualização: 22 de Novembro de 2026</p>
+            <p className="text-xs md:text-sm text-zinc-400 mt-0.5">Última atualização: 21 de Dezembro de 2026</p>
           </div>
         </div>
 
@@ -46,7 +46,7 @@ export default function TermosPage() {
               <span className="text-emerald-400 font-mono">2.</span> Plano VIP & Transações Digitais via Pix
             </h2>
             <p>
-              As assinaturas ou aquisições de créditos (via Pix, com entrega manual após a confirmação do comprovante enquanto o pagamento automático não estiver disponível) desbloqueiam recursos cosméticos e utilitários adicionais, como personalização climática dos estádios, remoção de limites de simulação instantânea e slots de saves adicionais. As compras digitais são definitivas e vinculadas à conta do usuário.
+              O PRO custa R$ 4,90/mês ou R$ 9,90 vitalício (pagamento único); pacotes de itens têm preço exibido na Loja Pix. Enquanto o pagamento automático não estiver disponível, a compra é manual: você chama no WhatsApp, recebe a chave Pix, paga no seu banco e envia o comprovante. A entrega/ativação é manual, em até 24h úteis após a confirmação do comprovante — não é instantânea. Confira sempre o nome do recebedor no app do banco antes de confirmar o Pix.
             </p>
           </section>
 
@@ -61,10 +61,10 @@ export default function TermosPage() {
 
           <section className="space-y-2">
             <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-              <span className="text-emerald-400 font-mono">4.</span> Conduta no Ranking Online e PvP
+              <span className="text-emerald-400 font-mono">4.</span> Conduta no Ranking e na Arena
             </h2>
             <p>
-              É estritamente vedado o uso de scripts maliciosos, exploração de brechas de rede ou engenharia reversa para manipulação de pontuação de ELO ou do placar na Arena PvP. Violações resultarão em reinicialização do cartel online ou suspensão permanente do acesso.
+              É estritamente vedado o uso de scripts maliciosos, exploração de brechas de rede ou engenharia reversa para manipulação de pontuação de ELO ou do placar da Arena X1 (contra a CPU). Violações resultarão em reinicialização do cartel online ou suspensão permanente do acesso.
             </p>
           </section>
 
@@ -79,7 +79,25 @@ export default function TermosPage() {
 
           <section className="space-y-2">
             <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
-              <span className="text-emerald-400 font-mono">6.</span> Foro de Resolução de Conflitos
+              <span className="text-emerald-400 font-mono">6.</span> Arrependimento e Reembolso
+            </h2>
+            <p>
+              Conforme o art. 49 do Código de Defesa do Consumidor, você pode desistir da compra em até 7 dias corridos contados da contratação, pelo mesmo canal da compra (WhatsApp) ou pela página de Suporte, com reembolso integral do valor pago via Pix. Se o item já tiver sido entregue e consumido por completo dentro desse prazo, fale com o suporte: a gente resolve caso a caso, sem letra miúda. Se a entrega manual atrasar além de 24h úteis após o comprovante confirmado, você pode pedir o reembolso integral a qualquer momento.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+              <span className="text-emerald-400 font-mono">7.</span> Save, Ranking e Limites do Serviço
+            </h2>
+            <p>
+              A carreira fica salva neste aparelho (visitante sem nuvem), em até 3 slots, com backup exportável. Aba anônima/privada apaga o save ao fechar; limpar dados do navegador também. A Arena X1 é contra a CPU, sem PvP online. Pontos do ranking são calculados no aparelho e enviados à nuvem sem validação de servidor nesta versão — o placar é da comunidade, não prova oficial de desempenho.
+            </p>
+          </section>
+
+          <section className="space-y-2">
+            <h2 className="text-base font-bold text-zinc-100 flex items-center gap-2">
+              <span className="text-emerald-400 font-mono">8.</span> Foro de Resolução de Conflitos
             </h2>
             <p>
               Estes termos são regidos pelas leis da República Federativa do Brasil, elegendo-se o foro da comarca de São Paulo/SP para dirimir eventuais controvérsias.

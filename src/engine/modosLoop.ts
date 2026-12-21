@@ -166,6 +166,8 @@ export function freestyleDailyObjective(dateKey: string): FreestyleDailyObjectiv
     mode: picked.mode,
     modeLabel: picked.modeLabel,
     targetScore: picked.base + step * 500,
-    rewardShells: 12,
+    // Teto real da store: 3 conchas/sessão, 6/semana. Prometer mais que isso
+    // era promessa quebrada (auditoria 21/12: anunciava +12, pagava ≤3).
+    rewardShells: 3,
   };
 }

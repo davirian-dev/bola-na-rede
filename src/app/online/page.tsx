@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { PRO_LIFETIME_LABEL } from '@/lib/pricing';
 import Link from 'next/link';
 import { useGameStore } from '@/store/gameStore';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
+import { HelpTip } from '@/components/layout/HelpTip';
 import { OnlinePvPArena } from '@/components/online/OnlinePvPArena';
 import { salesContactUrl } from '@/lib/whatsappSales';
 import { Club, OnlineLeaderboardEntry } from '@/types/game';
@@ -72,12 +74,13 @@ export default function OnlineModePage() {
   const [donationAmount, setDonationAmount] = useState<number>(10);
   const PIX_KEY = process.env.NEXT_PUBLIC_PIX_KEY || 'elisantos157h@gmail.com';
 
-  const userActorName = mode === 'player' 
-    ? (playerProfile?.name || 'Seu Atleta') 
-    : (managerProfile?.name || 'Seu Treinador');
-  const userClub = mode === 'player' 
-    ? (playerProfile?.clubId ? clubs[playerProfile.clubId] : clubs['fla'])
-    : (managerProfile?.clubId ? clubs[managerProfile.clubId] : clubs['pal']);
+  const hasCareer = mode === 'player' ? Boolean(playerProfile) : Boolean(managerProfile);
+  const userActorName = mode === 'player'
+    ? (playerProfile?.name || 'Visitante (sem carreira)')
+    : (managerProfile?.name || 'Visitante (sem carreira)');
+  const userClub = mode === 'player'
+    ? (playerProfile?.clubId ? clubs[playerProfile.clubId] : undefined)
+    : (managerProfile?.clubId ? clubs[managerProfile.clubId] : undefined);
 
   const loadRankings = async () => {
     setIsLoadingRankings(true);
@@ -120,11 +123,9 @@ export default function OnlineModePage() {
   const COMMUNITY_PACKS = [
     {
       id: 'pack-brasileirao-2026',
-      title: 'Brasileirão Série A & B 2026 (Oficial)',
-      author: 'Comunidade Bola na Rede',
-      downloads: 4820,
-      likes: 934,
-      description: 'Todos os 40 clubes das Séries A e B com nomes oficiais, cores reais e elencos alinhados para 2026.',
+      title: 'Brasileirão Série A & B 2026',
+      author: 'Pacote do jogo',
+      description: 'Nome, sigla e cores de 10 clubes grandes das Séries A e B, do jeito que o jogo já traz.',
       isOfficial: true,
       data: {
         fla: { name: 'Flamengo', shortName: 'FLA', primaryColor: '#c8102e', secondaryColor: '#000000' },
@@ -142,10 +143,8 @@ export default function OnlineModePage() {
     {
       id: 'pack-retro-90s',
       title: 'Lendas Retrô dos Anos 90 & 2000',
-      author: 'Nostalgia FC',
-      downloads: 2310,
-      likes: 512,
-      description: 'Grandes esquadrões históricos do futebol brasileiro com cores clássicas e atmosfera retrô.',
+      author: 'Pacote do jogo',
+      description: 'Renomeia 4 clubes com o ano do esquadrão histórico (nome e cores retrô).',
       isOfficial: false,
       data: {
         fla: { name: 'Flamengo 92 (Zico/Júnior)', shortName: 'FLA', primaryColor: '#b91c1c', secondaryColor: '#18181b' },
@@ -157,10 +156,8 @@ export default function OnlineModePage() {
     {
       id: 'pack-interior-raiz',
       title: 'Futebol Raiz: Séries C & D 2026',
-      author: 'Arquibancada Raiz',
-      downloads: 1450,
-      likes: 320,
-      description: 'Clubes tradicionais do interior do Brasil para quem ama iniciar a carreira na poeira da Série D.',
+      author: 'Pacote do jogo',
+      description: 'Nome e cores de 3 clubes tradicionais do interior pra carreira raiz na Série D.',
       isOfficial: false,
       data: {
         brasil_pel: { name: 'Brasil de Pelotas (Xavante)', shortName: 'BRA', primaryColor: '#b91c1c', secondaryColor: '#000000' },
@@ -229,14 +226,23 @@ export default function OnlineModePage() {
                 </h1>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Duelos de bola parada X1 contra rivais da CPU com Elo, ranking e pacotes de times da comunidade.
+                Duelos de bola parada X1 contra a CPU (sem PvP online), Elo salvo neste aparelho, ranking da nuvem e pacotes de times.
               </p>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
+              <HelpTip
+                id="online"
+                title="Como funciona a Arena"
+                lines={[
+                  'Arena X1 é contra a CPU, neste aparelho — não é PvP contra outra pessoa e não precisa de servidor.',
+                  'Elo e cartel ficam salvos aqui; sincronizar manda teus pontos pro ranking da nuvem (precisa de conta).',
+                  'Pacotes de clubes aplicam nome/cores neste aparelho e dá pra reverter no editor.',
+                ]}
+              />
               <span className="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                Servidor Ativo
+                Arena vs CPU · local
               </span>
 
               <button
@@ -269,8 +275,8 @@ export default function OnlineModePage() {
                     </span>
                   )}
                 </div>
-                <span className="text-xs text-muted-foreground block truncate">
-                  {userClub?.name} • Modo {mode === 'player' ? 'Jogador' : 'Treinador'}
+                <span className="text-xs text-muted-foreground block">
+                  {hasCareer ? `${userClub?.name || 'Clube'} • Modo ${mode === 'player' ? 'Jogador' : 'Treinador'}` : 'Crie uma carreira pra entrar no ranking com teu nome e clube'}
                 </span>
               </div>
             </div>
@@ -376,10 +382,10 @@ export default function OnlineModePage() {
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="font-display text-lg font-black text-foreground">
-                    Top Craques do Brasil • Temporada 2026
+                    Craques da Comunidade • Temporada 2026
                   </h3>
                   <p className="text-xs text-muted-foreground">
-                    Ranking sincronizado com a tabela oficial de saves e carreiras.
+                    Pontos calculados no aparelho e enviados pra nuvem (sem validação de servidor ainda — trate como placar da comunidade, não prova oficial).
                   </p>
                 </div>
 
@@ -459,10 +465,10 @@ export default function OnlineModePage() {
             <div className="space-y-4">
               <div>
                 <h3 className="font-display text-lg font-black text-foreground">
-                  Pacotes de Clubes & Elencos da Comunidade
+                  Pacotes de Clubes do Jogo
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Baixe e instale pacotes completos com 1 clique para atualizar nomes, cores e escudos no seu jogo.
+                  Pacotes prontos que vêm com o jogo: aplicar troca nome, sigla e cores dos clubes listados, neste aparelho.
                 </p>
               </div>
 
@@ -493,9 +499,8 @@ export default function OnlineModePage() {
                     </div>
 
                     <div className="flex items-center justify-between pt-2 border-t border-border/80">
-                      <span className="text-[10px] text-muted-foreground font-semibold flex items-center gap-1">
-                        <Download className="w-3 h-3" />
-                        {pack.downloads.toLocaleString('pt-BR')} downloads
+                      <span className="text-[10px] text-muted-foreground font-semibold">
+                        {Object.keys(pack.data).length} clubes · aplica neste aparelho
                       </span>
 
                       <button
@@ -504,7 +509,7 @@ export default function OnlineModePage() {
                         className="py-1.5 px-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-sm transition-transform active:scale-95 cursor-pointer"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        Instalar no Jogo
+                        Aplicar no meu jogo
                       </button>
                     </div>
                   </div>
@@ -550,7 +555,7 @@ export default function OnlineModePage() {
                         <Server className="w-4 h-4 text-emerald-400" />
                         Arena disponível 24/7
                       </span>
-                      <span className="text-xs font-black text-emerald-400">85%</span>
+                      <span className="text-xs font-black text-emerald-400">meta</span>
                     </div>
                     <div className="w-full h-2 bg-secondary rounded-full overflow-hidden">
                       <div className="h-full bg-emerald-500 rounded-full" style={{ width: '85%' }} />
@@ -565,7 +570,7 @@ export default function OnlineModePage() {
                         <Trophy className="w-4 h-4 text-amber-400" />
                         Libertadores Oficial
                       </span>
-                      <span className="text-xs font-black text-amber-400">60%</span>
+                      <span className="text-xs font-black text-amber-400">meta</span>
                     </div>
                     <div className="w-full h-2 bg-secondary rounded-full overflow-hidden">
                       <div className="h-full bg-amber-500 rounded-full" style={{ width: '60%' }} />
@@ -580,7 +585,7 @@ export default function OnlineModePage() {
                         <Gamepad2 className="w-4 h-4 text-rose-400" />
                         Minigame de Faltas 3D
                       </span>
-                      <span className="text-xs font-black text-rose-400">45%</span>
+                      <span className="text-xs font-black text-rose-400">meta</span>
                     </div>
                     <div className="w-full h-2 bg-secondary rounded-full overflow-hidden">
                       <div className="h-full bg-rose-500 rounded-full" style={{ width: '45%' }} />
@@ -671,7 +676,7 @@ export default function OnlineModePage() {
                     <Crown className="w-7 h-7 text-amber-400 shrink-0" />
                     <div>
                       <h5 className="font-display font-black text-sm text-foreground">
-                        Doações a partir de R$ 9,90 = Modo PRO Vitalício!
+                        Doações a partir de {PRO_LIFETIME_LABEL} = Modo PRO Vitalício!
                       </h5>
                       <p className="text-xs text-muted-foreground">
                         Apoiou com R$ 10 ou mais? Envie o comprovante: a ativação do PRO é manual, após a conferência.
@@ -715,30 +720,9 @@ export default function OnlineModePage() {
                 </div>
               </div>
 
-              {/* Hall dos Apoiadores da Comunidade */}
-              <div className="p-5 sm:p-6 rounded-3xl bg-card border border-border shadow-sm space-y-3">
-                <span className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-1.5">
-                  <Heart className="w-4 h-4 text-rose-500 fill-current" />
-                  Hall dos Apoiadores Recentes da Comunidade:
-                </span>
-                
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  {[
-                    { name: 'Lucas "Muralha"', club: 'Flamengo', val: 'R$ 25,00', icon: '⚡' },
-                    { name: 'Gabriel Santos', club: 'Palmeiras', val: 'R$ 50,00', icon: '👑' },
-                    { name: 'Matheus R.', club: 'Corinthians', val: 'R$ 10,00', icon: '⚽' },
-                    { name: 'Rafael T.', club: 'Real Madrid', val: 'R$ 50,00', icon: '🏆' },
-                  ].map((sup, idx) => (
-                    <div key={idx} className="p-3 rounded-2xl bg-secondary/40 border border-border flex items-center gap-2.5">
-                      <span className="text-xl">{sup.icon}</span>
-                      <div className="truncate">
-                        <span className="text-xs font-bold text-foreground block truncate">{sup.name}</span>
-                        <span className="text-[10px] text-emerald-400 font-mono font-bold">{sup.val}</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <p className="text-center text-[11px] text-muted-foreground">
+                Apoiador de verdade entra aqui com nome autorizado — sem lista inventada.
+              </p>
             </div>
           )}
         </main>

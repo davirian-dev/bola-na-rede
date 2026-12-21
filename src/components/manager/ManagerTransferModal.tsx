@@ -33,6 +33,7 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
   const [sortOrder, setSortOrder] = useState<'ovr' | 'price' | 'age'>('ovr');
 
   // Estado para proposta de negociação
+  const [scoutSeed, setScoutSeed] = useState(0);
   const [negotiatingPlayer, setNegotiatingPlayer] = useState<{ player: Player; club: Club | null } | null>(null);
   const [offerFee, setOfferFee] = useState<number>(0);
   const [feedbackMsg, setFeedbackMsg] = useState<{ success: boolean; text: string } | null>(null);
@@ -75,6 +76,18 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
       return 0;
     });
   }, [allMarketPlayers, filterPos, filterMaxAge, filterMinOvr, filterMaxPrice, sortOrder]);
+
+  // Olheiros: prospectos REAIS de outros clubes (jovens com potencial),
+  // girando a cada missão. Nada de jogador inventado fora do mundo.
+  const scoutProspects = useMemo(() => {
+    if (!isOpen || !currentClub) return [];
+    const pool = allMarketPlayers
+      .filter(({ player, club }) => club && player.age <= 21 && (player.potential ?? player.overall) >= player.overall + 6)
+      .sort((a, b) => ((b.player.potential ?? 0) - b.player.overall) - ((a.player.potential ?? 0) - a.player.overall));
+    if (pool.length <= 4) return pool;
+    const start = (scoutSeed * 4) % pool.length;
+    return [...pool.slice(start), ...pool.slice(0, start)].slice(0, 4);
+  }, [allMarketPlayers, currentClub, isOpen, scoutSeed]);
 
   if (!isOpen || !managerProfile || !currentClub) return null;
 
@@ -137,13 +150,13 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
         },
       };
     });
-    alert(`${youthPlayer.name} foi promovido ao elenco profissional!`);
+    setFeedbackMsg({ success: true, text: `${youthPlayer.name} foi promovido ao elenco profissional!` });
   };
 
   const handleSellPlayer = (player: Player) => {
     const estimatedFee = Math.round(player.marketValue * 0.95);
     const res = sellPlayerFromClub(currentClub.id, player.id, estimatedFee);
-    alert(res.message);
+    setFeedbackMsg({ success: res.success, text: res.message });
   };
 
   return (
@@ -227,6 +240,12 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
               Categorias de Base ({myYouthRoster.length})
             </button>
           </div>
+
+          {feedbackMsg && !negotiatingPlayer && (
+            <p role="status" className={`text-xs font-bold p-3 rounded-xl border ${feedbackMsg.success ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-300' : 'bg-rose-500/10 border-rose-500/40 text-rose-300'}`}>
+              {feedbackMsg.text}
+            </p>
+          )}
 
           {/* Faixa de Indicadores de Finanças e Elenco (Conforme Imagem 4) */}
           <div className="flex flex-wrap items-center justify-between gap-3 bg-zinc-900/50 border border-zinc-800 rounded-xl p-3 text-xs">
@@ -433,60 +452,54 @@ export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOp
             </div>
           )}
 
-          {/* ABA 2: OLHEIROS */}
+          {/* ABA 2: OLHEIROS — prospectos reais do mundo do jogo */}
           {activeTab === 'scouts' && (
             <div className="space-y-4">
-              <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-4 flex items-center justify-between">
+              <div className="bg-zinc-900/40 border border-zinc-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-bold text-white flex items-center gap-2">
                     <Eye className="w-4 h-4 text-emerald-400" />
                     Rede de Olheiros (Nível {managerProfile.scoutingLevel || 2})
                   </h3>
                   <p className="text-xs text-zinc-400 mt-1">
-                    Olheiros observam joias escondidas no futebol sul-americano e divisões inferiores
+                    Relatórios de jovens de outros clubes com potencial acima do OVR atual. Oferta é de verdade: sai do teu orçamento se fechar.
                   </p>
                 </div>
                 <button
-                  onClick={() => alert('Olheiros enviados para nova missão de observação!')}
-                  className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-zinc-950 font-bold text-xs transition shadow-sm"
+                  type="button"
+                  onClick={() => setScoutSeed((s) => s + 1)}
+                  className="min-h-11 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-zinc-950 font-bold text-xs transition shadow-sm cursor-pointer shrink-0"
                 >
-                  Enviar Olheiro (R$ 50 mil)
+                  Nova missão de observação
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                  <span className="text-[10px] uppercase font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
-                    Relatório Recente · Promessa
-                  </span>
-                  <h4 className="text-sm font-black text-white">Mateus &quot;Rayo&quot; Silva (18 anos, ATA)</h4>
-                  <p className="text-xs text-zinc-400">
-                    OVR atual: 72 · Potencial estimado: <strong>86 a 89</strong>. Velocidade pura e faro de gol. Preço estimado: R$ 8,5 mi.
-                  </p>
-                  <button
-                    onClick={() => alert('Proposta enviada aos empresários do atleta!')}
-                    className="w-full py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs transition"
-                  >
-                    Fazer Oferta Direta
-                  </button>
+              {scoutProspects.length === 0 ? (
+                <p className="text-xs text-zinc-400 p-4 rounded-xl bg-zinc-900/60 border border-zinc-800">
+                  Nenhuma joia escondida encontrada nesta missão. Tenta de novo ou busca no mercado.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {scoutProspects.map(({ player, club }) => (
+                    <div key={player.id} className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
+                      <span className="text-[10px] uppercase font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/30">
+                        Relatório · {club?.name}
+                      </span>
+                      <h4 className="text-sm font-black text-white">{player.name} ({player.age} anos, {player.position})</h4>
+                      <p className="text-xs text-zinc-400">
+                        OVR atual: {player.overall} · Potencial estimado: <strong>{player.potential ?? player.overall}</strong>. Valor de mercado: {formatPrice(player.marketValue)}.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleProposeClick({ player, club })}
+                        className="w-full min-h-11 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs transition cursor-pointer"
+                      >
+                        Fazer oferta de verdade
+                      </button>
+                    </div>
+                  ))}
                 </div>
-
-                <div className="p-4 rounded-xl bg-zinc-900/60 border border-zinc-800 space-y-2">
-                  <span className="text-[10px] uppercase font-bold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded border border-blue-500/30">
-                    Relatório Recente · Joia Defensiva
-                  </span>
-                  <h4 className="text-sm font-black text-white">Diego Morales (19 anos, VOL)</h4>
-                  <p className="text-xs text-zinc-400">
-                    OVR atual: 74 · Potencial estimado: <strong>84 a 87</strong>. Excelente passe longo e interceptação. Preço: R$ 9,2 mi.
-                  </p>
-                  <button
-                    onClick={() => alert('Proposta enviada aos empresários do atleta!')}
-                    className="w-full py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs transition"
-                  >
-                    Fazer Oferta Direta
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
           )}
 

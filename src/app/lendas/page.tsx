@@ -12,6 +12,7 @@ import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
+import { HelpTip } from '@/components/layout/HelpTip';
 import { useGameStore } from '@/store/gameStore';
 import type { TacticalFormation } from '@/types/game';
 import { LEGEND_CARDS, LEGEND_RARITY_LABEL } from '@/engine/achievements';
@@ -159,9 +160,21 @@ export default function LendasPage() {
         <DesktopSidebar />
         <main className="flex-1 min-w-0 px-3 sm:px-5 py-4 space-y-4">
           <header className="space-y-1">
-            <h1 className="text-2xl font-black flex items-center gap-2">
-              <Crown className="w-6 h-6 text-amber-400" /> Modo Lendas
-            </h1>
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-2xl font-black flex items-center gap-2">
+                <Crown className="w-6 h-6 text-amber-400" /> Modo Lendas
+              </h1>
+              <HelpTip
+                id="lendas"
+                title="Como jogar o Modo Lendas"
+                lines={[
+                  'Monte o XI com as cartas que você já desbloqueou; sem carta, entram convidados pra você jogar desde o dia 1.',
+                  'Comece o torneio contra times históricos: vencer sobe tua divisão na escada (gigantes ficam mais fortes).',
+                  'Cartas novas liberam com legado da carreira (títulos, prêmios e recordes) — carreira elite coleciona mais rápido.',
+                  'É separado da carreira: perder aqui não mexe no teu save.',
+                ]}
+              />
+            </div>
             <p className="text-sm text-zinc-400">
               Time dos sonhos com tuas cartas desbloqueadas ({unlockedIds.length}/{LEGEND_CARDS.length})
               contra os maiores times da história. Separado da carreira: aqui a lenda joga de verdade.

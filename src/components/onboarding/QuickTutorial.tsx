@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronRight, ChevronLeft, X } from 'lucide-react';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
+import { useGameStore } from '@/store/gameStore';
 
 interface QuickTutorialProps {
   forceOpen?: boolean;
@@ -38,7 +39,36 @@ const STEPS = [
   },
 ];
 
+const MANAGER_STEPS = [
+  {
+    title: 'Você é o treinador',
+    subtitle: 'Da Série D à elite, a prancheta é tua',
+    icon: '👔',
+    text: 'Escale o time, escolha formação e postura, e comande as substituições. Resultado ruim derruba a confiança da diretoria — demissão existe.',
+  },
+  {
+    title: 'Mercado e olheiros',
+    subtitle: 'Contratar e vender é teu papel',
+    icon: '💼',
+    text: 'No Mercado da Bola você contrata reforços e vende atletas do seu clube, dentro da janela (semanas 1–6 e 22–26). Olheiros mostram joias reais de outros clubes — proposta abaixo de 80% do valor é recusada.',
+  },
+  {
+    title: 'Semana sem jogo? Pula',
+    subtitle: 'Série D tem muita folga',
+    icon: '⏩',
+    text: 'Quando o clube folga, o botão principal atravessa as semanas vazias até a semana do jogo de uma vez — e para se aparecer decisão pra você.',
+  },
+  {
+    title: 'Save neste aparelho',
+    subtitle: 'Backup é tua rede de segurança',
+    icon: '📱',
+    text: 'A carreira fica salva neste aparelho (visitante sem nuvem). Exporte o backup no painel antes de trocar de celular ou limpar o navegador.',
+  },
+];
+
 export function QuickTutorial({ forceOpen = false, suppressAutoOpen = false, onClose }: QuickTutorialProps) {
+  const mode = useGameStore((s) => s.mode);
+  const STEPS_ACTIVE = mode === 'manager' ? MANAGER_STEPS : STEPS;
   const [isOpen, setIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const nextButtonRef = useRef<HTMLButtonElement>(null);
@@ -63,7 +93,7 @@ export function QuickTutorial({ forceOpen = false, suppressAutoOpen = false, onC
   useModalDismiss(isOpen, handleDismiss);
 
   const handleNext = () => {
-    if (currentStep < STEPS.length - 1) {
+    if (currentStep < STEPS_ACTIVE.length - 1) {
       setCurrentStep((s) => s + 1);
     } else {
       handleDismiss();
@@ -92,7 +122,7 @@ export function QuickTutorial({ forceOpen = false, suppressAutoOpen = false, onC
 
   if (!isOpen) return null;
 
-  const step = STEPS[currentStep];
+  const step = STEPS_ACTIVE[currentStep];
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-3 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-200">
@@ -107,8 +137,8 @@ export function QuickTutorial({ forceOpen = false, suppressAutoOpen = false, onC
         </button>
 
         {/* Indicador de Passos */}
-        <div className="flex gap-1.5 mb-1" role="progressbar" aria-label="Progresso do tutorial" aria-valuemin={1} aria-valuemax={STEPS.length} aria-valuenow={currentStep + 1}>
-          {STEPS.map((_, i) => (
+        <div className="flex gap-1.5 mb-1" role="progressbar" aria-label="Progresso do tutorial" aria-valuemin={1} aria-valuemax={STEPS_ACTIVE.length} aria-valuenow={currentStep + 1}>
+          {STEPS_ACTIVE.map((_, i) => (
             <div
               key={i}
               className={`h-1.5 rounded-full transition-all ${
@@ -126,7 +156,7 @@ export function QuickTutorial({ forceOpen = false, suppressAutoOpen = false, onC
         {/* Textos */}
         <div className="space-y-1.5">
           <span className="bnr-eyebrow">
-            Passo {currentStep + 1} de {STEPS.length}
+            Passo {currentStep + 1} de {STEPS_ACTIVE.length}
           </span>
           <h2 id="bnr-tutorial-title" className="font-display text-xl md:text-2xl font-black text-foreground">{step.title}</h2>
           <p className="text-sm text-muted-foreground font-semibold">{step.subtitle}</p>
@@ -155,7 +185,7 @@ export function QuickTutorial({ forceOpen = false, suppressAutoOpen = false, onC
             onClick={handleNext}
             className="px-5 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-black text-sm shadow-md transition flex items-center gap-1.5 active:scale-95"
           >
-            {currentStep === STEPS.length - 1 ? 'Começar a Jogar!' : 'Próximo'}
+            {currentStep === STEPS_ACTIVE.length - 1 ? 'Começar a Jogar!' : 'Próximo'}
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>

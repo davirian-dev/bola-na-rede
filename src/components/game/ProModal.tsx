@@ -1,5 +1,6 @@
 'use client';
 import { salesContactUrl } from '@/lib/whatsappSales';
+import { PRO_MONTHLY_LABEL, PRO_LIFETIME_LABEL, MANUAL_DELIVERY_DEADLINE } from '@/lib/pricing';
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
@@ -125,7 +126,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
     }
   };
 
-  const selectedPrice = billingCycle === 'lifetime' ? 'R$ 9,90' : 'R$ 4,90';
+  const selectedPrice = billingCycle === 'lifetime' ? PRO_LIFETIME_LABEL : PRO_MONTHLY_LABEL;
   const whatsappText = encodeURIComponent(
     `Olá! Fiz o Pix de ${selectedPrice} para o Bola na Rede PRO e vou enviar o comprovante. Pode conferir e ativar manualmente, por favor?`
   );
@@ -267,7 +268,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
 
                 <div className="text-right">
                   <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 inline-block whitespace-nowrap">
-                    Liberação manual
+                    Liberação manual · {MANUAL_DELIVERY_DEADLINE}
                   </span>
                 </div>
               </div>

@@ -79,7 +79,7 @@ import { HISTORICAL_CONTROVERSIES } from '@/data/controversiesSeed';
 import { LIFESTYLE_CATALOG } from '@/data/lifestyleSeed';
 import { getPlayStyleGoldById } from '@/data/playStylesSeed';
 import { calculateMarketValue, calculateOverall } from '@/lib/calculations';
-import { generateAnnualCalendar } from '@/engine/calendar';
+import { findNextUserFixture, generateAnnualCalendar } from '@/engine/calendar';
 import { simulateWeekMatches } from '@/engine/quickSim';
 import { applyMissionXp, nextAverageRating, progressPlayerAttributes, rollMatchInjuryDetail } from '@/engine/progression';
 import { suspensionForCards } from '@/engine/injuryDiscipline';
@@ -244,6 +244,8 @@ interface GameStoreActions {
 
   // Progressão
   advanceWeek: (customUserMatchResult?: CustomUserMatchResult, options?: { silent?: boolean; decisionSim?: boolean }) => void;
+  /** Agrupa semanas sem jogo do usuário (Série D) até a semana do próximo jogo, proposta ou fim de temporada. */
+  advanceToNextMatchWeek: () => { weeksAdvanced: number; message: string };
   /** Simula o resto da temporada/ano de uma vez e abre o resumo do ano. */
   simulateSeason: () => Promise<YearSummary | null>;
   /** Onda C: simula até a próxima decisão (proposta/final/convocação/lesão…). */
@@ -1789,6 +1791,7 @@ export const useGameStore = create<GameStore>()(
       },
       setGraphicsQuality: (quality) => {
         set({ graphicsQuality: quality });
+        try { localStorage.setItem('bnr_graphics_quality', quality); } catch { /* segue */ }
       },
       setMatchPlayPreference: (pref) => {
         set({ matchPlayPreference: pref });
@@ -2872,6 +2875,11 @@ export const useGameStore = create<GameStore>()(
 
       buyPlayerForClub: (targetClubId, player, fee) => {
         const state = get();
+        // Gate de papel (auditoria 21/12): atleta não comanda o mercado do
+        // clube. Comprar é do Modo Treinador, e só pro clube que ele comanda.
+        if (state.mode !== 'manager' || state.managerProfile?.clubId !== targetClubId) {
+          return { success: false, message: 'Contratar reforço é decisão do treinador. No Modo Jogador, cuide da sua carreira: propostas, contrato e rescisão.' };
+        }
         const { clubs, newsFeed, seasonYear, currentWeek } = state;
         const buyer = clubs[targetClubId];
         if (!buyer) return { success: false, message: 'Clube não encontrado.' };
@@ -2976,6 +2984,9 @@ export const useGameStore = create<GameStore>()(
 
       sellPlayerFromClub: (clubId, playerId, fee) => {
         const sellState = get();
+        if (sellState.mode !== 'manager' || sellState.managerProfile?.clubId !== clubId) {
+          return { success: false, message: 'Vender atleta do elenco é decisão do treinador. No Modo Jogador você não vende companheiro.' };
+        }
         const { clubs, newsFeed, seasonYear, currentWeek } = sellState;
         const club = clubs[clubId];
         if (!club) return { success: false, message: 'Clube não encontrado.' };
@@ -3038,28 +3049,53 @@ export const useGameStore = create<GameStore>()(
         const newClubs = { ...state.clubs };
         let importedCount = 0;
 
-        pack.clubs.forEach((incomingClub) => {
+        const hexOr = (v: unknown, fallback: string) =>
+          typeof v === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : fallback;
+        const clampPack = (v: unknown, min: number, max: number, fallback: number) => {
+          const n = Number(v);
+          return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+        };
+        const sanitizeRoster = (roster: unknown) => (Array.isArray(roster) ? roster : [])
+          .slice(0, 60)
+          .filter((pl) => pl && typeof pl === 'object')
+          .map((pl) => {
+            const p = pl as Player;
+            return {
+              ...p,
+              name: String(p.name || 'Atleta').slice(0, 60),
+              overall: clampPack(p.overall, 1, 99, 50),
+              potential: clampPack(p.potential, 1, 99, 60),
+              age: clampPack(p.age, 12, 60, 25),
+              marketValue: clampPack(p.marketValue, 0, 500_000_000, 0),
+              wage: clampPack(p.wage, 0, 5_000_000, 0),
+            };
+          });
+        pack.clubs.slice(0, 1000).forEach((incomingClub) => {
+          const safeId = typeof incomingClub?.id === 'string'
+            ? incomingClub.id.replace(/[^a-zA-Z0-9_-]/g, '')
+            : '';
           if (
             incomingClub &&
-            typeof incomingClub.id === 'string' &&
+            safeId &&
+            !['__proto__', 'constructor', 'prototype'].includes(safeId) &&
             typeof incomingClub.name === 'string' &&
             validDivisions.includes(incomingClub.division)
           ) {
-            newClubs[incomingClub.id] = {
+            newClubs[safeId] = {
               ...incomingClub,
-              id: incomingClub.id.replace(/[^a-zA-Z0-9_-]/g, ''),
+              id: safeId,
               name: String(incomingClub.name).slice(0, 50),
               shortName: String(incomingClub.shortName || 'BNR').slice(0, 4).toUpperCase(),
-              primaryColor: incomingClub.primaryColor || '#10b981',
-              secondaryColor: incomingClub.secondaryColor || '#ffffff',
+              primaryColor: hexOr(incomingClub.primaryColor, '#10b981'),
+              secondaryColor: hexOr(incomingClub.secondaryColor, '#ffffff'),
               stadiumName: String(incomingClub.stadiumName || 'Estádio Municipal').slice(0, 50),
-              stadiumCapacity: Number(incomingClub.stadiumCapacity) || 10000,
-              stadiumLevel: Number(incomingClub.stadiumLevel) || 1,
-              budget: Number(incomingClub.budget) || 1000000,
-              wageBudget: Number(incomingClub.wageBudget) || 100000,
-              reputation: Math.min(100, Math.max(1, Number(incomingClub.reputation) || 50)),
-              roster: Array.isArray(incomingClub.roster) ? incomingClub.roster : [],
-              youthRoster: Array.isArray(incomingClub.youthRoster) ? incomingClub.youthRoster : [],
+              stadiumCapacity: clampPack(incomingClub.stadiumCapacity, 500, 200_000, 10000),
+              stadiumLevel: clampPack(incomingClub.stadiumLevel, 1, 10, 1),
+              budget: clampPack(incomingClub.budget, 0, 2_000_000_000, 1000000),
+              wageBudget: clampPack(incomingClub.wageBudget, 0, 100_000_000, 100000),
+              reputation: clampPack(incomingClub.reputation, 1, 100, 50),
+              roster: sanitizeRoster(incomingClub.roster),
+              youthRoster: sanitizeRoster(incomingClub.youthRoster),
             };
             importedCount++;
           }
@@ -4233,6 +4269,40 @@ export const useGameStore = create<GameStore>()(
         }
       },
 
+      advanceToNextMatchWeek: () => {
+        // Série D tem ~37 semanas sem jogo/ano: um toque atravessa o vazio.
+        // Para na semana do próximo jogo do clube, numa proposta na mesa,
+        // demissão/aposentadoria ou fim de temporada — nunca pula decisão.
+        let weeksAdvanced = 0;
+        const startYear = get().seasonYear;
+        while (weeksAdvanced < 48) {
+          const s = get();
+          if (s.seasonYear !== startYear || s.currentWeek > 48) break;
+          if (s.pendingTransferOffer || s.pendingDilemma) break;
+          if (s.mode === 'player' && (s.playerProfile?.retired || s.playerProfile?.isFreeAgent)) break;
+          if (s.mode === 'manager' && s.managerProfile?.dismissed) break;
+          const clubId = s.mode === 'player' ? s.playerProfile?.clubId : s.managerProfile?.clubId;
+          const isYouth = s.mode === 'player' && Boolean(s.playerProfile?.isYouthTeam);
+          const next = findNextUserFixture(s.allFixtures, clubId, isYouth, s.currentWeek);
+          if (!next || next.week <= s.currentWeek) break;
+          get().advanceWeek();
+          weeksAdvanced += 1;
+          const after = get();
+          if (after.pendingTransferOffer || after.pendingDilemma) break;
+        }
+        const s = get();
+        // Não deixa modal de resultado de semana vazia aberto por cima.
+        if (weeksAdvanced > 0) set({ roundResultModalOpen: false });
+        return {
+          weeksAdvanced,
+          message: weeksAdvanced === 0
+            ? 'Já é semana de jogo (ou há decisão esperando você).'
+            : s.pendingTransferOffer
+              ? `Avancei ${weeksAdvanced} semana(s) sem jogo — e chegou proposta pra você analisar.`
+              : `Avancei ${weeksAdvanced} semana(s) sem jogo até a semana ${Math.min(s.currentWeek, 48)}.`,
+        };
+      },
+
       simulateSeason: async () => {
         const { summary } = await runLongSimulation(get, set, 'season');
         return summary;
@@ -4387,15 +4457,15 @@ export const useGameStore = create<GameStore>()(
           ? (state.playerProfile?.clubId ? state.clubs[state.playerProfile.clubId]?.name : 'Base')
           : (state.managerProfile?.clubId ? state.clubs[state.managerProfile.clubId]?.name : 'Clube');
 
-        const scorePoints = state.trophies.length * 100 + (state.mode === 'player' ? (state.playerProfile?.overall || 50) : 50);
+        const scorePoints = Math.min(100_000, Math.max(0, Math.floor(state.trophies.length * 100 + (state.mode === 'player' ? (state.playerProfile?.overall || 50) : 50))));
 
         await supabase.from('leaderboard').upsert({
           user_id: user.id,
-          username: state.mode === 'player' ? (state.playerProfile?.name || 'Jogador') : (state.managerProfile?.name || 'Treinador'),
+          username: (state.mode === 'player' ? (state.playerProfile?.name || 'Jogador') : (state.managerProfile?.name || 'Treinador')).slice(0, 60),
           mode: state.mode,
-          trophies_count: state.trophies.length,
+          trophies_count: Math.min(500, state.trophies.length),
           points: scorePoints,
-          club_name: clubName,
+          club_name: String(clubName || '').slice(0, 60),
           season_year: state.seasonYear,
           updated_at: new Date().toISOString(),
         }, { onConflict: 'user_id,mode' });
@@ -4521,7 +4591,9 @@ export const useGameStore = create<GameStore>()(
       syncCareerToLeaderboard: async () => {
         const state = get();
         const careerScore = calculateCareerScore(state);
-        const totalPoints = careerScore.totalPoints;
+        // Teto de sanidade no cliente: carreira legítima fica muito abaixo.
+        // NÃO é entitlement de servidor — ver RELATORIO da auditoria.
+        const totalPoints = Math.min(100_000, Math.max(0, Math.floor(careerScore.totalPoints)));
         const username = state.mode === 'player' 
           ? (state.playerProfile?.name || 'Craque do Brasil') 
           : (state.managerProfile?.name || 'Professor Tático');
@@ -4627,11 +4699,17 @@ export const useGameStore = create<GameStore>()(
         const updatedClubs = { ...state.clubs };
         let count = 0;
 
+        const hexOr = (v: unknown, fallback: string) =>
+          typeof v === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(v) ? v : fallback;
         for (const [clubId, data] of Object.entries(packData)) {
-          if (updatedClubs[clubId]) {
+          if (updatedClubs[clubId] && data && typeof data === 'object') {
+            const current = updatedClubs[clubId];
             updatedClubs[clubId] = {
-              ...updatedClubs[clubId],
-              ...data,
+              ...current,
+              name: typeof data.name === 'string' ? data.name.slice(0, 60) : current.name,
+              shortName: typeof data.shortName === 'string' ? data.shortName.slice(0, 4).toUpperCase() : current.shortName,
+              primaryColor: hexOr(data.primaryColor, current.primaryColor),
+              secondaryColor: hexOr(data.secondaryColor, current.secondaryColor),
             };
             count++;
           }

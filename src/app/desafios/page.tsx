@@ -7,6 +7,7 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+import { HelpTip } from '@/components/layout/HelpTip';
 import {
   DESAFIO_SCENARIOS,
   dailyDesafio,
@@ -109,6 +110,16 @@ export default function DesafiosPage() {
               </p>
             </div>
             <div className="flex items-center gap-2">
+              <HelpTip
+                id="desafios"
+                title="Como jogar os cenários"
+                lines={[
+                  'Cada cenário é uma missão curta: a cada jogo você escolhe a postura — atacar marca e sofre mais, defender segura o invicto.',
+                  'A % no card é a chance estimada de cumprir a missão com a melhor postura (simulação). Lendário é pra tentar várias vezes mesmo.',
+                  'Pontos de desafio são medalha de coleção neste aparelho — não compram item nem viram moeda.',
+                  'Se a meta escapar no meio, dá pra tentar de novo na hora, sem clicar os jogos restantes.',
+                ]}
+              />
               <span className="px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-400 font-bold text-xs flex items-center gap-1.5">
                 <Trophy className="w-4 h-4" />
                 {save.completed.length}/{DESAFIO_SCENARIOS.length} · {save.points} pts
@@ -144,7 +155,7 @@ export default function DesafiosPage() {
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-2">
                       <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">{sc.tag}</span>
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${DIFF_COLOR[sc.difficulty]}`}>{sc.difficulty}</span>
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${DIFF_COLOR[sc.difficulty]}`}>{sc.difficulty} · ~{sc.winRateEstimate}%</span>
                     </div>
                     <h3 className="font-display text-lg font-black mb-1">{sc.title}</h3>
                     <p className="text-xs text-muted-foreground leading-relaxed mb-3">{sc.description}</p>
@@ -195,7 +206,19 @@ export default function DesafiosPage() {
                 <div className="h-full bg-emerald-500 transition-all" style={{ width: `${Math.min(100, (progress.value / active.target) * 100)}%` }} />
               </div>
               {!progress.finished && !progress.alive && (
-                <p className="text-xs text-rose-400 font-bold mt-2">A meta escapou — termina a missão ou tenta de novo.</p>
+                <div className="mt-2 space-y-2">
+                  <p className="text-xs text-rose-400 font-bold">A meta escapou — não precisa clicar os jogos restantes.</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      persist({ ...save, attempts: { ...save.attempts, [active.id]: (save.attempts[active.id] || 0) + 1 } });
+                      start(active);
+                    }}
+                    className="w-full min-h-[48px] rounded-xl bg-rose-500 text-white font-black text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="w-4 h-4" /> Tentar de novo agora
+                  </button>
+                </div>
               )}
             </div>
 

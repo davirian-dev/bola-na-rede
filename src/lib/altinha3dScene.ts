@@ -10,7 +10,7 @@ import { ETAPA_C_B64 } from './etapaCAssets';
 import { ETAPA_D_B64 } from './etapaDAssets';
 
 export type AltinhaAction = 'idle' | 'embaixadinha' | 'chute' | 'comemorar' | 'correr' | 'drible' | 'goleiro';
-export type AltinhaQuality = 'basico' | 'alto' | 'ultra';
+export type AltinhaQuality = 'basico' | 'equilibrado' | 'alto' | 'ultra';
 
 function bufferFrom(b64: string): ArrayBuffer {
   const bin = atob(b64);
@@ -20,7 +20,7 @@ function bufferFrom(b64: string): ArrayBuffer {
 }
 const buffer = (key: string) => bufferFrom(ETAPA_C_B64[key] ?? ETAPA_D_B64[key]);
 
-const DPR: Record<AltinhaQuality, number> = { basico: 1, alto: 1.5, ultra: 2 };
+const DPR: Record<AltinhaQuality, number> = { basico: 1, equilibrado: 1.25, alto: 1.5, ultra: 2 };
 // Ângulos da roda (rad): jogador na frente-esquerda, parceiro frente-direita,
 // extras fechando o círculo atrás. Todos olhando pro centro.
 const RODA_ANGULOS = [Math.PI * 0.78, Math.PI * 0.22, -Math.PI * 0.18, -Math.PI * 0.5, -Math.PI * 0.82];
@@ -356,7 +356,7 @@ export async function createAltinhaScene(
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   applyQualityVisibility();
-  if (quality !== 'basico') void loadEtapaE();
+  if (quality === 'alto' || quality === 'ultra') void loadEtapaE();
 
   const frame = () => {
     if (disposed) return;
@@ -452,7 +452,7 @@ export async function createAltinhaScene(
     setQuality(next: AltinhaQuality) {
       quality = next;
       applyQualityVisibility();
-      if (next !== 'basico') void loadEtapaE();
+      if (next === 'alto' || next === 'ultra') void loadEtapaE();
       resize();
     },
     dispose() {

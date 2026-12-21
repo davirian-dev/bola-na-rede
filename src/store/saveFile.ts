@@ -374,8 +374,8 @@ export function createCompressedStorage(getStorage: () => StorageLike) {
 // ---------------------------------------------------------------------------
 
 const profileSchema = z.looseObject({
-  name: z.string().min(1),
-  clubId: z.string().min(1),
+  name: z.string().min(1).max(120),
+  clubId: z.string().min(1).max(80),
 });
 
 /**
@@ -391,7 +391,7 @@ const careerStateSchema = z
     generation: z.number().int().min(1).optional(),
     clubs: z
       .record(z.string(), z.looseObject({ id: z.string().min(1), name: z.string().min(1) }))
-      .refine((clubs) => Object.keys(clubs).length > 0, 'a lista de clubes está vazia'),
+      .refine((clubs) => Object.keys(clubs).length > 0 && Object.keys(clubs).length <= 2000, 'a lista de clubes está vazia ou grande demais'),
     leagues: z.record(z.string(), z.unknown()),
     allFixtures: z.array(z.unknown()),
     playerProfile: profileSchema.optional(),
@@ -446,6 +446,95 @@ export function summarizeSave(state: UnknownRecord): SaveSummary {
     seasonYear: typeof state.seasonYear === 'number' ? state.seasonYear : 0,
     currentWeek: typeof state.currentWeek === 'number' ? state.currentWeek : 0,
   };
+}
+
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const HEX_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+
+function clampNum(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(min, Math.min(max, value))
+    : undefined;
+}
+
+function setClamped(obj: UnknownRecord, key: string, min: number, max: number): void {
+  const clamped = clampNum(obj[key], min, max);
+  if (clamped !== undefined) obj[key] = clamped;
+}
+
+function stripDangerousKeys(value: unknown, depth = 0): unknown {
+  if (depth > 12 || value === null || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map((v) => stripDangerousKeys(v, depth + 1));
+  const out: UnknownRecord = {};
+  for (const [k, v] of Object.entries(value as UnknownRecord)) {
+    if (DANGEROUS_KEYS.has(k)) continue;
+    out[k] = stripDangerousKeys(v, depth + 1);
+  }
+  return out;
+}
+
+/**
+ * Saneamento de save IMPORTADO (arquivo é dado não confiável): tetos de
+ * sanidade em economia/atributos, nomes truncados, cores validadas e
+ * chaves perigosas removidas. NÃO roda no boot nem na migração — save
+ * legítimo do aparelho nunca é reescrito por isto. Limite estrutural:
+ * planTier/economia locais seguem forjáveis por quem edita o próprio
+ * navegador; entitlement de verdade exige servidor (ver auditoria).
+ */
+export function sanitizeImportedState(input: UnknownRecord): UnknownRecord {
+  const state = stripDangerousKeys(input) as UnknownRecord;
+  if (state.planTier !== 'pro' && state.planTier !== 'free') state.planTier = 'free';
+  setClamped(state, 'generation', 1, 20);
+  if (Array.isArray(state.trophies)) state.trophies = state.trophies.slice(0, 500);
+  if (Array.isArray(state.unlockedLegendCardIds)) {
+    state.unlockedLegendCardIds = [...new Set(
+      state.unlockedLegendCardIds.filter((id): id is string => typeof id === 'string').map((id) => id.slice(0, 60)),
+    )].slice(0, 176);
+  }
+  for (const key of ['playerProfile', 'managerProfile'] as const) {
+    const profile = state[key];
+    if (!isPlainRecord(profile)) continue;
+    if (typeof profile.name === 'string') profile.name = profile.name.slice(0, 60);
+    setClamped(profile, 'overall', 1, 99);
+    setClamped(profile, 'potential', 1, 99);
+    setClamped(profile, 'age', 12, 70);
+    setClamped(profile, 'bankBalance', -1_000_000, 1_000_000_000);
+    setClamped(profile, 'weeklyWage', 0, 5_000_000);
+    setClamped(profile, 'reputation', 0, 100);
+    if (isPlainRecord(profile.stats)) {
+      for (const stat of ['matchesPlayed', 'goals', 'assists', 'cleanSheets']) {
+        setClamped(profile.stats as UnknownRecord, stat, 0, 100_000);
+      }
+    }
+  }
+  if (isPlainRecord(state.clubs)) {
+    for (const club of Object.values(state.clubs)) {
+      if (!isPlainRecord(club)) continue;
+      if (typeof club.name === 'string') club.name = club.name.slice(0, 60);
+      setClamped(club, 'budget', -100_000_000, 2_000_000_000);
+      setClamped(club, 'wageBudget', 0, 100_000_000);
+      setClamped(club, 'reputation', 1, 100);
+      for (const colorKey of ['primaryColor', 'secondaryColor'] as const) {
+        if (club[colorKey] !== undefined && (typeof club[colorKey] !== 'string' || !HEX_COLOR.test(club[colorKey] as string))) {
+          club[colorKey] = colorKey === 'primaryColor' ? '#10b981' : '#ffffff';
+        }
+      }
+      for (const rosterKey of ['roster', 'youthRoster'] as const) {
+        if (!Array.isArray(club[rosterKey])) continue;
+        club[rosterKey] = (club[rosterKey] as unknown[]).slice(0, 60).map((pl) => {
+          if (!isPlainRecord(pl)) return pl;
+          if (typeof pl.name === 'string') pl.name = pl.name.slice(0, 60);
+          setClamped(pl, 'overall', 1, 99);
+          setClamped(pl, 'potential', 1, 99);
+          setClamped(pl, 'age', 12, 60);
+          setClamped(pl, 'marketValue', 0, 500_000_000);
+          setClamped(pl, 'wage', 0, 5_000_000);
+          return pl;
+        });
+      }
+    }
+  }
+  return state;
 }
 
 /** Serializa a carreira atual no formato de arquivo exportável. */
@@ -559,7 +648,7 @@ export function parseSaveFile(text: string): ParseSaveResult {
     return { ok: false, error: friendlySchemaError(validated.error) };
   }
 
-  const state = stripTransientState(validated.data as UnknownRecord);
+  const state = sanitizeImportedState(stripTransientState(validated.data as UnknownRecord));
   return { ok: true, state, saveVersion, exportedAt, source, summary: summarizeSave(state) };
 }
 
