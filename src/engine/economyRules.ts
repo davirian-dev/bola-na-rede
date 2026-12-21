@@ -163,12 +163,55 @@ export function checkClubInterest(
 /**
  * Salário oferecido: melhora moderada (15–45%) limitada ao teto do clube,
  * em vez do multiplicador composto antigo de 1,6–2,4x a cada sondagem.
+ * Com o atleta informado, a oferta também ancora no salário justo da
+ * divisão alvo (85–100% do justo): antes quem ganhava R$ 3 mil na Série D
+ * recebia ~R$ 4 mil de clube da Série A cujo justo p/ o OVR dele era
+ * R$ 60 mil — o salário estacionava junto com o OVR e a proposta de salto
+ * não pagava o salto. Sem atleta (legado/harness), vale só a melhora %.
  */
-export function offeredWageFor(club: Pick<Club, 'division'>, currentWage: number, rng: () => number = Math.random): number {
+export function offeredWageFor(
+  club: Pick<Club, 'division'>,
+  currentWage: number,
+  rng: () => number = Math.random,
+  athlete?: { overall: number; reputation?: number },
+): number {
   const cap = clubWageCap(club);
   const multiplier = 1.15 + rng() * 0.3;
-  const offered = Math.round(Math.max(currentWage * multiplier, currentWage + 500));
-  return Math.min(cap, offered);
+  let offered = Math.max(currentWage * multiplier, currentWage + 500);
+  if (athlete) {
+    const fair = fairWeeklyWage({
+      overall: athlete.overall, division: club.division, reputation: athlete.reputation,
+    });
+    offered = Math.max(offered, fair * (0.85 + rng() * 0.15));
+  }
+  return Math.min(cap, Math.round(offered));
+}
+
+/**
+ * Escolhe quem sonda entre os clubes interessados: salto de divisão pesa
+ * muito mais que troca lateral. Antes era sorteio uniforme entre todos os
+ * interessados — a maioria era clube da mesma divisão, a decisão automática
+ * recusava a lateral e a janela/cooldown queimava sem proposta de salto
+ * (carreira simulada estacionava na Série B/C com OVR p/ subir).
+ */
+export function pickTransferCandidate<T extends Pick<Club, 'division' | 'reputation'>>(
+  candidates: T[],
+  currentRank: number,
+  rng: () => number = Math.random,
+): T | undefined {
+  if (!candidates.length) return undefined;
+  const weighted = candidates.map((club) => {
+    const jump = divisionRank(club.division) - currentRank;
+    const weight = jump > 0 ? 1 + jump * 6 : 1;
+    return { club, weight: weight * (0.7 + (club.reputation ?? 50) / 100) };
+  });
+  const total = weighted.reduce((acc, w) => acc + w.weight, 0);
+  let roll = rng() * total;
+  for (const entry of weighted) {
+    roll -= entry.weight;
+    if (roll <= 0) return entry.club;
+  }
+  return weighted[weighted.length - 1].club;
 }
 
 /** Luvas proporcionais ao salário oferecido (4–8 semanas). */

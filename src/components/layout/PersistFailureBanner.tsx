@@ -2,11 +2,18 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { PERSIST_FAILURE_EVENT, hasPersistFailure } from '@/store/saveFile';
+
+// NÃO importar de '@/store/saveFile' aqui: este banner vive no layout raiz
+// e o import estático arrastava zod+lz-string (~126 KB) pro JS inicial de
+// TODA rota, até /privacidade. O nome do evento é o mesmo de
+// PERSIST_FAILURE_EVENT em saveFile.ts; a falha só nasce numa gravação
+// depois do mount (a flag é em memória, reload zera), então ouvir o
+// evento basta — sem baixar o módulo do save.
+const PERSIST_FAILURE_EVENT = 'bola-na-rede:persist-failure';
 
 /** Avisa quando o aparelho não conseguiu gravar a carreira (cota cheia). */
 export function PersistFailureBanner() {
-  const [failed, setFailed] = useState(() => typeof window !== 'undefined' && hasPersistFailure());
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     const onEvent = (e: Event) => setFailed(Boolean((e as CustomEvent).detail?.failed));
     window.addEventListener(PERSIST_FAILURE_EVENT, onEvent);

@@ -81,7 +81,7 @@ import { getPlayStyleGoldById } from '@/data/playStylesSeed';
 import { calculateMarketValue, calculateOverall } from '@/lib/calculations';
 import { findNextUserFixture, generateAnnualCalendar } from '@/engine/calendar';
 import { simulateWeekMatches } from '@/engine/quickSim';
-import { applyMissionXp, nextAverageRating, progressPlayerAttributes, rollMatchInjuryDetail } from '@/engine/progression';
+import { applyMissionXp, applyTrainingGain, nextAverageRating, progressPlayerAttributes, rollMatchInjuryDetail, type AttributeKey } from '@/engine/progression';
 import { suspensionForCards } from '@/engine/injuryDiscipline';
 import { evaluateRoleMerit, reviewUserRoles, ROLE_ICON, ROLE_LABEL, TeamRoleKind } from '@/engine/roleMerit';
 import { coachDevelopmentBonusChance, coachTrainingBonusChance } from '@/engine/coachImpact';
@@ -130,6 +130,7 @@ import {
   divisionRank,
   isTransferWindowOpen,
   offeredWageFor,
+  pickTransferCandidate,
   resolveStartingClub,
   signingBonusFor,
   sponsorWeeklyIncome,
@@ -1219,8 +1220,7 @@ export const useGameStore = create<GameStore>()(
           };
         }
 
-        const updatedAttrs = { ...player.attributes } as unknown as Record<string, number | undefined>;
-        const currentValue = updatedAttrs[attributeKey] || 50;
+        const currentValue = (player.attributes as unknown as Record<string, number | undefined>)[attributeKey] || 50;
         const cap = trainingAttributeCap(player.potential || 90);
         if (currentValue >= cap) {
           return {
@@ -1229,19 +1229,18 @@ export const useGameStore = create<GameStore>()(
             remainingThisWeek: remaining,
           };
         }
-        // Técnico de elite faz o treino render dobrado às vezes (Pep 40%,
-        // Abel 20%) — continua contando 1 ganho semanal, teto respeitado.
+        // Ganho fracionário anti-farm (applyTrainingGain): antes +1 inteiro
+        // × 3/semana farmava +144 pontos/temporada e quebrava a escada.
+        // Técnico de elite faz a fração render quase dobrado às vezes.
         const playerClub = state.clubs[player.clubId];
-        // Elite + atributo Desenvolvimento (sub-23) fazem treino render dobrado.
         const coachBonus = Math.random() < coachTrainingBonusChance(playerClub?.coachRating)
-          + coachDevelopmentBonusChance(playerClub?.coachRating, playerClub?.coachStyle, playerClub?.coachName, player.age) ? 1 : 0;
-        updatedAttrs[attributeKey] = Math.min(cap, currentValue + 1 + coachBonus);
+          + coachDevelopmentBonusChance(playerClub?.coachRating, playerClub?.coachStyle, playerClub?.coachName, player.age);
+        const gain = applyTrainingGain(player, attributeKey as AttributeKey, coachBonus);
+        const newValue = (gain.updatedProfile.attributes as unknown as Record<string, number | undefined>)[attributeKey] || currentValue;
 
         set({
           playerProfile: {
-            ...player,
-            attributes: updatedAttrs as unknown as PlayerAttributes,
-            overall: calculateOverall(player.position, updatedAttrs as unknown as PlayerAttributes, player.reputation),
+            ...gain.updatedProfile,
             morale: Math.min(100, player.morale + 2),
             trainingGainsWeek: state.currentWeek,
             trainingGainsSeasonYear: state.seasonYear,
@@ -1250,11 +1249,12 @@ export const useGameStore = create<GameStore>()(
           lastSavedAt: new Date().toISOString(),
         });
         if (!state.isGuest) get().syncWithSupabase();
+        const progressPct = Math.round(gain.progress * 100);
         return {
           success: true,
-          message: coachBonus
-            ? `Treino rendeu +2 em ${attributeKey} — mão do técnico ${playerClub?.coachName || ''} (OVR ${playerClub?.coachRating}). Restam ${remaining - 1} ganho(s) nesta semana.`
-            : `Treino rendeu +1 em ${attributeKey}. Restam ${remaining - 1} ganho(s) de treino nesta semana.`,
+          message: gain.applied > 0
+            ? `Treino rendeu +${gain.applied} em ${attributeKey} (agora ${newValue})${coachBonus ? ` — mão do técnico ${playerClub?.coachName || ''}` : ''}. Restam ${remaining - 1} ganho(s) nesta semana.`
+            : `Treino rendeu progresso em ${attributeKey}: ${progressPct}% rumo ao próximo ponto (atributo em ${newValue})${coachBonus ? ` — mão do técnico ${playerClub?.coachName || ''}` : ''}. Restam ${remaining - 1} ganho(s) nesta semana.`,
           remainingThisWeek: remaining - 1,
         };
       },
@@ -1746,8 +1746,14 @@ export const useGameStore = create<GameStore>()(
           };
         }
 
-        const targetClub = candidates[Math.floor(Math.random() * candidates.length)];
-        const offerWage = isPlayerMode ? offeredWageFor(targetClub, currentWage) : 0;
+        const targetClub = pickTransferCandidate(
+          candidates, currentClub ? divisionRank(currentClub.division) : 1,
+        ) || candidates[0];
+        const offerWage = isPlayerMode
+          ? offeredWageFor(targetClub, currentWage, Math.random, {
+              overall: athleteOverall, reputation: state.playerProfile?.reputation,
+            })
+          : 0;
         const offer: TransferOffer = {
           id: `offer-${Date.now()}`,
           fromClubId: targetClub.id,
@@ -3923,7 +3929,10 @@ export const useGameStore = create<GameStore>()(
                 }).interested
               : false;
             if (scoutClub && scoutInterest && !cooldownActive && isTransferWindowOpen(nextWeek)) {
-              const scoutWage = offeredWageFor(scoutClub, updatedPlayerProfile?.weeklyWage || 1200);
+              const scoutWage = offeredWageFor(scoutClub, updatedPlayerProfile?.weeklyWage || 1200, Math.random, {
+                overall: updatedPlayerProfile?.overall || 50,
+                reputation: updatedPlayerProfile?.reputation,
+              });
               newTransferOffer = {
                 ...scoutOffer,
                 fromClubName: scoutClub.name,

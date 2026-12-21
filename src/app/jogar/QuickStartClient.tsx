@@ -3,21 +3,74 @@
 // Tela de entrada do /jogar: a pessoa ESCOLHE — continuar, criar outra
 // carreira (jogador/treinador, slot próprio) ou freestyle rápido.
 // Nada sobrescreve sem confirmação; slot atual salva antes de trocar.
+//
+// Peso inicial (celular fraco): a store (engine+seeds, chunk de ~690 KB) e
+// o saveFile (zod+lz-string) NÃO entram no JS inicial da rota. A casca
+// pinta primeiro e os módulos pesados baixam via import() logo no mount,
+// em paralelo com a leitura do save. Chibi e confirmação de apagar slot
+// também são lazy (só quando a tela já abriu / o painel é pedido).
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Play, UserRound, ClipboardList, Flame, Download, ChevronRight, Save, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useGameStore } from '@/store/gameStore';
 import { decideQuickStart } from '@/lib/quickStart';
-import { ChibiCharacter } from '@/components/game/ChibiCharacter';
-import { DeleteSlotConfirm } from '@/components/game/DeleteSlotConfirm';
-import {
-  SaveSlotMeta, activateSlot, exportSlotSaveFile, flushPersistStorage, listSlotMetas,
-  prepareEmptySlot, readActiveSlot, saveFileName, serializeSaveFile,
-  snapshotCurrentToSlot, summarizeSave,
-} from '@/store/saveFile';
+import { lazyComponent } from '@/components/lazyComponent';
+import type { SaveSlotMeta } from '@/store/saveFile';
+
+type GameModules = {
+  store: typeof import('@/store/gameStore');
+  save: typeof import('@/store/saveFile');
+};
+
+let gameModulesPromise: Promise<GameModules> | null = null;
+function loadGameModules(): Promise<GameModules> {
+  if (!gameModulesPromise) {
+    gameModulesPromise = Promise.all([
+      import('@/store/gameStore'),
+      import('@/store/saveFile'),
+    ]).then(([store, save]) => ({ store, save }));
+    // Falha de rede não pode travar a tela pra sempre: limpa o cache p/ retry.
+    gameModulesPromise.catch(() => { gameModulesPromise = null; });
+  }
+  return gameModulesPromise;
+}
+
+const DeleteSlotConfirm = lazyComponent(
+  () => import('@/components/game/DeleteSlotConfirm').then((m) => ({ default: m.DeleteSlotConfirm })),
+  'apagar slot',
+  true,
+);
+
+function LogoFallback() {
+  return (
+    <div className="relative w-14 h-14 mx-auto rounded-2xl overflow-hidden border border-emerald-500/40 shadow-lg shadow-emerald-950/40">
+      <Image src="/images/logo-icon.svg" alt="" fill className="object-cover" />
+    </div>
+  );
+}
+
+/** Chibi fora do JS inicial; enquanto o chunk não chega, mostra a logo. */
+function LazyChibi() {
+  const [Chibi, setChibi] = useState<typeof import('@/components/game/ChibiCharacter').ChibiCharacter | null>(null);
+  useEffect(() => {
+    let alive = true;
+    import('@/components/game/ChibiCharacter')
+      .then((m) => { if (alive) setChibi(() => m.ChibiCharacter); })
+      .catch(() => { /* sem chibi a tela segue com a logo */ });
+    return () => { alive = false; };
+  }, []);
+  if (!Chibi) return <LogoFallback />;
+  return (
+    <Chibi
+      action="comemoracao"
+      className="mx-auto h-36 w-[4.5rem] object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.45)]"
+      label="Chibi do Bola na Rede comemorando"
+      fallback={<LogoFallback />}
+    />
+  );
+}
 
 export function QuickStartClient() {
   const router = useRouter();
@@ -31,13 +84,16 @@ export function QuickStartClient() {
   const [summaryLabel, setSummaryLabel] = useState('');
   const [error, setError] = useState('');
   const confirmRef = useRef<HTMLDivElement>(null);
+  const gameRef = useRef<GameModules | null>(null);
 
   // Confirmação nasce no fim da lista: rola até ela (não fica abaixo da dobra).
   useEffect(() => {
     if (confirmNew) confirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [confirmNew]);
 
-  const refresh = useCallback(() => {
+  const refresh = useCallback((mods: GameModules) => {
+    const { useGameStore } = mods.store;
+    const { flushPersistStorage, listSlotMetas, readActiveSlot, snapshotCurrentToSlot, summarizeSave } = mods.save;
     const state = useGameStore.getState();
     const career = Boolean(state.playerProfile || state.managerProfile);
     setHasCareer(career);
@@ -56,34 +112,56 @@ export function QuickStartClient() {
   }, []);
 
   useEffect(() => {
-    if (useGameStore.persist.hasHydrated()) {
-      const raf = requestAnimationFrame(refresh);
-      return () => cancelAnimationFrame(raf);
-    }
-    const unsub = useGameStore.persist.onFinishHydration(() => { unsub(); refresh(); });
-    // Sem spinner eterno: se a hidratação travar, abre a tela mesmo assim.
-    const timeout = setTimeout(() => { unsub(); refresh(); }, 8000);
-    return () => { unsub(); clearTimeout(timeout); };
+    let alive = true;
+    let cleanup: (() => void) | undefined;
+    loadGameModules()
+      .then((mods) => {
+        if (!alive) return;
+        gameRef.current = mods;
+        const { useGameStore } = mods.store;
+        if (useGameStore.persist.hasHydrated()) {
+          const raf = requestAnimationFrame(() => refresh(mods));
+          cleanup = () => cancelAnimationFrame(raf);
+          return;
+        }
+        const unsub = useGameStore.persist.onFinishHydration(() => { unsub(); refresh(mods); });
+        // Sem spinner eterno: se a hidratação travar, abre a tela mesmo assim.
+        const timeout = setTimeout(() => { unsub(); refresh(mods); }, 8000);
+        cleanup = () => { unsub(); clearTimeout(timeout); };
+      })
+      .catch(() => {
+        if (!alive) return;
+        setError('Não consegui carregar o jogo neste aparelho. Confira a conexão e recarregue a página — sua carreira salva continua intacta.');
+        setReady(true);
+      });
+    return () => { alive = false; cleanup?.(); };
   }, [refresh]);
 
-  const snapshotActive = (): boolean => {
+  // Handlers só são clicáveis depois do ready (módulos já em memória);
+  // o await é só a rede de segurança se algo disparar antes.
+  const snapshotActive = async (): Promise<boolean> => {
+    const mods = gameRef.current ?? await loadGameModules();
+    gameRef.current = mods;
+    const { flushPersistStorage, snapshotCurrentToSlot, summarizeSave } = mods.save;
     flushPersistStorage();
-    const state = useGameStore.getState();
+    const state = mods.store.useGameStore.getState();
     if (!(state.playerProfile || state.managerProfile)) return true;
     const ok = snapshotCurrentToSlot(localStorage, activeSlot, summarizeSave(state as unknown as Record<string, unknown>));
     if (!ok) setError('Sem espaço neste aparelho para guardar a carreira atual. Exporte o backup e libere espaço antes de trocar — nada foi apagado.');
     return ok;
   };
 
-  const switchSlot = (slot: number) => {
+  const switchSlot = async (slot: number) => {
     if (slot === activeSlot && hasCareer) { router.push('/dashboard'); return; }
-    if (!snapshotActive()) return;
+    if (!await snapshotActive()) return;
+    const { activateSlot } = (gameRef.current ?? await loadGameModules()).save;
     if (activateSlot(localStorage, slot)) window.location.href = '/dashboard';
     else setError('Não consegui abrir esse slot neste aparelho. Sua carreira atual continua intacta.');
   };
 
-  const startNew = (slot: number, mode: 'player' | 'manager') => {
-    if (slot !== activeSlot && !snapshotActive()) return;
+  const startNew = async (slot: number, mode: 'player' | 'manager') => {
+    if (slot !== activeSlot && !await snapshotActive()) return;
+    const { prepareEmptySlot } = (gameRef.current ?? await loadGameModules()).save;
     if (!prepareEmptySlot(localStorage, slot)) {
       setError('Não consegui preparar o slot neste aparelho. Nada foi apagado.');
       return;
@@ -92,8 +170,9 @@ export function QuickStartClient() {
   };
 
   // Primeiro minuto: 1 toque cria a carreira rápida e cai direto no lance.
-  const playNow = () => {
-    const state = useGameStore.getState();
+  const playNow = async () => {
+    const mods = gameRef.current ?? await loadGameModules();
+    const state = mods.store.useGameStore.getState();
     const decision = decideQuickStart(state);
     if (decision.action === 'create') {
       state.setGuestMode(true);
@@ -102,9 +181,10 @@ export function QuickStartClient() {
     router.push('/dashboard?primeiro=1');
   };
 
-  const quickFreestyle = () => {
+  const quickFreestyle = async () => {
     if (!hasCareer) {
-      const state = useGameStore.getState();
+      const mods = gameRef.current ?? await loadGameModules();
+      const state = mods.store.useGameStore.getState();
       const decision = decideQuickStart(state);
       if (decision.action === 'create') {
         state.setGuestMode(true);
@@ -114,7 +194,9 @@ export function QuickStartClient() {
     router.push('/dashboard?treino=freestyle');
   };
 
-  const exportBackup = (slot?: number) => {
+  const exportBackup = async (slot?: number) => {
+    const mods = gameRef.current ?? await loadGameModules();
+    const { exportSlotSaveFile, saveFileName, serializeSaveFile } = mods.save;
     // Exporta o slot que vai ser sobrescrito, não a carreira ativa.
     // Se o slot não exportar, avisa — nunca baixar outra carreira fingindo ser ele.
     const slotContent = slot ? exportSlotSaveFile(localStorage, slot) : null;
@@ -123,7 +205,7 @@ export function QuickStartClient() {
       return;
     }
     const content = slotContent
-      || serializeSaveFile(useGameStore.getState() as unknown as Record<string, unknown>);
+      || serializeSaveFile(mods.store.useGameStore.getState() as unknown as Record<string, unknown>);
     const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -148,22 +230,13 @@ export function QuickStartClient() {
 
   const emptySlot = slots.findIndex((s) => !s) + 1;
   const newCareer = (mode: 'player' | 'manager') =>
-    emptySlot > 0 ? startNew(emptySlot, mode) : setConfirmNew({ slot: activeSlot, mode });
+    emptySlot > 0 ? void startNew(emptySlot, mode) : setConfirmNew({ slot: activeSlot, mode });
 
   return (
     <main className="min-h-dvh bg-background text-foreground px-4 pt-8 pb-[max(2rem,env(safe-area-inset-bottom))]">
       <div className="max-w-md mx-auto space-y-5">
         <header className="text-center space-y-2">
-          <ChibiCharacter
-            action="comemoracao"
-            className="mx-auto h-36 w-[4.5rem] object-contain drop-shadow-[0_10px_16px_rgba(0,0,0,0.45)]"
-            label="Chibi do Bola na Rede comemorando"
-            fallback={(
-              <div className="relative w-14 h-14 mx-auto rounded-2xl overflow-hidden border border-emerald-500/40 shadow-lg shadow-emerald-950/40">
-                <Image src="/images/logo-icon.svg" alt="" fill className="object-cover" />
-              </div>
-            )}
-          />
+          <LazyChibi />
           <p className="bnr-eyebrow">Bola na Rede: Carreira</p>
           <h1 className="font-display text-[2rem] leading-none font-black">Como você quer jogar?</h1>
           <p className="text-sm text-muted-foreground font-semibold">Da rua pra Europa, direto no celular. Sem cadastro pra começar.</p>
@@ -177,7 +250,7 @@ export function QuickStartClient() {
         )}
 
         {!hasCareer && (
-          <button type="button" onClick={playNow}
+          <button type="button" onClick={() => void playNow()}
             className="w-full rounded-3xl bg-emerald-500 text-emerald-950 p-4 text-left font-black min-h-16 flex items-center gap-3 shadow-lg shadow-emerald-500/25">
             <span className="grid place-items-center w-11 h-11 shrink-0 rounded-2xl bg-emerald-950/15"><Play className="w-6 h-6 fill-current" /></span>
             <span className="flex-1 min-w-0">Jogar agora
@@ -207,7 +280,7 @@ export function QuickStartClient() {
             <span className="block text-xs font-semibold text-muted-foreground mt-1">Elenco, tática, diretoria e estádio</span></button>
         </div>
 
-        <button type="button" onClick={quickFreestyle}
+        <button type="button" onClick={() => void quickFreestyle()}
           className="bnr-card w-full border-amber-500/40 p-4 text-left font-black min-h-16 flex items-center gap-3">
           <span className="grid place-items-center w-11 h-11 shrink-0 rounded-2xl bg-amber-500/15 text-amber-500"><Flame className="w-6 h-6" /></span>
           <span className="flex-1">Jornada / Freestyle rápido
@@ -230,14 +303,14 @@ export function QuickStartClient() {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {meta && (slot !== activeSlot || !hasCareer) && (
-                    <button type="button" onClick={() => switchSlot(slot)}
+                    <button type="button" onClick={() => void switchSlot(slot)}
                       className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Jogar</button>
                   )}
                   {meta ? (
                     <button type="button" onClick={() => { setConfirmDelete(null); setNotice(''); setConfirmNew({ slot, mode: 'player' }); }}
                       className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
                   ) : (
-                    <button type="button" onClick={() => startNew(slot, 'player')}
+                    <button type="button" onClick={() => void startNew(slot, 'player')}
                       className="rounded-xl bg-emerald-500/15 text-emerald-400 font-black text-xs px-3 min-h-[44px]">Nova aqui</button>
                   )}
                   {meta && (
@@ -259,8 +332,8 @@ export function QuickStartClient() {
             <p className="font-black text-sm">Sobrescrever o slot {confirmNew.slot}?</p>
             <p className="text-xs text-muted-foreground font-semibold">A carreira desse slot sai do aparelho. Exporta o backup antes se quiser guardar.</p>
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => exportBackup(confirmNew.slot)} className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]"><Download className="w-4 h-4 inline mr-1" />Exportar backup</button>
-              <button type="button" onClick={() => startNew(confirmNew.slot, confirmNew.mode)}
+              <button type="button" onClick={() => void exportBackup(confirmNew.slot)} className="rounded-xl bg-secondary font-black text-xs px-3 min-h-[44px]"><Download className="w-4 h-4 inline mr-1" />Exportar backup</button>
+              <button type="button" onClick={() => void startNew(confirmNew.slot, confirmNew.mode)}
                 className="rounded-xl bg-amber-500 text-amber-950 font-black text-xs px-3 min-h-[44px]">Sobrescrever e criar</button>
               <button type="button" onClick={() => setConfirmNew(null)} className="rounded-xl font-black text-xs px-3 min-h-[44px]">Cancelar</button>
             </div>
@@ -275,7 +348,7 @@ export function QuickStartClient() {
             onDeleted={(deleted, backupFileName) => {
               setConfirmDelete(null);
               setError('');
-              refresh();
+              if (gameRef.current) refresh(gameRef.current);
               setNotice(backupFileName
                 ? `Slot ${deleted.slot} apagado. O backup ${backupFileName} foi baixado — confira na pasta de downloads.`
                 : `Slot ${deleted.slot} limpo (não tinha carreira salva, só o registro).`);

@@ -63,6 +63,43 @@ export function expectedGoals(homeAttack: number, homeDefense: number, awayAttac
   return { homeLambda, awayLambda };
 }
 
+/**
+ * Nota base da partida simulada: OVR do jogador vs nível do adversário.
+ * Antes era 5,8–6,4 uniforme p/ todo mundo — craque dominando a Série D
+ * tirava a mesma nota de reserva fora de nível, a progressão lia nota
+ * <6,5 (×0,7) quase toda semana no caminho silencioso e a carreira
+ * estacionava; nos momentos a base é 6,5+bônus. Agora dominar a divisão
+ * rende nota 7+, jogar acima do nível cobra nota <6, e no nível fica
+ * ~6,3 (titular normal), com gol/assistência/clean sheet por cima.
+ */
+export function simulatedBaseRating(overall: number, opponentOverall: number, noise: number): number {
+  const edge = clamp((overall - opponentOverall) * 0.05, -0.75, 0.95);
+  return Number((6.05 + edge + clamp(noise, 0, 1) * 0.5).toFixed(1));
+}
+
+export interface SimulatedRatingInput {
+  overall: number;
+  opponentOverall: number;
+  position: string;
+  goals: number;
+  assists: number;
+  cleanSheet: boolean;
+  won: boolean;
+  lost: boolean;
+  yellowCard?: boolean;
+  noise: number;
+}
+
+/** Nota final simulada (mesmos bônus do simulateMatch) p/ harness/teste. */
+export function simulatedMatchRating(input: SimulatedRatingInput): number {
+  let rating = simulatedBaseRating(input.overall, input.opponentOverall, input.noise);
+  rating += input.goals * 1.2 + input.assists * 0.7;
+  if (input.cleanSheet && ['GOL', 'ZAG', 'LD', 'LE'].includes(input.position)) rating += 0.8;
+  if (input.yellowCard) rating -= 0.3;
+  rating += input.won ? 0.25 : input.lost ? -0.25 : 0;
+  return Number(clamp(rating, 3.5, 10).toFixed(1));
+}
+
 const SCORER_WEIGHT: Record<string, number> = {
   ATA: 10, PE: 7, PD: 7, MEI: 5, MC: 3, VOL: 1.4, LD: 1.1, LE: 1.1, ZAG: 0.8, GOL: 0,
 };
@@ -254,9 +291,21 @@ export function simulateMatch(
   const scorers: GoalEvent[] = [];
   const playerRatings: Record<string, number> = {};
 
-  // Inicializa notas base dos titulares (entre 5.8 e 6.4)
-  [...homeLineup, ...awayLineup].forEach((p) => {
-    let baseRating = 5.8 + Math.random() * 0.6;
+  // Notas base dos titulares: OVR vs nível do adversário (ver
+  // simulatedBaseRating) — não mais uniforme 5,8–6,4 p/ todo mundo.
+  const avgOverall = (lineup: Player[]) =>
+    lineup.length ? lineup.reduce((acc, p) => acc + p.overall, 0) / lineup.length : 65;
+  const homeAvg = avgOverall(homeLineup);
+  const awayAvg = avgOverall(awayLineup);
+  homeLineup.forEach((p) => {
+    let baseRating = simulatedBaseRating(p.overall, awayAvg, Math.random());
+    if (userPlayerId && p.id === userPlayerId && userState?.playerSpecialties?.includes('speed')) {
+      baseRating += 0.3;
+    }
+    playerRatings[p.id] = Number(baseRating.toFixed(1));
+  });
+  awayLineup.forEach((p) => {
+    let baseRating = simulatedBaseRating(p.overall, homeAvg, Math.random());
     if (userPlayerId && p.id === userPlayerId && userState?.playerSpecialties?.includes('speed')) {
       baseRating += 0.3;
     }
@@ -464,6 +513,19 @@ export function simulateMatch(
   if (homeGoals === 0) {
     awayLineup.filter((p) => ['GOL', 'ZAG', 'LD', 'LE'].includes(p.position)).forEach((p) => {
       playerRatings[p.id] = Math.min(10.0, Number(((playerRatings[p.id] || 6.0) + 0.8).toFixed(1)));
+    });
+  }
+
+  // Resultado mexe na nota de quem entrou (vitória +0,25, derrota −0,25,
+  // igual ao computeNpcRating dos momentos).
+  if (homeGoals !== awayGoals) {
+    const winners = homeGoals > awayGoals ? homeLineup : awayLineup;
+    const losers = homeGoals > awayGoals ? awayLineup : homeLineup;
+    winners.forEach((p) => {
+      playerRatings[p.id] = Math.min(10, Number(((playerRatings[p.id] || 6) + 0.25).toFixed(1)));
+    });
+    losers.forEach((p) => {
+      playerRatings[p.id] = Math.max(3.5, Number(((playerRatings[p.id] || 6) - 0.25).toFixed(1)));
     });
   }
 

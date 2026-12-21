@@ -10,6 +10,7 @@ import { PlayerAttributes, PlayerCareerProfile, TrainingFocus } from '@/types/ga
 import { calculateOverall } from '@/lib/calculations';
 import { packFor, trainingFocusMultiplier } from '@/engine/positionPacks';
 import { rollInjuryKind, weeklyRecoveryStep, type InjuryDetail } from '@/engine/injuryDiscipline';
+import { trainingAttributeCap } from '@/engine/economyRules';
 
 export type AttributeKey = keyof PlayerAttributes;
 
@@ -48,14 +49,16 @@ export function rollMatchInjury(age: number, roll: number, severityRoll: number)
 
 /** Curva por idade: jovem evolui rápido, auge mantém, veterano quase para. */
 export function baseGrowthForAge(age: number): number {
-  // Calibrado por simulação de temporada: curva antiga dava +21 OVR/ano
-  // (57->78) e matava a escada. Jovem bom sobe ~+6-8/temporada.
-  if (age <= 18) return 0.26;
-  if (age <= 21) return 0.22;
-  if (age <= 25) return 0.15;
-  if (age <= 28) return 0.1;
-  if (age <= 31) return 0.05;
-  if (age <= 34) return 0.015;
+  // Calibrado no harness de carreiras longas (careerBalance, 160 carreiras
+  // 17→36): com desenvolvimento amplo + nota por nível, a curva antiga
+  // levava todo mundo a pico 89–90 e Europa aos 23. Jovem titular sobe
+  // ~+5–6 OVR/temporada, auge ~+1–2, veterano mantém e depois cai.
+  if (age <= 18) return 0.17;
+  if (age <= 21) return 0.15;
+  if (age <= 25) return 0.105;
+  if (age <= 28) return 0.07;
+  if (age <= 31) return 0.035;
+  if (age <= 34) return 0.012;
   return 0;
 }
 
@@ -140,6 +143,51 @@ export function applyMissionXp(
 }
 
 /**
+ * Ganho de um treino de minigame: fração de atributo, não +1 inteiro.
+ * Antes 3 ganhos/semana × +1 = +144 pontos/temporada farmando o minigame
+ * (OVR 52→82 aos 20 no harness) enquanto o caminho silencioso estacionava.
+ * Agora o teto semanal continua 3, mas cada ganho rende ~0,07 de atributo
+ * (menos com idade e perto do teto; técnico de elite pode dobrar a fração):
+ * farm perfeito (144 minigames/temporada, rotacionando o atributo mais
+ * fraco) vale ~+1,5 OVR/temporada: recompensa sem quebrar a escada
+ * (0,24 dava pico mediano 88 e 0,13 ainda 88 vs 83 do silencioso,
+ * porque os 5 atributos treináveis cobrem os 5 macros do OVR e a nota
+ * maior realimenta a progressão).
+ */
+export function trainingGainAmount(profile: PlayerCareerProfile, attr: AttributeKey, coachBonus = false): number {
+  const cap = trainingAttributeCap(profile.potential || 90);
+  const current = (profile.attributes[attr] as number) || 50;
+  const ageFactor = profile.age <= 21 ? 1 : profile.age <= 25 ? 0.85
+    : profile.age <= 28 ? 0.7 : profile.age <= 31 ? 0.5 : 0.3;
+  const headroomFactor = Math.max(0.3, Math.min(1, (cap - current) / 30));
+  return 0.07 * ageFactor * headroomFactor * (coachBonus ? 1.8 : 1);
+}
+
+export function applyTrainingGain(
+  profile: PlayerCareerProfile,
+  attr: AttributeKey,
+  coachBonus = false,
+): { updatedProfile: PlayerCareerProfile; applied: number; progress: number; amount: number; cap: number } {
+  const cap = trainingAttributeCap(profile.potential || 90);
+  const attrs = { ...profile.attributes };
+  const progress = { ...(profile.trainingProgress || {}) };
+  const amount = trainingGainAmount(profile, attr, coachBonus);
+  const applied = applyFractionalGain(attrs, progress, attr, amount, cap);
+  return {
+    updatedProfile: {
+      ...profile,
+      attributes: attrs,
+      trainingProgress: progress,
+      overall: calculateOverall(profile.position, attrs, profile.reputation),
+    },
+    applied,
+    progress: progress[attr] || 0,
+    amount,
+    cap,
+  };
+}
+
+/**
  * Evolui ou ajusta os atributos do atleta baseado na idade, foco de treino e desempenho.
  * `legendCardBonus` (carta de lenda equipada): +0–15% no ganho semanal.
  */
@@ -161,9 +209,9 @@ export function progressPlayerAttributes(
 
   let baseGrowth = baseGrowthForAge(profile.age);
   // Performance manda: nota alta acelera, nota baixa trava a evolução.
-  if (lastMatchRating !== undefined && lastMatchRating >= 8.5) baseGrowth += 0.45;
-  else if (lastMatchRating !== undefined && lastMatchRating >= 7.5) baseGrowth += 0.25;
-  else if (lastMatchRating !== undefined && lastMatchRating >= 6.5) baseGrowth += 0.05;
+  if (lastMatchRating !== undefined && lastMatchRating >= 8.5) baseGrowth += 0.28;
+  else if (lastMatchRating !== undefined && lastMatchRating >= 7.5) baseGrowth += 0.16;
+  else if (lastMatchRating !== undefined && lastMatchRating >= 6.5) baseGrowth += 0.06;
   else if (lastMatchRating !== undefined && lastMatchRating < 5.5) baseGrowth *= 0.35;
   else if (lastMatchRating !== undefined && lastMatchRating < 6.5) baseGrowth *= 0.7;
   // Veterano não volta a evoluir como jovem nem com nota alta.
@@ -175,7 +223,7 @@ export function progressPlayerAttributes(
   baseGrowth *= trainingFocusMultiplier(profile.position, focus);
   // Retorno decrescente perto do potencial: carreira não satura aos 19.
   const headroom = Math.max(0, profile.potential - profile.overall);
-  baseGrowth *= Math.max(0.12, Math.min(1, headroom / 25));
+  baseGrowth *= Math.max(0.1, Math.min(1, headroom / 30));
   // Semana morta/lesionado treina bem menos que semana com jogo.
   if (profile.isInjured) baseGrowth *= 0.2;
   else if (options?.playedMatch === false) baseGrowth *= 0.45;
@@ -196,21 +244,36 @@ export function progressPlayerAttributes(
     });
   }
 
-  // Atributo principal do pacote da posição evolui um pouco toda semana
-  // (goleiro ganha elasticidade, ponta ganha ritmo…) mesmo fora do foco.
+  // Desenvolvimento amplo: jogar/treinar evolui o jogador inteiro, o foco
+  // só acelera a especialidade. Antes só os 2–3 atributos do foco subiam e
+  // o resto congelava no valor de criação — o OVR ponderado batia num teto
+  // determinístico por posição (harness 160 carreiras: MC 62, ATA 68,
+  // MEI 65, GOL 84) e a carreira estacionava ~68–73 mesmo jogando bem.
+  // Chave da posição fora do foco rende 0,42×, demais 0,26× do ganho base,
+  // sempre abaixo do foco (0,7–1,2×) e com teto potencial−4 fora do foco.
   if (focus !== 'rest') {
-    const keyAttr = packFor(profile.position).keyAttributes[0];
-    if (!focusAttrs.includes(keyAttr)) {
-      applyFractionalGain(attrs, progress, keyAttr, baseGrowth * 0.35,
-        attributeCap(profile.potential, focus, keyAttr, isGoalkeeper));
+    const keyAttrs = packFor(profile.position).keyAttributes;
+    const broadAttrs: AttributeKey[] = [
+      'pace', 'dribbling', 'tackling', 'defending', 'attacking', 'finishing',
+      'passing', 'positioning', 'heading', 'crossing', 'shooting', 'jumping',
+      'playmaker', 'physical',
+      ...(isGoalkeeper ? ['elasticity'] as AttributeKey[] : []),
+    ];
+    for (const attr of broadAttrs) {
+      if (focusAttrs.includes(attr)) continue;
+      if ((attrs[attr] as number | undefined) === undefined) continue;
+      const rate = keyAttrs.includes(attr) ? 0.42 : 0.26;
+      applyFractionalGain(attrs, progress, attr, baseGrowth * rate,
+        attributeCap(profile.potential, focus, attr, isGoalkeeper));
     }
   }
 
   // Declínio do veterano também fracionário e determinístico (sem sorteio):
-  // ritmo/físico perdem ~1 ponto a cada 4–5 semanas depois dos 32.
+  // ritmo/físico perdem ~1 ponto a cada 12 semanas depois dos 32 (antes
+  // 0,24–0,38/semana derrubava o OVR mediano de 66 p/ 56 entre 32 e 35).
   if (profile.age >= 30) {
     // Declínio veterano de verdade: físico primeiro, técnica depois.
-    const decline = profile.age >= 35 ? 0.38 : profile.age >= 32 ? 0.24 : 0.1;
+    const decline = profile.age >= 35 ? 0.13 : profile.age >= 32 ? 0.08 : 0.04;
     const declineAttrs: AttributeKey[] = profile.age >= 32
       ? ['pace', 'physical', 'dribbling', 'attacking', 'defending']
       : ['pace', 'physical'];

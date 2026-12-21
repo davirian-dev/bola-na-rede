@@ -139,3 +139,29 @@ describe('lacunas fechadas: primeiro minuto, sensação, voltar, compartilhar', 
     expect(free).not.toContain('https://wa.me/?text=');
   });
 });
+
+describe('peso inicial /jogar no celular fraco (21/12/2026)', () => {
+  it('/jogar não importa estaticamente store, saveFile, chibi nem apagar slot', () => {
+    const jogar = read('src/app/jogar/QuickStartClient.tsx');
+    expect(jogar).not.toMatch(/import \{[^}]*\} from '@\/store\/gameStore'/);
+    expect(jogar).not.toMatch(/import \{[^}]*\} from '@\/store\/saveFile'/);
+    expect(jogar).not.toMatch(/import \{[^}]*\} from '@\/components\/game\/ChibiCharacter'/);
+    expect(jogar).not.toMatch(/import \{[^}]*\} from '@\/components\/game\/DeleteSlotConfirm'/);
+    expect(jogar).toContain("import('@/store/gameStore')");
+    expect(jogar).toContain("import('@/store/saveFile')");
+    expect(jogar).toContain("import('@/components/game/ChibiCharacter')");
+    expect(jogar).toContain("import('@/components/game/DeleteSlotConfirm')");
+    // Falha ao baixar o chunk não deixa spinner eterno nem apaga nada.
+    expect(jogar).toContain('sua carreira salva continua intacta');
+  });
+
+  it('banner do layout não arrasta zod+lz-string pra toda rota', () => {
+    const banner = read('src/components/layout/PersistFailureBanner.tsx');
+    expect(banner).not.toContain("from '@/store/saveFile'");
+    // Nome do evento idêntico ao PERSIST_FAILURE_EVENT de saveFile.ts.
+    expect(banner).toContain("'bola-na-rede:persist-failure'");
+    expect(read('src/store/saveFile.ts')).toContain(
+      "PERSIST_FAILURE_EVENT = 'bola-na-rede:persist-failure'",
+    );
+  });
+});
