@@ -6,6 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useGameStore } from '@/store/gameStore';
 import { isSupabaseConfigured, getSupabase } from '@/lib/supabase/client';
+import { resolvePlanTier } from '@/lib/entitlement';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { InstallAppModal } from '@/components/layout/InstallAppModal';
 import { useIsMounted } from '@/hooks/useIsMounted';
@@ -28,6 +29,7 @@ import {
 export default function LandingAuthPage() {
   const router = useRouter();
   const setGuestMode = useGameStore((s) => s.setGuestMode);
+  const setPlanTier = useGameStore((s) => s.setPlanTier);
   const initDatabaseIfEmpty = useGameStore((s) => s.initDatabaseIfEmpty);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);
@@ -77,6 +79,26 @@ export default function LandingAuthPage() {
     }
   };
 
+  // Entitlement: logado, quem manda no PRO é profiles.plan no servidor
+  // (ativação manual grava lá). Sem perfil/erro, mantém o plano local.
+  const syncPlanFromServer = async (
+    supabase: NonNullable<Awaited<ReturnType<typeof getSupabase>>>,
+    userId: string,
+  ) => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('plan')
+        .eq('id', userId)
+        .maybeSingle();
+      if (!error && data) {
+        setPlanTier(resolvePlanTier(useGameStore.getState().planTier, (data as { plan?: unknown }).plan));
+      }
+    } catch {
+      // Sem rede/perfil: segue com o plano local, login não trava por isso.
+    }
+  };
+
   // Ação: Login com Supabase
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,6 +125,7 @@ export default function LandingAuthPage() {
 
       if (error) throw error;
 
+      if (data.user) await syncPlanFromServer(supabase, data.user.id);
       setGuestMode(false);
       setSuccessMessage('Login realizado com sucesso! Redirecionando...');
       setTimeout(() => {
@@ -160,6 +183,7 @@ export default function LandingAuthPage() {
           plan: 'free',
           theme_pref: 'dark',
         });
+        await syncPlanFromServer(supabase, data.user.id);
       }
 
       setGuestMode(false);

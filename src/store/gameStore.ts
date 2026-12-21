@@ -113,6 +113,14 @@ import { processSeasonEnd } from '@/engine/seasonEnd';
 import { buildHeirInheritance, legacyManagerOffers } from '@/engine/heirLegacy';
 import { calculateCareerScore } from '@/engine/scoringEngine';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
+import {
+  clampRankingName,
+  clampRankingPoints,
+  clampRankingSeasonYear,
+  clampRankingTrophies,
+  isMissingRpcError,
+  resolvePlanTier,
+} from '@/lib/entitlement';
 import { OFFICIAL_BOOTS_CATALOG, getBootById } from '@/data/boots';
 import { OFFICIAL_BALLS_CATALOG, getBallById } from '@/data/balls';
 import { evaluateDilemmaTrigger, applyDilemmaResolution, DilemmaEvaluationContext } from '@/engine/dilemmaEngine';
@@ -657,6 +665,82 @@ async function runLongSimulation(
       ? { weeksSimulated, matchesSimulated, completedSeason, pause }
       : null,
   };
+}
+
+// --- Entitlement PRO + ranking no servidor ---------------------------------
+// profiles.plan é a fonte do PRO logado (coluna sem UPDATE pro cliente);
+// planTier local é cache offline/visitante. Ranking vai pela RPC
+// submit_leaderboard (valida contra o save na nuvem + tetos); enquanto a
+// migração não é aplicada no Supabase, cai pro upsert direto com os mesmos
+// tetos — rejeição de validação da RPC nunca cai pro caminho direto.
+type SupabaseClientLike = NonNullable<Awaited<ReturnType<typeof getSupabase>>>;
+
+async function fetchServerPlan(supabase: SupabaseClientLike, userId: string): Promise<unknown> {
+  try {
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('plan')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return (data as { plan?: unknown }).plan ?? null;
+  } catch {
+    return null;
+  }
+}
+
+interface LeaderboardEntry {
+  username: string;
+  mode: 'player' | 'manager';
+  trophiesCount: number;
+  points: number;
+  clubName: string;
+  seasonYear: number;
+}
+
+async function submitLeaderboard(
+  supabase: SupabaseClientLike,
+  userId: string,
+  entry: LeaderboardEntry,
+): Promise<{ ok: boolean; needsCloudSave?: boolean }> {
+  const clean = {
+    username: clampRankingName(entry.username, entry.mode === 'player' ? 'Jogador' : 'Treinador'),
+    mode: entry.mode,
+    trophiesCount: clampRankingTrophies(entry.trophiesCount),
+    points: clampRankingPoints(entry.points),
+    clubName: clampRankingName(entry.clubName, 'Clube'),
+    seasonYear: clampRankingSeasonYear(entry.seasonYear),
+  };
+  try {
+    const { error } = await supabase.rpc('submit_leaderboard', {
+      p_mode: clean.mode,
+      p_username: clean.username,
+      p_club_name: clean.clubName,
+      p_points: clean.points,
+      p_trophies: clean.trophiesCount,
+      p_season_year: clean.seasonYear,
+    });
+    if (!error) return { ok: true };
+    if (!isMissingRpcError(error)) {
+      // Validação do servidor recusou (save na nuvem ausente/desatualizado
+      // ou ponto incoerente): quem chama decide sincronizar e tentar de novo.
+      return { ok: false, needsCloudSave: true };
+    }
+  } catch {
+    // Rede caiu: tenta o caminho direto abaixo, que também vai falhar sem
+    // rede — o chamador trata como indisponível, sem quebrar o save local.
+  }
+  const { error } = await supabase.from('leaderboard').upsert({
+    user_id: userId,
+    username: clean.username,
+    mode: clean.mode,
+    trophies_count: clean.trophiesCount,
+    points: clean.points,
+    club_name: clean.clubName,
+    season_year: clean.seasonYear,
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'user_id,mode' });
+  return { ok: !error };
 }
 
 export const useGameStore = create<GameStore>()(
@@ -4427,6 +4511,14 @@ export const useGameStore = create<GameStore>()(
           return { success: false, message: 'Usuário não autenticado.' };
         }
 
+        // Entitlement: logado, profiles.plan manda (ativação manual do PRO
+        // é gravada lá). Sem perfil/erro de rede, mantém o plano local.
+        const serverPlan = await fetchServerPlan(supabase, user.id);
+        const resolvedPlanTier = resolvePlanTier(state.planTier, serverPlan);
+        if (resolvedPlanTier !== state.planTier) {
+          set({ planTier: resolvedPlanTier });
+        }
+
         const payload = {
           user_id: user.id,
           slot_name: state.mode === 'player' ? (state.playerProfile?.name || 'Carreira Jogador') : (state.managerProfile?.name || 'Carreira Treinador'),
@@ -4438,7 +4530,7 @@ export const useGameStore = create<GameStore>()(
             generation: state.generation,
             seasonYear: state.seasonYear,
             currentWeek: state.currentWeek,
-            planTier: state.planTier,
+            planTier: resolvedPlanTier,
             playerProfile: state.playerProfile,
             managerProfile: state.managerProfile,
             clubs: state.clubs,
@@ -4461,23 +4553,22 @@ export const useGameStore = create<GameStore>()(
           return { success: false, message: `Erro ao salvar: ${error.message}` };
         }
 
-        // Atualizar pontuação no Ranking Online (leaderboard)
-        const clubName = state.mode === 'player' 
+        // Ranking Online: mesma fórmula do syncCareerToLeaderboard
+        // (calculateCareerScore) — antes cada caminho gravava uma escala
+        // diferente na mesma linha e o ranking oscilava. Falha aqui não
+        // desfaz o save na nuvem, que já foi gravado acima.
+        const clubName = state.mode === 'player'
           ? (state.playerProfile?.clubId ? state.clubs[state.playerProfile.clubId]?.name : 'Base')
           : (state.managerProfile?.clubId ? state.clubs[state.managerProfile.clubId]?.name : 'Clube');
 
-        const scorePoints = Math.min(100_000, Math.max(0, Math.floor(state.trophies.length * 100 + (state.mode === 'player' ? (state.playerProfile?.overall || 50) : 50))));
-
-        await supabase.from('leaderboard').upsert({
-          user_id: user.id,
-          username: (state.mode === 'player' ? (state.playerProfile?.name || 'Jogador') : (state.managerProfile?.name || 'Treinador')).slice(0, 60),
+        await submitLeaderboard(supabase, user.id, {
+          username: state.mode === 'player' ? (state.playerProfile?.name || 'Jogador') : (state.managerProfile?.name || 'Treinador'),
           mode: state.mode,
-          trophies_count: Math.min(500, state.trophies.length),
-          points: scorePoints,
-          club_name: String(clubName || '').slice(0, 60),
-          season_year: state.seasonYear,
-          updated_at: new Date().toISOString(),
-        }, { onConflict: 'user_id,mode' });
+          trophiesCount: state.trophies.length,
+          points: calculateCareerScore(state).totalPoints,
+          clubName: String(clubName || ''),
+          seasonYear: state.seasonYear,
+        });
 
         set({ lastSavedAt: new Date().toISOString() });
         return { success: true, message: 'Carreira salva na nuvem com sucesso!' };
@@ -4500,8 +4591,13 @@ export const useGameStore = create<GameStore>()(
         }
 
         const loadedState = data.game_state as Partial<GameState>;
+        // planTier dentro do JSON da nuvem não é entitlement: quem manda
+        // é profiles.plan da conta logada (sem perfil, mantém o local).
+        const { data: { user } } = await supabase.auth.getUser();
+        const serverPlan = user ? await fetchServerPlan(supabase, user.id) : null;
         set({
           ...loadedState,
+          planTier: resolvePlanTier(get().planTier, serverPlan),
           isGuest: false,
           lastSavedAt: new Date().toISOString(),
         });
@@ -4600,39 +4696,48 @@ export const useGameStore = create<GameStore>()(
       syncCareerToLeaderboard: async () => {
         const state = get();
         const careerScore = calculateCareerScore(state);
-        // Teto de sanidade no cliente: carreira legítima fica muito abaixo.
-        // NÃO é entitlement de servidor — ver RELATORIO da auditoria.
-        const totalPoints = Math.min(100_000, Math.max(0, Math.floor(careerScore.totalPoints)));
-        const username = state.mode === 'player' 
-          ? (state.playerProfile?.name || 'Craque do Brasil') 
+        // Mesmo teto do servidor (CHECK/RPC): carreira legítima fica muito
+        // abaixo. A trava de verdade é a RPC validar contra o save na
+        // nuvem — ver docs/ranking-pro-servidor.md.
+        const totalPoints = clampRankingPoints(careerScore.totalPoints);
+        const username = state.mode === 'player'
+          ? (state.playerProfile?.name || 'Craque do Brasil')
           : (state.managerProfile?.name || 'Professor Tático');
-        const clubName = state.mode === 'player' 
-          ? (state.playerProfile?.clubId ? (state.clubs[state.playerProfile.clubId]?.name || 'Base Sub-20') : 'Base') 
+        const clubName = state.mode === 'player'
+          ? (state.playerProfile?.clubId ? (state.clubs[state.playerProfile.clubId]?.name || 'Base Sub-20') : 'Base')
           : (state.managerProfile?.clubId ? (state.clubs[state.managerProfile.clubId]?.name || 'Clube') : 'Clube');
 
         const supabase = await getSupabase();
-        if (supabase) {
+        if (supabase && !state.isGuest) {
           try {
             const { data: { user } } = await supabase.auth.getUser();
-            const userId = user?.id || `anon-${username.toLowerCase().replace(/\s+/g, '-')}`;
+            if (user) {
+              const serverPlan = await fetchServerPlan(supabase, user.id);
+              const resolvedPlanTier = resolvePlanTier(state.planTier, serverPlan);
+              if (resolvedPlanTier !== state.planTier) set({ planTier: resolvedPlanTier });
 
-            const { error } = await supabase.from('leaderboard').upsert({
-              user_id: userId,
-              username,
-              mode: state.mode,
-              trophies_count: Math.min(500, state.trophies.length),
-              points: totalPoints,
-              club_name: clubName,
-              season_year: state.seasonYear,
-              updated_at: new Date().toISOString(),
-            }, { onConflict: 'user_id,mode' });
-
-            if (!error) {
-              return { 
-                success: true, 
-                message: `Carreira sincronizada com sucesso no Ranking Global Supabase! ${totalPoints} pontos computados.`,
-                totalPoints,
+              const entry = {
+                username,
+                mode: state.mode,
+                trophiesCount: state.trophies.length,
+                points: totalPoints,
+                clubName,
+                seasonYear: state.seasonYear,
               };
+              let result = await submitLeaderboard(supabase, user.id, entry);
+              if (!result.ok && result.needsCloudSave) {
+                // RPC exige save na nuvem coerente: sincroniza a carreira
+                // (que já tenta o ranking) e tenta uma vez mais.
+                await get().syncWithSupabase();
+                result = await submitLeaderboard(supabase, user.id, entry);
+              }
+              if (result.ok) {
+                return {
+                  success: true,
+                  message: `Carreira sincronizada com sucesso no Ranking Global! ${totalPoints} pontos computados.`,
+                  totalPoints,
+                };
+              }
             }
           } catch (e) {
             console.warn('Erro ao sincronizar com Supabase:', e);
@@ -4641,7 +4746,9 @@ export const useGameStore = create<GameStore>()(
 
         return {
           success: false,
-          message: `Ranking na nuvem indisponível agora — sua carreira segue salva neste aparelho (${totalPoints} pontos locais).`,
+          message: state.isGuest
+            ? `Ranking na nuvem é só para conta logada — sua carreira segue salva neste aparelho (${totalPoints} pontos locais).`
+            : `Ranking na nuvem indisponível agora — sua carreira segue salva neste aparelho (${totalPoints} pontos locais).`,
           totalPoints,
         };
       },
@@ -4686,8 +4793,8 @@ export const useGameStore = create<GameStore>()(
           user_id: 'user-current',
           username: `${currentUserName} (Você)`,
           mode: selectedMode,
-          trophies_count: Math.min(500, state.trophies.length),
-          points: userCareerScore.totalPoints,
+          trophies_count: clampRankingTrophies(state.trophies.length),
+          points: clampRankingPoints(userCareerScore.totalPoints),
           club_name: currentClub,
           season_year: state.seasonYear,
           is_pro: state.planTier === 'pro',

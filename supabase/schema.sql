@@ -11,10 +11,10 @@ create table if not exists public.profiles (
   created_at timestamptz default now()
 );
 
--- 2. Saves na Nuvem
+-- 2. Saves na Nuvem (1 por conta: o cliente faz upsert onConflict user_id)
 create table if not exists public.saves (
   id uuid default gen_random_uuid() primary key,
-  user_id uuid references public.profiles(id) on delete cascade not null,
+  user_id uuid references public.profiles(id) on delete cascade not null unique,
   slot_name text not null,
   current_mode text not null check (current_mode in ('player', 'manager')),
   season_year int not null default 2026,
@@ -27,12 +27,12 @@ create table if not exists public.saves (
 create table if not exists public.leaderboard (
   id uuid default gen_random_uuid() primary key,
   user_id uuid references public.profiles(id) on delete cascade not null,
-  username text not null,
+  username text not null check (char_length(btrim(username)) between 1 and 60),
   mode text not null check (mode in ('player', 'manager')),
-  trophies_count int not null default 0,
-  points int not null default 0,
-  club_name text,
-  season_year int not null default 2026,
+  trophies_count int not null default 0 check (trophies_count between 0 and 500),
+  points int not null default 0 check (points between 0 and 5000),
+  club_name text check (club_name is null or char_length(club_name) <= 60),
+  season_year int not null default 2026 check (season_year between 2026 and 2400),
   updated_at timestamptz default now(),
   unique(user_id, mode)
 );
@@ -63,7 +63,15 @@ revoke update (plan) on public.profiles from authenticated, anon;
 create policy "Usuário acessa apenas seus saves" on public.saves for all using (auth.uid() = user_id);
 
 create policy "Ranking público para leitura" on public.leaderboard for select using (true);
-create policy "Usuário atualiza seu próprio ranking" on public.leaderboard for all using (auth.uid() = user_id);
+-- Escrita no ranking SÓ pela RPC submit_leaderboard (migração 20261221_01/02):
+-- valida login + save na nuvem coerente + teto de pontos por troféus.
+-- Sem policy de insert/update/delete e sem grant de escrita pro cliente.
+revoke insert, update, delete on public.leaderboard from anon, authenticated;
 
 create policy "Pacotes da comunidade públicos" on public.community_packs for select using (true);
 create policy "Usuários logados criam pacotes" on public.community_packs for insert with check (auth.uid() = author_id);
+
+-- RPC do ranking: ver supabase/migrations/20261221_01_ranking_pro_lock.sql
+-- (num banco novo, rode a fase 1 depois deste schema; a fase 2 já está
+-- refletida acima). PRO logado = profiles.plan, sem UPDATE pro cliente;
+-- ativação manual é o dono gravar plan='pro' no painel do Supabase.
