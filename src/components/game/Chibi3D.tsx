@@ -55,7 +55,7 @@ export function Chibi3D({
       tattoo: state.tattoo ? '1' : '0',
     });
     // cleanUrls (vercel.json) redireciona /index.html com 308; apontar direto.
-    return `/chibi3d/?${q.toString()}`;
+    return `/chibi3d?${q.toString()}`;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [preset]);
 
