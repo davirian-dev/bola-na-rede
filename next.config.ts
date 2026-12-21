@@ -15,7 +15,8 @@ const securityHeaders = [
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
       "media-src 'self' data: blob:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com",
+      // blob:/data: no connect-src: GLTFLoader busca textura embutida via fetch(blob:) (chibi) e colormap via data: (altinha).
+      "connect-src 'self' blob: data: https://*.supabase.co wss://*.supabase.co https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com",
       "worker-src 'self' blob:",
       "frame-src 'self'",
       "frame-ancestors 'self'",

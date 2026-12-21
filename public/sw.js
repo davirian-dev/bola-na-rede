@@ -1,7 +1,7 @@
 // Service Worker Oficial - Bola na Rede: Carreira
 // Cache inteligente offline e aceleração para Celular e PC
 
-const CACHE_NAME = 'bola-na-rede-v2';
+const CACHE_NAME = 'bola-na-rede-v3';
 const STATIC_ASSETS = [
   '/',
   '/manifest.json',
@@ -41,6 +41,7 @@ self.addEventListener('fetch', (event) => {
   // Ignora chamadas que não são GET ou que são do Supabase/Next API dinâmicas
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
   // Cache-First para imagens estáticas, ícones e fontes
   if (
@@ -80,7 +81,14 @@ self.addEventListener('fetch', (event) => {
       })
       .catch(() => {
         return caches.match(event.request).then((cached) => {
-          return cached || caches.match('/');
+          if (cached) return cached;
+          // Fallback p/ landing SÓ em navegação de página: RSC/API/asset
+          // offline tem que falhar honesto, não receber HTML com 200
+          // (mascarava 404 e quebrava o payload com SyntaxError).
+          const isNavigation = event.request.mode === 'navigate'
+            || event.request.destination === 'document';
+          if (isNavigation) return caches.match('/');
+          return new Response('', { status: 504, statusText: 'Offline' });
         });
       })
   );

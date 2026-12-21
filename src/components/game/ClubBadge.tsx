@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useId } from 'react';
 
 interface ClubBadgeProps {
   primaryColor: string;
@@ -25,6 +25,10 @@ export function ClubBadge({
   };
 
   const monogram = (shortName || 'BNR').slice(0, 3).toUpperCase();
+  // Id único por instância: dois escudos com mesma sigla/cores diferentes
+  // colidiam no gradiente do primeiro (url(#grad-XXX) repetido).
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const gradId = `grad-${monogram}-${uid}`;
 
   return (
     <div className={`relative inline-flex items-center justify-center shrink-0 drop-shadow-md select-none ${sizeMap[size]} ${className}`}>
@@ -34,11 +38,11 @@ export function ClubBadge({
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
-          <linearGradient id={`grad-${monogram}`} x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor={primaryColor} />
             <stop offset="100%" stopColor={primaryColor} stopOpacity="0.8" />
           </linearGradient>
-          <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+          <filter id={`shadow-${uid}`} x="-10%" y="-10%" width="120%" height="120%">
             <feDropShadow dx="0" dy="2" stdDeviation="2" floodOpacity="0.3" />
           </filter>
         </defs>
@@ -46,7 +50,7 @@ export function ClubBadge({
         {/* Forma do Escudo Clássico */}
         <path
           d="M 10 10 L 90 10 L 90 60 C 90 95 50 115 50 115 C 50 115 10 95 10 60 Z"
-          fill={`url(#grad-${monogram})`}
+          fill={`url(#${gradId})`}
           stroke={secondaryColor}
           strokeWidth="5"
         />

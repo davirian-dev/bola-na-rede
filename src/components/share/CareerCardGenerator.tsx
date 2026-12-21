@@ -171,7 +171,7 @@ export function CareerCardGenerator({
       a.href = url;
       a.download = `card-${playerName.toLowerCase().replace(/\s+/g, '-')}-${seasonYear}.png`;
       a.click();
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 4000); // Safari: revoke síncrono cancela o download
       setDownloading(false);
     }, 'image/png');
   };

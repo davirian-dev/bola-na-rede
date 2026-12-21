@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useGameStore } from '@/store/gameStore';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
@@ -66,8 +66,13 @@ export default function DesafiosPage() {
     setResults([]);
   };
 
+  const playLockRef = useRef(false);
   const playMatch = (posture: DesafioPosture) => {
     if (!active || !progress || progress.finished) return;
+    // Double-tap jogava 2 partidas de uma vez (results do closure).
+    if (playLockRef.current) return;
+    playLockRef.current = true;
+    setTimeout(() => { playLockRef.current = false; }, 600);
     const result = playDesafioMatch(active, posture, Math.random, playerOverall);
     const nextResults = [...results, result];
     setResults(nextResults);

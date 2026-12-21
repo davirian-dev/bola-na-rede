@@ -28,6 +28,11 @@ function legacySave(overrides: Record<string, unknown> = {}): Record<string, unk
       clubId: 'bah',
       overall: 81,
       bankBalance: 123456,
+      // Perfil real sempre tem attributes/morale/energy (dashboard lê direto);
+      // import sem eles é completado pelo sanitize (residuos20261221.test.ts).
+      attributes: { pace: 80, shooting: 75, passing: 78, dribbling: 82, defending: 40, physical: 70, finishing: 76, shotPower: 74, attacking: 77, tackling: 38, positioning: 79, heading: 65, crossing: 72 },
+      morale: 80,
+      energy: 90,
       stats: { matchesPlayed: 40, goals: 22, assists: 9 },
     },
     clubs: {

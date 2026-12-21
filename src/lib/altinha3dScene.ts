@@ -290,7 +290,7 @@ export async function createAltinhaScene(
   let raf = 0;
   let disposed = false;
 
-  const rodaPlayers = () => (quality === 'basico' ? players.slice(0, 2) : players);
+  const rodaPlayers = () => (quality === 'alto' || quality === 'ultra' ? players : players.slice(0, 2));
   // Ordem da bola na roda: pula de um pro outro sem voltar pro mesmo
   const passOrder = [0, 2, 4, 1, 3];
   const receiverOf = (pass: number) => {
@@ -305,8 +305,10 @@ export async function createAltinhaScene(
     palmR.visible = quality === 'ultra';
     cones.visible = quality !== 'basico';
     extras.visible = quality !== 'basico';
-    cenarioE.visible = quality !== 'basico';
-    players.forEach((p, i) => { p.obj.visible = quality !== 'basico' || i < 2; });
+    // Cenário pesado (arquibancada/placar) e roda cheia: só Alto/Ultra,
+    // inclusive ao descer de qualidade com a cena já carregada.
+    cenarioE.visible = quality === 'alto' || quality === 'ultra';
+    players.forEach((p, i) => { p.obj.visible = quality === 'alto' || quality === 'ultra' || i < 2; });
   }
 
   function syncAction() {

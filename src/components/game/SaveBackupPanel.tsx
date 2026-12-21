@@ -30,7 +30,7 @@ function downloadJson(fileName: string, content: string) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 4000); // Safari: revoke síncrono cancela o download
 }
 
 export function SaveBackupPanel() {

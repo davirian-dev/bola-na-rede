@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { CharacterAvatar } from '@/types/game';
 import { AvatarDisplay } from './AvatarDisplay';
 import { Chibi3D } from './Chibi3D';
-import { CHIBI_AGE_PHASES, chibiAgeLabel, type Chibi3dScene } from '@/engine/chibiAge';
+import { CHIBI_AGE_PHASES, chibiAgeLabel, chibiHairForHairStyle, type Chibi3dScene } from '@/engine/chibiAge';
 import { useGameStore } from '@/store/gameStore';
 import { useIsMounted } from '@/hooks/useIsMounted';
 import { Sparkles, Check, X, User } from 'lucide-react';
@@ -294,7 +294,7 @@ export function AvatarCreatorModal({
                 <button
                   key={h.id}
                   type="button"
-                  onClick={() => setAvatar({ ...avatar, hairStyle: h.id })}
+                  onClick={() => setAvatar({ ...avatar, hairStyle: h.id, chibiHair: chibiHairForHairStyle(h.id) })}
                   className={`p-2 rounded-xl text-xs font-bold border transition-all cursor-pointer text-left ${
                     avatar.hairStyle === h.id
                       ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-400'

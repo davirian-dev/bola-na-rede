@@ -330,6 +330,16 @@ export function createCompressedPersistStorage(getStorage: () => StorageLike) {
   };
 }
 
+/** Safari/ITP apaga storage sem uso: pede persistência no 1º save (1x/sessão). */
+let persistRequested = false;
+export function requestPersistentStorageOnce(): void {
+  if (persistRequested || typeof navigator === 'undefined') return;
+  persistRequested = true;
+  try {
+    void navigator.storage?.persist?.().catch(() => undefined);
+  } catch { /* sem suporte: segue o jogo */ }
+}
+
 export function createCompressedStorage(getStorage: () => StorageLike) {
   return {
     getItem: (name: string): string | null => {
@@ -357,6 +367,7 @@ export function createCompressedStorage(getStorage: () => StorageLike) {
       try {
         storage.setItem(name, 'LZ:' + LZString.compressToUTF16(value));
         markPersistFailure(false);
+        requestPersistentStorageOnce();
       } catch {
         // Cota cheia: sem compressão é MAIOR, não adianta tentar. Avisa a UI
         // p/ pessoa exportar backup antes de fechar e perder a sessão.
@@ -404,6 +415,10 @@ const careerStateSchema = z
       (!state.playerProfile || Boolean(state.clubs[state.playerProfile.clubId])) &&
       (!state.managerProfile || Boolean(state.clubs[state.managerProfile.clubId])),
     'o clube do perfil não existe neste save',
+  )
+  .refine(
+    (state) => (state.mode === 'player' ? Boolean(state.playerProfile) : Boolean(state.managerProfile)),
+    'o perfil da carreira está faltando neste save (arquivo incompleto)',
   );
 
 const saveEnvelopeSchema = z.looseObject({
@@ -505,6 +520,32 @@ export function sanitizeImportedState(input: UnknownRecord): UnknownRecord {
       for (const stat of ['matchesPlayed', 'goals', 'assists', 'cleanSheets']) {
         setClamped(profile.stats as UnknownRecord, stat, 0, 100_000);
       }
+    }
+    // Dashboard lê attributes.* direto: import sem attributes quebrava a tela.
+    // Completa com 50 e clamp 1-99 em cada atributo conhecido/presente.
+    const ATTRIBUTE_KEYS = ['pace', 'shooting', 'passing', 'dribbling', 'defending', 'physical',
+      'finishing', 'shotPower', 'attacking', 'tackling', 'positioning', 'heading', 'crossing'];
+    if (!isPlainRecord(profile.attributes)) profile.attributes = {};
+    const attributes = profile.attributes as UnknownRecord;
+    for (const key of new Set([...ATTRIBUTE_KEYS, ...Object.keys(attributes)])) {
+      attributes[key] = clampNum(attributes[key], 1, 99) ?? 50;
+    }
+    profile.morale = clampNum(profile.morale, 0, 100) ?? 70;
+    profile.energy = clampNum(profile.energy, 0, 100) ?? 100;
+  }
+  if (state.onlineStats !== undefined) {
+    if (!isPlainRecord(state.onlineStats)) {
+      delete state.onlineStats;
+    } else {
+      const online = state.onlineStats;
+      online.elo = clampNum(online.elo, 100, 4000) ?? 1200;
+      for (const key of ['wins', 'losses', 'draws', 'winStreak', 'bestWinStreak', 'rewardsThisWeek']) {
+        if (online[key] !== undefined) online[key] = clampNum(online[key], 0, 100_000) ?? 0;
+      }
+      if (typeof online.division === 'string') online.division = online.division.slice(0, 30);
+      else delete online.division;
+      if (Array.isArray(online.matchHistory)) online.matchHistory = online.matchHistory.slice(0, 20);
+      else if (online.matchHistory !== undefined) delete online.matchHistory;
     }
   }
   if (isPlainRecord(state.clubs)) {
@@ -681,20 +722,32 @@ export const ACTIVE_SLOT_KEY = 'bola-na-rede-active-slot';
 
 export interface SaveSlotMeta extends SaveSummary { slot: number; updatedAt: string }
 
+export function isValidSlot(slot: number): boolean {
+  return Number.isInteger(slot) && slot >= 1 && slot <= SAVE_SLOT_COUNT;
+}
+
 export function readActiveSlot(storage: StorageLike): number {
   const n = Number(storage.getItem(ACTIVE_SLOT_KEY));
-  return n >= 1 && n <= SAVE_SLOT_COUNT ? n : 1;
+  return isValidSlot(n) ? n : 1;
 }
 
 export function readSlotMeta(storage: StorageLike, slot: number): SaveSlotMeta | null {
+  if (!isValidSlot(slot)) return null;
+  const fallback = (): SaveSlotMeta | null => {
+    try {
+      return storage.getItem(saveSlotKey(slot))
+        ? { slot, name: 'Carreira salva', modeLabel: '', clubName: '', seasonYear: 0, currentWeek: 0, updatedAt: '' }
+        : null;
+    } catch { return null; }
+  };
   try {
     const raw = storage.getItem(saveSlotMetaKey(slot));
-    if (!raw) return storage.getItem(saveSlotKey(slot))
-      ? { slot, name: 'Carreira salva', modeLabel: '', clubName: '', seasonYear: 0, currentWeek: 0, updatedAt: '' }
-      : null;
+    if (!raw) return fallback();
     const meta = JSON.parse(raw) as SaveSlotMeta;
+    // Meta corrompida/incompleta não pode esconder carreira que existe no slot.
+    if (!isPlainRecord(meta) || typeof meta.name !== 'string' || !meta.name) return fallback();
     return { ...meta, slot };
-  } catch { return null; }
+  } catch { return fallback(); }
 }
 
 export function listSlotMetas(storage: StorageLike): (SaveSlotMeta | null)[] {
@@ -703,6 +756,7 @@ export function listSlotMetas(storage: StorageLike): (SaveSlotMeta | null)[] {
 
 /** Copia o save principal atual p/ o slot (com meta). Retorna false sem save. */
 export function snapshotCurrentToSlot(storage: StorageLike, slot: number, summary: SaveSummary): boolean {
+  if (!isValidSlot(slot)) return false;
   const raw = storage.getItem(SAVE_STORAGE_KEY);
   if (!raw) return false;
   try {
@@ -714,6 +768,7 @@ export function snapshotCurrentToSlot(storage: StorageLike, slot: number, summar
 
 /** Ativa um slot existente na chave principal. Quem chama recarrega a página. */
 export function activateSlot(storage: StorageLike, slot: number): boolean {
+  if (!isValidSlot(slot)) return false;
   const raw = storage.getItem(saveSlotKey(slot));
   if (!raw) return false;
   try {
@@ -725,6 +780,7 @@ export function activateSlot(storage: StorageLike, slot: number): boolean {
 
 /** Prepara slot p/ carreira nova: limpa principal e marca ativo. */
 export function prepareEmptySlot(storage: StorageLike, slot: number): boolean {
+  if (!isValidSlot(slot)) return false;
   try {
     storage.removeItem(SAVE_STORAGE_KEY);
     storage.removeItem(saveSlotKey(slot));
@@ -736,6 +792,7 @@ export function prepareEmptySlot(storage: StorageLike, slot: number): boolean {
 
 /** Backup JSON do conteúdo de um slot específico (não da carreira ativa). */
 export function exportSlotSaveFile(storage: StorageLike, slot: number): string | null {
+  if (!isValidSlot(slot)) return null;
   const raw = storage.getItem(saveSlotKey(slot));
   if (!raw) return null;
   try {

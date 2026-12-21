@@ -120,6 +120,8 @@ export default function Altinha3DPage() {
 
   const chooseQuality = (next: AltinhaQuality) => {
     setQuality(next);
+    // Sair do Básico pelo seletor inicia a cena (antes ficava preso no gate).
+    if (next !== 'basico') setStarted(true);
     try { window.localStorage.setItem('bnr_graphics_quality', next); } catch { /* segue */ }
     sceneRef.current?.setQuality(next);
   };

@@ -51,7 +51,7 @@ export function usePWAInstall() {
       }
 
       const userAgent = window.navigator.userAgent.toLowerCase();
-      const isAppleDevice = /iphone|ipad|ipod/.test(userAgent) && !win.MSStream;
+      const isAppleDevice = (/iphone|ipad|ipod/.test(userAgent) || (userAgent.includes('macintosh') && navigator.maxTouchPoints > 1)) && !win.MSStream;
       setIsIOS(isAppleDevice);
     }, 0);
 

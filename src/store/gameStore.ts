@@ -290,7 +290,7 @@ interface GameStoreActions {
   loadSaveFromSupabase: (saveId: string) => Promise<{ success: boolean; message: string }>;
 
   // Modo Online (PvP X1, Leaderboard Global & Pacotes da Comunidade)
-  recordOnlineMatchResult: (result: 'win' | 'loss' | 'draw', opponentName: string, opponentClub: string, score: string, opponentElo?: number) => { eloChange: number; newElo: number; reward: number };
+  recordOnlineMatchResult: (result: 'win' | 'loss' | 'draw', opponentName: string, opponentClub: string, score: string, opponentElo?: number) => { eloChange: number; newElo: number; reward: number; morale: number; boardConfidence: number; fanApproval: number };
   syncCareerToLeaderboard: () => Promise<{ success: boolean; message: string; rank?: number; totalPoints?: number }>;
   fetchOnlineLeaderboard: (modeFilter?: 'player' | 'manager') => Promise<OnlineLeaderboardEntry[]>;
   applyCommunityPack: (packData: Record<string, Partial<Club>>) => { updatedCount: number };
@@ -4585,7 +4585,7 @@ export const useGameStore = create<GameStore>()(
           },
         });
 
-        return { eloChange, newElo, reward };
+        return { eloChange, newElo, reward, morale: careerReward.morale, boardConfidence: careerReward.boardConfidence, fanApproval: careerReward.fanApproval };
       },
 
       syncCareerToLeaderboard: async () => {
@@ -4611,7 +4611,7 @@ export const useGameStore = create<GameStore>()(
               user_id: userId,
               username,
               mode: state.mode,
-              trophies_count: state.trophies.length,
+              trophies_count: Math.min(500, state.trophies.length),
               points: totalPoints,
               club_name: clubName,
               season_year: state.seasonYear,
@@ -4677,7 +4677,7 @@ export const useGameStore = create<GameStore>()(
           user_id: 'user-current',
           username: `${currentUserName} (Você)`,
           mode: selectedMode,
-          trophies_count: state.trophies.length,
+          trophies_count: Math.min(500, state.trophies.length),
           points: userCareerScore.totalPoints,
           club_name: currentClub,
           season_year: state.seasonYear,

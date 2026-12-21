@@ -763,8 +763,16 @@ export function generateAnnualCalendar(
 
   // --- Competições de grupos + mata-mata -----------------------------------
   // Champions League: 32 clubes, 8 grupos de 4 + mata-mata ida/volta.
+  // Seed vinha sem Itália: entram os 4 italianos mais fortes, saem os
+  // 4 participantes de menor reputação (calendário/formato intactos).
+  const byReputation = (a: string, b: string) => (clubs[b]?.reputation ?? 0) - (clubs[a]?.reputation ?? 0);
+  const italianTop = byDivision('SERIE_A_ITA').sort(byReputation).slice(0, 4);
+  const championsSeed = existing(REAL_COMPETITIONS['champions-league'] || [])
+    .filter((id) => !italianTop.includes(id))
+    .sort(byReputation)
+    .slice(0, 32 - italianTop.length);
   const championsIds = fillParticipants(
-    existing(REAL_COMPETITIONS['champions-league'] || []),
+    [...championsSeed, ...italianTop],
     [...byDivision('MUNDO'), ...byDivision('PL'), ...byDivision('LALIGA')],
     32,
   );
@@ -778,9 +786,19 @@ export function generateAnnualCalendar(
   ];
 
   // Libertadores: 32 clubes, 8 grupos de 4 + mata-mata ida/volta.
+  // Seed misturava CONCACAF (México/MLS): fora, completando com sul-americanos
+  // (Brasil/Argentina + MUNDO de país sul-americano) por reputação.
+  const SOUTH_AMERICA = ['Brasil', 'Argentina', 'Uruguai', 'Chile', 'Colômbia', 'Equador', 'Paraguai', 'Peru', 'Bolívia', 'Venezuela'];
+  const isSouthAmerican = (id: string) => {
+    const club = clubs[id];
+    return Boolean(club) && club.division !== 'MEXICO' && club.division !== 'MLS'
+      && (!club.country || SOUTH_AMERICA.includes(club.country));
+  };
+  const libertadoresPool = [...byDivision('A'), ...byDivision('ARGENTINA'),
+    ...byDivision('MUNDO').filter(isSouthAmerican)].sort(byReputation);
   const libertadoresIds = fillParticipants(
-    existing(REAL_COMPETITIONS['libertadores'] || []),
-    [...byDivision('A'), ...byDivision('MUNDO'), ...byDivision('ARGENTINA')],
+    existing(REAL_COMPETITIONS['libertadores'] || []).filter(isSouthAmerican),
+    libertadoresPool,
     32,
   );
   const libertadoresGroups = groupStageFixtures(

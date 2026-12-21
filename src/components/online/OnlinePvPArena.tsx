@@ -165,6 +165,10 @@ export function OnlinePvPArena() {
     oppGoals: number;
     eloChange: number;
     newElo: number;
+    reward: number;
+    morale: number;
+    boardConfidence: number;
+    fanApproval: number;
   } | null>(null);
 
   // Dados do usuário
@@ -176,7 +180,11 @@ export function OnlinePvPArena() {
     : (managerProfile?.clubId ? clubs[managerProfile.clubId] : clubs['pal']);
   const userRating = mode === 'player' ? (playerProfile?.overall || 65) : 75;
 
+  const [inputLocked, setInputLocked] = useState(false);
   const startMatch = (opp: OpponentData) => {
+    // Trava curta de entrada: double-tap no "Jogar Outro X1" não cobra a 1ª bola.
+    setInputLocked(true);
+    setTimeout(() => setInputLocked(false), 900);
     setCurrentOpponent(opp);
     setCurrentRound(0);
     setTurn('user_shooting');
@@ -189,7 +197,12 @@ export function OnlinePvPArena() {
 
   const lastOpponentNameRef = React.useRef<string>('');
 
+  const startLockRef = React.useRef(false);
   const handleStartSearch = (type: 'penalties' | 'tactical') => {
+    // Double-tap no replay: o 2º toque atravessava e consumia a 1ª cobrança.
+    if (startLockRef.current) return;
+    startLockRef.current = true;
+    setTimeout(() => { startLockRef.current = false; }, 900);
     setMatchType(type);
     sound.playWhistle();
     // Rival da CPU na hora, perto do Elo e sem repetir o anterior:
@@ -294,7 +307,7 @@ export function OnlinePvPArena() {
     const oppClubName = currentOpponent?.clubName || 'Clube Rival';
     const scoreStr = `${userGoals} x ${oppGoals}`;
 
-    const { eloChange, newElo } = recordOnlineMatchResult(result, oppName, oppClubName, scoreStr, currentOpponent?.elo);
+    const { eloChange, newElo, reward, morale, boardConfidence, fanApproval } = recordOnlineMatchResult(result, oppName, oppClubName, scoreStr, currentOpponent?.elo);
 
     if (result === 'win') {
       confetti({ particleCount: 120, spread: 80, origin: { y: 0.5 } });
@@ -309,6 +322,10 @@ export function OnlinePvPArena() {
       oppGoals,
       eloChange,
       newElo,
+      reward,
+      morale,
+      boardConfidence,
+      fanApproval,
     });
     setArenaState('match_result');
   };
@@ -510,7 +527,7 @@ export function OnlinePvPArena() {
 
           {/* TURNO 1: VOCÊ CHUTA (Minijogo com Ponto de Impacto na Bola) */}
           {turn === 'user_shooting' && (
-            <div className="relative">
+            <div className={`relative ${inputLocked ? 'pointer-events-none' : ''}`}>
               <ChibiCharacter action="chute" facing="goal" className="pointer-events-none absolute bottom-1 left-1 z-20 h-28 w-14 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]" label="Seu chibi de costas cobrando o pênalti" />
               <NSSPenaltyMinigame
               mode="match_clutch"
@@ -635,9 +652,13 @@ export function OnlinePvPArena() {
             <div>
               <span className="text-[10px] text-muted-foreground uppercase font-black block">Premiação do Duelo</span>
               <span className="font-mono font-black text-base sm:text-lg text-amber-400">
-                {matchResultData.result === 'win' ? '+R$ 2.500' : 'R$ 0'}
+                {matchResultData.reward > 0 ? `+R$ ${matchResultData.reward.toLocaleString('pt-BR')}` : 'R$ 0'}
               </span>
-              <span className="text-[10px] text-muted-foreground block">Moral: {matchResultData.result === 'win' ? '+10' : '0'}</span>
+              <span className="text-[10px] text-muted-foreground block">
+                {mode === 'manager'
+                  ? `Confiança diretoria +${matchResultData.boardConfidence} · torcida +${matchResultData.fanApproval}${matchResultData.result === 'win' && matchResultData.reward === 0 ? ' · teto semanal de premiação atingido' : ''}`
+                  : `Moral: +${matchResultData.morale}${matchResultData.result === 'win' && matchResultData.reward === 0 ? ' · teto semanal de premiação atingido' : ''}`}
+              </span>
             </div>
           </div>
 

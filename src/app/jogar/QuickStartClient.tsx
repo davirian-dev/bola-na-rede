@@ -113,13 +113,19 @@ export function QuickStartClient() {
 
   const exportBackup = (slot?: number) => {
     // Exporta o slot que vai ser sobrescrito, não a carreira ativa.
-    const content = (slot ? exportSlotSaveFile(localStorage, slot) : null)
+    // Se o slot não exportar, avisa — nunca baixar outra carreira fingindo ser ele.
+    const slotContent = slot ? exportSlotSaveFile(localStorage, slot) : null;
+    if (slot && !slotContent) {
+      setError('Não consegui exportar o backup desse slot (save corrompido ou vazio). Nada foi baixado nem apagado.');
+      return;
+    }
+    const content = slotContent
       || serializeSaveFile(useGameStore.getState() as unknown as Record<string, unknown>);
     const blob = new Blob([content], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = saveFileName('bola-na-rede-carreira'); a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 4000); // Safari: revoke síncrono cancela o download
   };
 
   if (!ready) {
