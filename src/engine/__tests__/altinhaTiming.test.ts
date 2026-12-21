@@ -24,6 +24,20 @@ import {
   updateRecord,
 } from '../altinhaTiming';
 
+describe('altinha timing: calibração S23+/Monte Carlo 21/12/2026', () => {
+  it('piso mais rápido e janelas recalibradas (topo não é infinito)', () => {
+    expect(ALTINHA_MIN_PERIOD_MS).toBe(460);
+    expect(ALTINHA_PERFECT_WINDOW).toBe(0.10);
+    expect(ALTINHA_GOOD_WINDOW).toBe(0.19);
+    // Piso alcançado aos 33 acertos (1500 - 33*32 = 444 -> piso 460).
+    expect(ringPeriodMs(32)).toBe(476);
+    expect(ringPeriodMs(33)).toBe(460);
+    expect(evaluateTouch(0.10)).toBe('perfeito');
+    expect(evaluateTouch(0.19)).toBe('bom');
+    expect(evaluateTouch(0.20)).toBe('erro');
+  });
+});
+
 describe('altinha timing: avaliação do toque', () => {
   it('perfeito no centro e na borda da janela perfeita', () => {
     expect(evaluateTouch(0)).toBe('perfeito');

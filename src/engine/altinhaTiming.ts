@@ -9,15 +9,15 @@
 export const ALTINHA_URL = 'https://bolanarede.davirian.live/altinha-3d';
 
 /** Distância normalizada do anel ao alvo: 0 = coincidem, 1 = um raio fora. */
-export const ALTINHA_PERFECT_WINDOW = 0.08;
-export const ALTINHA_GOOD_WINDOW = 0.22;
+export const ALTINHA_PERFECT_WINDOW = 0.10;
+export const ALTINHA_GOOD_WINDOW = 0.19;
 export const ALTINHA_START_LIVES = 3;
 export const ALTINHA_PERFECT_POINTS = 100;
 export const ALTINHA_GOOD_POINTS = 50;
 export const ALTINHA_MAX_MULTIPLIER = 5;
 /** Ciclo do anel (ms) no começo e no teto de velocidade. */
 export const ALTINHA_START_PERIOD_MS = 1500;
-export const ALTINHA_MIN_PERIOD_MS = 620;
+export const ALTINHA_MIN_PERIOD_MS = 460;
 /** Recompensa simbólica do desafio diário, resgatável 1x por dia. */
 export const ALTINHA_DAILY_REWARD = 100;
 
