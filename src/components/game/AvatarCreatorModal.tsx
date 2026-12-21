@@ -284,11 +284,14 @@ export function AvatarCreatorModal({
             </div>
           </div>
 
-          {/* 2. Estilo de Cabelo */}
+          {/* 2. Estilo de Cabelo do avatar 2D (sincroniza o boneco 3D aproximado) */}
           <div>
-            <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-2">
-              Corte de Cabelo
+            <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-1">
+              Corte de Cabelo do Avatar 2D
             </label>
+            <p className="text-[11px] text-muted-foreground mb-2">
+              Muda o avatar 2D (perfil) e ajusta o boneco 3D pro corte mais parecido.
+            </p>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {HAIR_STYLES.map((h) => (
                 <button
@@ -399,7 +402,10 @@ export function AvatarCreatorModal({
         {/* Boneco 3D: cabelo, tatuagem, kit e número (salva no save) */}
         <div className="mt-5 space-y-4 border-t border-border pt-4">
           <div>
-            <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-2">Cabelo do Boneco 3D</label>
+            <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-1">Corte de Cabelo do Boneco 3D</label>
+            <p className="text-[11px] text-muted-foreground mb-2">
+              Muda o boneco 3D da prévia/campo e ajusta o avatar 2D pro corte mais parecido.
+            </p>
             <div className="grid grid-cols-4 gap-2">
               {([['cornrows', 'Cornrows'], ['fade', 'Degradê'], ['moicano', 'Moicano'], ['none', 'Sem']] as const).map(([id, label]) => (
                 <button key={id} type="button"

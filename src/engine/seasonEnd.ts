@@ -2,7 +2,9 @@
 // BOLA NA REDE: CARREIRA - SEASON END & PROMOTION/RELEGATION (src/engine/seasonEnd.ts)
 // ==============================================================================
 
-import { GameState, Trophy, Club, Division, Player } from '@/types/game';
+import {
+  GameState, Trophy, Club, Division, Player, CompetitionType, Fixture, League,
+} from '@/types/game';
 import {
   competitionChampion,
   generateAnnualCalendar,
@@ -38,6 +40,76 @@ export interface SeasonSummaryResult {
     relegated: Record<string, string[]>;
     userWonTrophy: boolean;
   };
+}
+
+/**
+ * Pares 1ª/2ª divisão estrangeiros com acesso/rebaixamento na virada.
+ * `spots` = vagas diretas do formato real simplificado (sem playoff):
+ * Inglaterra/Espanha/Itália trocam 3, Alemanha/França trocam 2.
+ * A troca é só no campo `division` do clube: o calendário da temporada
+ * seguinte monta cada liga por `byDivision` (calendar.ts), então o clube
+ * promovido/rebaixado já nasce nos fixtures certos sem tocar em save.
+ */
+export interface ForeignLeaguePair {
+  top: Division;
+  second: Division;
+  topCompetition: CompetitionType;
+  secondCompetition: CompetitionType;
+  spots: number;
+  label: string;
+}
+
+export const FOREIGN_LEAGUE_PAIRS: ForeignLeaguePair[] = [
+  { top: 'PL', second: 'CHAMPIONSHIP', topCompetition: 'premier_league', secondCompetition: 'championship', spots: 3, label: 'Inglaterra' },
+  { top: 'LALIGA', second: 'SEGUNDA_ESP', topCompetition: 'la_liga', secondCompetition: 'segunda_division', spots: 3, label: 'Espanha' },
+  { top: 'SERIE_A_ITA', second: 'SERIE_B_ITA', topCompetition: 'serie_a_ita', secondCompetition: 'serie_b_ita', spots: 3, label: 'Itália' },
+  { top: 'BUNDESLIGA', second: 'BUNDESLIGA_2', topCompetition: 'bundesliga', secondCompetition: 'bundesliga_2', spots: 2, label: 'Alemanha' },
+  { top: 'LIGUE_1', second: 'LIGUE_2', topCompetition: 'ligue_1', secondCompetition: 'ligue_2', spots: 2, label: 'França' },
+];
+
+export interface ForeignSwap {
+  pair: ForeignLeaguePair;
+  promotedIds: string[];
+  relegatedIds: string[];
+}
+
+/**
+ * Acesso/rebaixamento estrangeiro a partir das tabelas completas
+ * (recalculadas dos fixtures, igual ao Brasil). Guardas p/ save antigo
+ * ou divisão degenerada, sem quebrar a conservação de clubes:
+ * - liga ausente na save ou sem nenhum jogo jogado na competição:
+ *   par não troca (nada de subir/descer por tabela zerada/alfabética);
+ * - linha de tabela de clube que não está mais na divisão é ignorada;
+ * - vagas limitadas a metade da menor divisão do par, e o nº que sobe
+ *   é sempre igual ao que desce (tamanho de cada divisão conservado).
+ */
+export function computeForeignPromotionRelegation(
+  leagues: Partial<Record<Division, League>> | undefined,
+  fixtures: Fixture[],
+  clubs: Record<string, Club>,
+): ForeignSwap[] {
+  const hasPlayed = (competition: CompetitionType) =>
+    fixtures.some((f) => f.competition === competition && f.isPlayed && !f.stage);
+  const tableOf = (division: Division, competition: CompetitionType) =>
+    recomputeStandings(leagues?.[division]?.standings || [], fixtures, competition)
+      .filter((row) => clubs[row.clubId]?.division === division);
+
+  return FOREIGN_LEAGUE_PAIRS.map((pair) => {
+    const empty: ForeignSwap = { pair, promotedIds: [], relegatedIds: [] };
+    if (!hasPlayed(pair.topCompetition) || !hasPlayed(pair.secondCompetition)) return empty;
+    const topTable = tableOf(pair.top, pair.topCompetition);
+    const secondTable = tableOf(pair.second, pair.secondCompetition);
+    const spots = Math.min(
+      pair.spots,
+      Math.floor(Math.min(topTable.length, secondTable.length) / 2),
+    );
+    if (spots <= 0) return empty;
+    return {
+      pair,
+      promotedIds: secondTable.slice(0, spots).map((row) => row.clubId),
+      relegatedIds: topTable.slice(-spots).map((row) => row.clubId),
+    };
+  });
 }
 
 /**
@@ -130,6 +202,17 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     ? serieDSemifinalists
     : dStandings.slice(0, 4).map((s) => s.clubId);
 
+  // Estrangeiro: pares 1ª/2ª divisão trocam o mesmo nº de clubes
+  // (ver FOREIGN_LEAGUE_PAIRS). Divisões disjuntas das brasileiras.
+  const foreignSwaps = computeForeignPromotionRelegation(
+    completed.leagues, fixtures, completed.clubs,
+  );
+  const foreignDivisionByClub = new Map<string, Division>();
+  for (const swap of foreignSwaps) {
+    swap.promotedIds.forEach((id) => foreignDivisionByClub.set(id, swap.pair.top));
+    swap.relegatedIds.forEach((id) => foreignDivisionByClub.set(id, swap.pair.second));
+  }
+
   // Atualiza as divisões nos clubes
   const updatedClubs: Record<string, Club> = {};
 
@@ -145,6 +228,8 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       else if (rebaixadosC.includes(club.id)) newDiv = 'D';
     } else if (club.division === 'D' && promovidosD.includes(club.id)) {
       newDiv = 'C';
+    } else if (foreignDivisionByClub.has(club.id)) {
+      newDiv = foreignDivisionByClub.get(club.id)!;
     }
 
     // Envelhecimento (+1 ano) com declínio e aposentadoria NPC: veterano
@@ -457,11 +542,21 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       paraSerieA: promovidosB.map((id) => state.clubs[id]?.name || id),
       paraSerieB: promovidosC.map((id) => state.clubs[id]?.name || id),
       paraSerieC: promovidosD.map((id) => state.clubs[id]?.name || id),
+      // Chaves aditivas (Record): save antigo sem elas continua válido e
+      // o seasonSkip já achata todos os valores p/ detectar acesso do usuário.
+      ...Object.fromEntries(foreignSwaps.map((swap) => [
+        `para${swap.pair.top}`,
+        swap.promotedIds.map((id) => state.clubs[id]?.name || id),
+      ])),
     },
     relegated: {
       paraSerieB: rebaixadosA.map((id) => state.clubs[id]?.name || id),
       paraSerieC: rebaixadosB.map((id) => state.clubs[id]?.name || id),
       paraSerieD: rebaixadosC.map((id) => state.clubs[id]?.name || id),
+      ...Object.fromEntries(foreignSwaps.map((swap) => [
+        `para${swap.pair.second}`,
+        swap.relegatedIds.map((id) => state.clubs[id]?.name || id),
+      ])),
     },
     userWonTrophy,
   };
@@ -484,6 +579,21 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       body: `Comandando o ${seasonAwards.bestManager[0]?.clubName}, o estrategista foi consagrado como o treinador mais influente da temporada.`,
     },
   ];
+
+  const foreignSwapLines = foreignSwaps
+    .filter((swap) => swap.promotedIds.length > 0)
+    .map((swap) => {
+      const names = (ids: string[]) => ids.map((id) => state.clubs[id]?.name || id).join(', ');
+      return `${swap.pair.label}: sobem ${names(swap.promotedIds)}; descem ${names(swap.relegatedIds)}.`;
+    });
+  if (foreignSwapLines.length > 0) {
+    awardsNews.push({
+      id: `news-foreign-promotion-${currentYear}-${Date.now() + 5}`,
+      week: 1, seasonYear: nextYear, category: 'destaque' as const,
+      headline: `Sobe e desce na Europa: acessos e rebaixamentos de ${currentYear} definidos!`,
+      body: foreignSwapLines.join(' '),
+    });
+  }
 
   if (seasonAwards.goldenBoot?.[0]) {
     awardsNews.push({

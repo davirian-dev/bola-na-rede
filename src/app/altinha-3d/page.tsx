@@ -1,14 +1,35 @@
 'use client';
 
-// Altinha 3D: cena 3D isolada e lazy — three + assets só baixam aqui, e só
-// depois do toque quando a qualidade salva é Básico (auditoria 21/12/2026:
-// antes entrava em Alto baixando ~5,9 MB ignorando a qualidade do jogo).
-// Honestidade: é uma roda animada com mocap — o contador é da roda, não
-// desempenho do jogador. Altinha jogável de verdade é a do Freestyle.
-import React, { useEffect, useRef, useState } from 'react';
+// Altinha: jogo de timing LEVE (anel CSS + rAF, sem three) jogável em
+// qualquer qualidade, inclusive Básico sem baixar pacote pesado — toque
+// quando o anel que encolhe coincidir com o anel alvo. Desafio diário com
+// meta igual pra todo mundo e compartilhamento no WhatsApp por ação do
+// usuário. Abaixo, a roda 3D mocap continua como extra opcional: three +
+// assets só baixam aqui, e só depois do toque quando a qualidade salva é
+// Básico (gate da auditoria 21/12/2026 intacto).
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { AltinhaAction, AltinhaQuality } from '@/lib/altinha3dScene';
-import { altinhaDailyTarget, altinhaNextTier, altinhaTier } from '@/engine/modosLoop';
+import {
+  ALTINHA_GOOD_WINDOW,
+  ALTINHA_PERFECT_WINDOW,
+  EMPTY_DAILY_CLAIM,
+  altinhaDailyChallenge,
+  altinhaDateKey,
+  altinhaShareText,
+  altinhaWhatsAppUrl,
+  applyTimeout,
+  applyTouch,
+  claimDailyReward,
+  createAltinhaGame,
+  dailyProgress,
+  isDailyCompleted,
+  ringPeriodMs,
+  updateRecord,
+  type AltinhaDailyClaimState,
+  type AltinhaHitGrade,
+  type AltinhaTimingState,
+} from '@/engine/altinhaTiming';
 import { HelpTip } from '@/components/layout/HelpTip';
 
 const ACTIONS: { id: AltinhaAction; label: string }[] = [
@@ -41,7 +62,210 @@ function savedQuality(): AltinhaQuality {
   return 'equilibrado';
 }
 
+// Anel móvel: começa a 1,75× o alvo e encolhe até 0,6× no ciclo; a janela
+// boa fecha em 0,78× — passou disso sem tocar, é erro.
+const RING_START_SCALE = 1.75;
+const RING_END_SCALE = 0.6;
+/** Toque ignorado logo após o ciclo reiniciar (anti toque duplo acidental). */
+const TAP_GRACE_MS = 200;
+
+const BEST_KEY = 'bnr_altinha_timing_best';
+const DAILY_KEY = 'bnr_altinha_timing_daily';
+
+interface DailyStored {
+  dateKey: string;
+  bestScore: number;
+  bestCombo: number;
+  claim: AltinhaDailyClaimState;
+}
+
+function loadDaily(dateKey: string): DailyStored {
+  const fresh: DailyStored = { dateKey, bestScore: 0, bestCombo: 0, claim: EMPTY_DAILY_CLAIM };
+  try {
+    const raw = window.localStorage.getItem(DAILY_KEY);
+    if (!raw) return fresh;
+    const parsed = JSON.parse(raw) as Partial<DailyStored>;
+    const claim: AltinhaDailyClaimState = {
+      lastCompletedDateKey: typeof parsed.claim?.lastCompletedDateKey === 'string'
+        ? parsed.claim.lastCompletedDateKey : null,
+      totalCompletions: Number(parsed.claim?.totalCompletions) || 0,
+      totalReward: Number(parsed.claim?.totalReward) || 0,
+    };
+    // Melhor do dia só vale pro dia dele; a trava anti-farm (claim) persiste.
+    if (parsed.dateKey !== dateKey) return { ...fresh, claim };
+    return {
+      dateKey,
+      bestScore: Number(parsed.bestScore) || 0,
+      bestCombo: Number(parsed.bestCombo) || 0,
+      claim,
+    };
+  } catch {
+    return fresh;
+  }
+}
+
+type Phase = 'idle' | 'playing' | 'over';
+
+interface Feedback { grade: AltinhaHitGrade | 'timeout'; points: number; id: number }
+
+const FEEDBACK_LABEL: Record<Feedback['grade'], string> = {
+  perfeito: 'PERFEITO!',
+  bom: 'Bom!',
+  erro: 'Errou o tempo!',
+  timeout: 'Passou do ponto!',
+};
+
+const FEEDBACK_CLASS: Record<Feedback['grade'], string> = {
+  perfeito: 'text-amber-300',
+  bom: 'text-emerald-300',
+  erro: 'text-red-400',
+  timeout: 'text-red-400',
+};
+
 export default function Altinha3DPage() {
+  // --- Jogo de timing (leve, sem three) ---
+  const [phase, setPhase] = useState<Phase>('idle');
+  const [game, setGame] = useState<AltinhaTimingState>(() => createAltinhaGame());
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [record, setRecord] = useState(0);
+  const [dateKey, setDateKey] = useState('');
+  const [daily, setDaily] = useState<DailyStored | null>(null);
+  const [dailyJustClaimed, setDailyJustClaimed] = useState(false);
+
+  const gameRef = useRef(game);
+  const phaseRef = useRef<Phase>('idle');
+  const recordRef = useRef(0);
+  const [recordAtStart, setRecordAtStart] = useState(0);
+  const dailyRef = useRef<DailyStored | null>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
+  const cycleElapsedRef = useRef(0);
+  const scaleRef = useRef(RING_START_SCALE);
+  const feedbackIdRef = useRef(0);
+
+  const challenge = dateKey ? altinhaDailyChallenge(dateKey) : null;
+  const progress = challenge && daily
+    ? dailyProgress(challenge, {
+      score: Math.max(daily.bestScore, game.score),
+      bestCombo: Math.max(daily.bestCombo, game.bestCombo),
+    })
+    : null;
+  const dailyDone = Boolean(daily && dateKey && isDailyCompleted(daily.claim, dateKey));
+  const isNewRecord = phase === 'over' && game.score > 0 && game.score > recordAtStart;
+
+  const persistDaily = useCallback((next: DailyStored) => {
+    dailyRef.current = next;
+    setDaily(next);
+    try { window.localStorage.setItem(DAILY_KEY, JSON.stringify(next)); } catch { /* segue */ }
+  }, []);
+
+  /** Aplica um novo estado do jogo: recorde, melhor do dia e meta (1x/dia). */
+  const commitGame = useCallback((next: AltinhaTimingState) => {
+    gameRef.current = next;
+    setGame(next);
+
+    const rec = updateRecord(recordRef.current, next.score);
+    if (rec.record !== recordRef.current) {
+      recordRef.current = rec.record;
+      setRecord(rec.record);
+      try { window.localStorage.setItem(BEST_KEY, String(rec.record)); } catch { /* segue */ }
+    }
+
+    const stored = dailyRef.current;
+    if (stored) {
+      let updated = stored;
+      if (next.score > updated.bestScore || next.bestCombo > updated.bestCombo) {
+        updated = {
+          ...updated,
+          bestScore: Math.max(updated.bestScore, next.score),
+          bestCombo: Math.max(updated.bestCombo, next.bestCombo),
+        };
+      }
+      // Meta batida resgata na hora, mas só 1x por dia (anti-farm).
+      const chal = altinhaDailyChallenge(updated.dateKey);
+      const done = dailyProgress(chal, {
+        score: Math.max(updated.bestScore, next.score),
+        bestCombo: Math.max(updated.bestCombo, next.bestCombo),
+      }).completed;
+      const claim = claimDailyReward(updated.claim, updated.dateKey, done);
+      if (claim.granted) {
+        updated = { ...updated, claim: claim.state };
+        setDailyJustClaimed(true);
+      }
+      if (updated !== stored) persistDaily(updated);
+    }
+  }, [persistDaily]);
+
+  const startGame = useCallback(() => {
+    const fresh = createAltinhaGame();
+    setRecordAtStart(recordRef.current);
+    cycleElapsedRef.current = 0;
+    scaleRef.current = RING_START_SCALE;
+    setFeedback(null);
+    setDailyJustClaimed(false);
+    phaseRef.current = 'playing';
+    setPhase('playing');
+    gameRef.current = fresh;
+    setGame(fresh);
+  }, []);
+
+  const finishIfOver = useCallback((next: AltinhaTimingState) => {
+    if (next.over) {
+      phaseRef.current = 'over';
+      setPhase('over');
+    }
+  }, []);
+
+  const tap = useCallback(() => {
+    if (phaseRef.current !== 'playing') return;
+    if (cycleElapsedRef.current < TAP_GRACE_MS) return;
+    const distance = Math.abs(scaleRef.current - 1);
+    const { state: next, grade, pointsEarned } = applyTouch(gameRef.current, distance);
+    feedbackIdRef.current += 1;
+    setFeedback({ grade, points: pointsEarned, id: feedbackIdRef.current });
+    cycleElapsedRef.current = 0;
+    scaleRef.current = RING_START_SCALE;
+    commitGame(next);
+    finishIfOver(next);
+  }, [commitGame, finishIfOver]);
+
+  // Loop do anel: rAF com delta limitado (aba oculta não vira erro grátis)
+  // e transform direto no DOM — sem re-render a 60fps, leve no Básico.
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    let raf = 0;
+    let last = performance.now();
+    const frame = (now: number) => {
+      const delta = Math.min(now - last, 50);
+      last = now;
+      cycleElapsedRef.current += delta;
+      const period = ringPeriodMs(gameRef.current.hits);
+      const scale = RING_START_SCALE
+        - (RING_START_SCALE - RING_END_SCALE) * (cycleElapsedRef.current / period);
+      scaleRef.current = scale;
+
+      if (scale < 1 - ALTINHA_GOOD_WINDOW) {
+        const next = applyTimeout(gameRef.current);
+        feedbackIdRef.current += 1;
+        setFeedback({ grade: 'timeout', points: 0, id: feedbackIdRef.current });
+        cycleElapsedRef.current = 0;
+        scaleRef.current = RING_START_SCALE;
+        commitGame(next);
+        finishIfOver(next);
+      } else if (ringRef.current) {
+        const distance = Math.abs(scale - 1);
+        ringRef.current.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        ringRef.current.style.borderColor = distance <= ALTINHA_PERFECT_WINDOW
+          ? '#fbbf24'
+          : distance <= ALTINHA_GOOD_WINDOW ? '#34d399' : 'rgba(255,255,255,0.55)';
+        ringRef.current.style.opacity = '1';
+      }
+      if (phaseRef.current === 'playing') raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [phase, commitGame, finishIfOver]);
+
+  // --- Roda 3D (extra opcional, gate Básico intacto) ---
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<Awaited<ReturnType<typeof import('@/lib/altinha3dScene').createAltinhaScene>> | null>(null);
   const [action, setAction] = useState<AltinhaAction>('embaixadinha');
@@ -49,17 +273,21 @@ export default function Altinha3DPage() {
   // null = ainda decidindo; false = Básico segurando o download até o toque.
   const [started, setStarted] = useState<boolean | null>(null);
   const [juggles, setJuggles] = useState(0);
-  const [best, setBest] = useState(() => (typeof window === 'undefined' ? 0 : Number(window.localStorage.getItem('bnr_altinha3d_best') || 0)));
   const [ready, setReady] = useState(false);
-  const [dailyDone, setDailyDone] = useState(() => {
-    if (typeof window === 'undefined') return false;
-    const now = new Date();
-    return window.localStorage.getItem('bnr_altinha3d_daily') === `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-  });
   const [error, setError] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
+      const key = altinhaDateKey(new Date());
+      setDateKey(key);
+      const stored = loadDaily(key);
+      dailyRef.current = stored;
+      setDaily(stored);
+      try {
+        const best = Number(window.localStorage.getItem(BEST_KEY) || 0) || 0;
+        recordRef.current = best;
+        setRecord(best);
+      } catch { /* sem storage: recorde só da sessão */ }
       const q = savedQuality();
       setQuality(q);
       // Básico não baixa pacote pesado sem o jogador pedir explicitamente.
@@ -75,24 +303,7 @@ export default function Altinha3DPage() {
       .then(({ createAltinhaScene }) => {
         if (cancelled || !canvasRef.current) return null;
         return createAltinhaScene(canvasRef.current, quality, () => {
-          setJuggles((n) => {
-            const next = n + 1;
-            setBest((b) => {
-              const nb = Math.max(b, next);
-              window.localStorage.setItem('bnr_altinha3d_best', String(nb));
-              return nb;
-            });
-            const now = new Date();
-            const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-            setBest((b) => {
-              if (next >= altinhaDailyTarget(key, b)) {
-                window.localStorage.setItem('bnr_altinha3d_daily', key);
-                setDailyDone(true);
-              }
-              return b;
-            });
-            return next;
-          });
+          setJuggles((n) => n + 1);
         });
       })
       .then((scene) => {
@@ -126,105 +337,243 @@ export default function Altinha3DPage() {
     sceneRef.current?.setQuality(next);
   };
 
+  const shareScore = Math.max(game.score, daily?.bestScore ?? 0);
+  const shareCombo = game.score >= (daily?.bestScore ?? 0)
+    ? game.bestCombo
+    : (daily?.bestCombo ?? 0);
+  const shareUrl = altinhaWhatsAppUrl(altinhaShareText({
+    score: shareScore,
+    bestCombo: shareCombo,
+    challenge,
+    dailyCompleted: dailyDone,
+  }));
+
   return (
-    <main className="min-h-dvh bg-zinc-950 text-white flex flex-col">
-      <header className="flex items-center gap-3 px-4 py-3">
-        <Link href="/dashboard" className="min-h-[44px] flex items-center px-3 rounded-xl bg-white/10 font-bold text-sm">
+    <main className="min-h-dvh bg-zinc-950 text-white flex flex-col overflow-x-hidden">
+      <header className="flex items-center gap-3 px-4 py-3 w-full max-w-xl mx-auto">
+        <Link href="/dashboard" className="min-h-[44px] flex items-center px-3 rounded-xl bg-white/10 font-bold text-sm shrink-0">
           ← Voltar
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 className="font-black text-lg leading-tight whitespace-nowrap">Altinha 3D</h1>
-          <p className="text-xs text-zinc-400">Roda animada (mocap)</p>
+          <h1 className="font-black text-lg leading-tight whitespace-nowrap">Altinha</h1>
+          <p className="text-xs text-zinc-400">Timing jogável + roda 3D extra</p>
         </div>
         <HelpTip
           id="altinha-3d"
-          title="Como funciona a Altinha 3D"
+          title="Como jogar a Altinha"
           lines={[
-            'É uma roda animada: os toques contam sozinhos, sem você tocar — recorde aqui é da roda, não teu.',
-            'Troque a ação nos botões (drible, goleiro, chute…) e a qualidade conforme teu aparelho.',
-            'Altinha jogável, com timing e erro, é a do Freestyle no Centro de Treinamento.',
+            'O anel encolhe em direção ao anel alvo: toque no botão grande (ou na arena) quando os dois coincidirem.',
+            'Perfeito vale 100 e bom vale 50, vezes o multiplicador do combo (sobe a cada 5 acertos seguidos, até 5x). Errou ou deixou passar: perde 1 das 3 vidas e o combo zera.',
+            'A cada acerto o anel fica mais rápido. O desafio do dia tem a mesma meta pra todo mundo e só conclui 1x por dia — repetir não acumula.',
+            'A roda 3D abaixo é um extra animado (mocap). No Básico ela só baixa se você pedir; o jogo de timing é leve e já roda.',
           ]}
         />
-        <div className="ml-auto text-right shrink-0">
-          <p className="font-black text-xl leading-tight">{juggles}</p>
-          <p className="text-[11px] text-zinc-400">toques · rec. {best}</p>
-        </div>
       </header>
 
-      <div className="relative flex-1 min-h-[52dvh]">
-        <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block" aria-label="Cena 3D da altinha" />
-        {started === false && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
-            <p className="text-4xl" aria-hidden>⚽</p>
-            <p className="font-black">Qualidade Básico ativa</p>
-            <p className="text-sm text-zinc-400 max-w-sm">
-              Pra respeitar teu aparelho, a cena 3D (uns 5,9 MB) só baixa se você pedir.
-              A altinha jogável do Freestyle é leve e já roda no Básico.
-            </p>
-            <button
-              type="button"
-              onClick={() => setStarted(true)}
-              className="min-h-[52px] px-6 rounded-2xl bg-emerald-500 text-emerald-950 font-black cursor-pointer"
-            >
-              Carregar a roda 3D mesmo assim
-            </button>
-            <Link href="/dashboard" className="min-h-[44px] flex items-center px-4 rounded-xl bg-white/10 font-bold text-sm">
-              Voltar e jogar o Freestyle
-            </Link>
+      <div className="w-full max-w-xl mx-auto px-4 space-y-3">
+        {/* Placar do timing */}
+        <div className="grid grid-cols-4 gap-2 text-center">
+          <div className="rounded-2xl bg-white/5 border border-white/10 py-2 px-1 min-w-0">
+            <p className="font-black text-lg leading-tight truncate">{game.score.toLocaleString('pt-BR')}</p>
+            <p className="text-[11px] text-zinc-400">pontos</p>
           </div>
+          <div className="rounded-2xl bg-white/5 border border-white/10 py-2 px-1 min-w-0">
+            <p className="font-black text-lg leading-tight truncate">
+              {game.combo}<span className="text-amber-300 text-sm"> ×{game.multiplier}</span>
+            </p>
+            <p className="text-[11px] text-zinc-400">combo</p>
+          </div>
+          <div className="rounded-2xl bg-white/5 border border-white/10 py-2 px-1 min-w-0">
+            <p className="font-black text-lg leading-tight" aria-label={`${game.lives} vidas restantes`}>
+              <span aria-hidden>{'●'.repeat(game.lives)}<span className="text-zinc-700">{'●'.repeat(Math.max(0, 3 - game.lives))}</span></span>
+            </p>
+            <p className="text-[11px] text-zinc-400">vidas</p>
+          </div>
+          <div className="rounded-2xl bg-white/5 border border-white/10 py-2 px-1 min-w-0">
+            <p className="font-black text-lg leading-tight truncate">{record.toLocaleString('pt-BR')}</p>
+            <p className="text-[11px] text-zinc-400">recorde</p>
+          </div>
+        </div>
+
+        {/* Arena do timing */}
+        <div
+          role="button"
+          aria-label={phase === 'playing' ? 'Arena da altinha: toque quando os anéis coincidirem' : 'Arena da altinha'}
+          onPointerDown={(e) => { e.preventDefault(); tap(); }}
+          className="relative h-[320px] sm:h-[360px] rounded-3xl bg-gradient-to-b from-emerald-950/70 to-zinc-900 border border-white/10 overflow-hidden select-none touch-manipulation cursor-pointer"
+        >
+          {/* Anel alvo */}
+          <div
+            aria-hidden
+            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[176px] h-[176px] rounded-full border-4 border-dashed border-white/35"
+          />
+          {/* Anel que encolhe */}
+          <div
+            ref={ringRef}
+            aria-hidden
+            className="absolute left-1/2 top-1/2 w-[176px] h-[176px] rounded-full border-4"
+            style={{
+              transform: `translate(-50%, -50%) scale(${RING_START_SCALE})`,
+              borderColor: 'rgba(255,255,255,0.55)',
+              opacity: phase === 'playing' ? 1 : 0.25,
+            }}
+          />
+          <p aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-6xl">⚽</p>
+
+          {feedback && phase === 'playing' && (
+            <p
+              key={feedback.id}
+              aria-live="polite"
+              className={`absolute left-0 right-0 top-4 text-center font-black text-2xl ${FEEDBACK_CLASS[feedback.grade]}`}
+            >
+              {FEEDBACK_LABEL[feedback.grade]}
+              {feedback.points > 0 ? <span className="text-base align-middle"> +{feedback.points}</span> : null}
+            </p>
+          )}
+
+          {phase === 'idle' && (
+            <div className="absolute inset-x-0 bottom-4 px-6 text-center">
+              <p className="font-black">Toque quando os anéis coincidirem</p>
+              <p className="text-xs text-zinc-400 mt-1">Perfeito no centro · 3 vidas · acelera a cada acerto</p>
+            </div>
+          )}
+
+          {phase === 'over' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-6 text-center bg-zinc-950/70">
+              <p className="font-black text-xl">Fim de jogo</p>
+              <p className="font-black text-4xl">{game.score.toLocaleString('pt-BR')} <span className="text-base text-zinc-400">pontos</span></p>
+              <p className="text-sm text-zinc-300">
+                Melhor combo {game.bestCombo} · {game.perfects} perfeitos · {game.goods} bons
+              </p>
+              {isNewRecord
+                ? <p className="font-black text-amber-300">🏆 Novo recorde!</p>
+                : <p className="text-xs text-zinc-400">Recorde: {record.toLocaleString('pt-BR')} pontos</p>}
+              {dailyJustClaimed && <p className="font-black text-emerald-300">✅ Desafio do dia concluído!</p>}
+            </div>
+          )}
+        </div>
+
+        {/* Botão principal perto do polegar */}
+        {phase === 'playing' ? (
+          <button
+            type="button"
+            onPointerDown={(e) => { e.preventDefault(); tap(); }}
+            onKeyDown={(e) => {
+              if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tap(); }
+            }}
+            className="min-h-[76px] w-full rounded-3xl bg-emerald-500 active:bg-emerald-400 text-emerald-950 font-black text-2xl cursor-pointer touch-manipulation select-none"
+          >
+            TOQUE! ⚽
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={startGame}
+            className="min-h-[76px] w-full rounded-3xl bg-emerald-500 active:bg-emerald-400 text-emerald-950 font-black text-2xl cursor-pointer touch-manipulation"
+          >
+            {phase === 'over' ? '↻ Jogar de novo' : '▶ Jogar'}
+          </button>
         )}
-        {started && !ready && !error && (
-          <p className="absolute inset-0 flex items-center justify-center font-bold text-zinc-300">
-            Carregando a roda…
+
+        {/* Desafio diário */}
+        <section aria-label="Desafio diário da altinha" className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <p className="font-black text-sm">🎯 Desafio do dia</p>
+            {dailyDone
+              ? <span className="text-xs font-black text-emerald-300 shrink-0">✅ Concluído</span>
+              : <span className="text-xs font-bold text-zinc-400 shrink-0">vale 1x hoje</span>}
+          </div>
+          {challenge && progress ? (
+            <>
+              <p className="text-sm text-zinc-200">{challenge.label}</p>
+              <div
+                className="h-2.5 rounded-full bg-white/10 overflow-hidden"
+                role="progressbar"
+                aria-valuenow={progress.current}
+                aria-valuemax={progress.target}
+                aria-label={`Progresso do desafio: ${progress.current} de ${progress.target}`}
+              >
+                <div
+                  className={`h-full transition-all ${dailyDone ? 'bg-emerald-400' : 'bg-amber-400'}`}
+                  style={{ width: `${progress.percent}%` }}
+                />
+              </div>
+              <p className="text-xs text-zinc-400">
+                {dailyDone
+                  ? 'Meta batida hoje — repetir não acumula, volta amanhã pra nova meta.'
+                  : `Progresso: ${progress.current.toLocaleString('pt-BR')} de ${progress.target.toLocaleString('pt-BR')} (${progress.percent}%)`}
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-zinc-400">Carregando a meta de hoje…</p>
+          )}
+          <a
+            href={shareUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[52px] w-full flex items-center justify-center rounded-2xl bg-emerald-500 text-emerald-950 font-black text-base"
+          >
+            Compartilhar no WhatsApp
+          </a>
+          <p className="text-[11px] text-zinc-500 text-center">
+            Abre o WhatsApp com o texto pronto — você escolhe pra quem mandar.
           </p>
-        )}
-        {error && (
-          <p className="absolute inset-0 flex items-center justify-center font-bold text-zinc-300 px-6 text-center">
-            Teu aparelho não abriu o 3D. O resto do jogo segue normal.
-          </p>
-        )}
+        </section>
       </div>
 
-      <div className="px-4 pt-3">
-        {(() => {
-          const now = new Date();
-          const key = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}`;
-          const target = altinhaDailyTarget(key, best);
-          const tier = altinhaTier(best);
-          const nextTier = altinhaNextTier(best);
-          return (
-            <div className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-xs font-bold">
-                <span>{dailyDone ? '✅ Meta do dia da roda cumprida' : `🎯 Meta do dia da roda: ${target} toques`}</span>
-                <span className="text-amber-300">{tier.label}{nextTier ? ` · próximo nível aos ${nextTier.min}` : ''}</span>
-              </div>
-              <div className="h-2 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={Math.min(juggles, target)} aria-valuemax={target}>
-                <div className="h-full bg-amber-400 transition-all" style={{ width: `${Math.min(100, (juggles / target) * 100)}%` }} />
-              </div>
+      {/* Roda 3D: extra opcional */}
+      <section aria-label="Roda 3D (extra opcional)" className="w-full max-w-xl mx-auto px-4 pt-6 pb-6 space-y-3">
+        <div className="flex items-end justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="font-black text-base leading-tight">Roda 3D <span className="text-zinc-400 font-bold text-xs">(extra opcional)</span></h2>
+            <p className="text-xs text-zinc-400">Animação com mocap — os toques contam sozinhos.</p>
+          </div>
+          {started && ready && (
+            <p className="text-right shrink-0">
+              <span className="font-black text-lg leading-tight">{juggles}</span>
+              <span className="block text-[11px] text-zinc-400">toques da roda</span>
+            </p>
+          )}
+        </div>
+
+        <div className="relative h-[46dvh] min-h-[300px] rounded-3xl overflow-hidden border border-white/10 bg-zinc-900">
+          <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block" aria-label="Cena 3D da altinha" />
+          {started === false && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
+              <p className="text-4xl" aria-hidden>⚽</p>
+              <p className="font-black">Qualidade Básico ativa</p>
+              <p className="text-sm text-zinc-400 max-w-sm">
+                Pra respeitar teu aparelho, a cena 3D (uns 5,9 MB) só baixa se você pedir.
+                O jogo de timing acima é leve e já roda no Básico.
+              </p>
               <button
                 type="button"
-                onClick={() => {
-                  const text = `⚽ A roda da Altinha 3D do Bola na Rede fez ${Math.max(juggles, best)} toques seguidos (animação com mocap). Vem ver: https://bolanarede.davirian.live/altinha-3d`;
-                  if (navigator.share) { void navigator.share({ text }).catch(() => undefined); }
-                  else { window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank'); }
-                }}
-                className="min-h-[44px] w-full rounded-xl bg-emerald-500 text-emerald-950 font-black text-sm cursor-pointer"
+                onClick={() => setStarted(true)}
+                className="min-h-[52px] px-6 rounded-2xl bg-emerald-500 text-emerald-950 font-black cursor-pointer"
               >
-                Compartilhar a roda
+                Carregar a roda 3D mesmo assim
               </button>
             </div>
-          );
-        })()}
-      </div>
+          )}
+          {started && !ready && !error && (
+            <p className="absolute inset-0 flex items-center justify-center font-bold text-zinc-300">
+              Carregando a roda…
+            </p>
+          )}
+          {error && (
+            <p className="absolute inset-0 flex items-center justify-center font-bold text-zinc-300 px-6 text-center">
+              Teu aparelho não abriu o 3D. O jogo de timing acima segue normal.
+            </p>
+          )}
+        </div>
 
-      <div className="px-4 pb-5 pt-3 space-y-3">
         <div className="grid grid-cols-3 gap-2">
           {ACTIONS.map((a) => (
             <button
               key={a.id}
               type="button"
               onClick={() => chooseAction(a.id)}
-              className={`min-h-[48px] rounded-2xl font-black text-[13px] cursor-pointer ${action === a.id ? 'bg-amber-400 text-zinc-950' : 'bg-white/10 text-white'}`}
+              className={`min-h-[48px] rounded-2xl font-black text-[13px] cursor-pointer px-1 ${action === a.id ? 'bg-amber-400 text-zinc-950' : 'bg-white/10 text-white'}`}
             >
               {a.label}
             </button>
@@ -243,7 +592,7 @@ export default function Altinha3DPage() {
             </button>
           ))}
         </div>
-      </div>
+      </section>
     </main>
   );
 }
