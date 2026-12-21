@@ -152,6 +152,7 @@ import {
   TRANSFER_PROBE_COOLDOWN_WEEKS,
   clubMinOverallForInterest,
 } from '@/engine/economyRules';
+import { resolvePreferredFoot } from '@/engine/vipStadium';
 import { rescissionQuote, negotiateWage, freeAgentBaseWage } from '@/engine/contractExit';
 import { CELEBRATIONS, customizationFromAvatar } from '@/engine/freestyle';
 import { decideSimulatedTransfer } from '@/engine/transferDecision';
@@ -1909,6 +1910,9 @@ export const useGameStore = create<GameStore>()(
         legendArchetype = 'neymar_joy'
       }) => {
         const state = get();
+        // Ambidestro é PRO: gate aqui, não só no botão (rebaixar depois
+        // de selecionar na tela não pode criar ambidestro grátis).
+        preferredFoot = resolvePreferredFoot(state.planTier, preferredFoot);
         // Trava de faixa na porta da store: campo da tela sem clamp (ex.:
         // camisa 1099 digitada) não pode virar dado da carreira.
         age = Math.max(14, Math.min(45, Math.round(age) || 17));

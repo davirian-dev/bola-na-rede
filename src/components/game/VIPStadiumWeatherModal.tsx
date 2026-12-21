@@ -277,7 +277,7 @@ export function VIPStadiumWeatherModal({
             className="px-6 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs transition-all shadow-lg cursor-pointer flex items-center gap-1.5"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            {isPro ? 'Aplicar ao Meu Estádio' : 'Salvar no Modo Teste'}
+            {isPro ? 'Aplicar ao Meu Estádio' : 'Ver planos PRO'}
           </button>
         </div>
       </div>

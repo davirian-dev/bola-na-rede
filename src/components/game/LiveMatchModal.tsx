@@ -30,6 +30,7 @@ import {
   userAttackShare,
 } from '@/engine/liveMatchRules';
 import { ClubBadge } from '@/components/game/ClubBadge';
+import { resolveVipStadium } from '@/engine/vipStadium';
 import { dampFactor, FrameClock } from '@/lib/frameClock';
 import { NSSPenaltyMinigame } from '@/components/game/NSSPenaltyMinigame';
 import { NSSFreeKickMinigame } from '@/components/game/NSSFreeKickMinigame';
@@ -777,14 +778,49 @@ export function LiveMatchModal({
       const w = canvas.width || 320;
       const h = canvas.height || 150;
 
-      // Fundo do Gramado
-      ctx.fillStyle = '#064e3b';
+      // Gramado/clima VIP: escolha salva só vale com PRO (gate no consumo).
+      const vipState = useGameStore.getState();
+      const vip = resolveVipStadium(vipState.planTier, vipState.customPitchPattern, vipState.customWeather);
+      ctx.fillStyle = vip.base;
       ctx.fillRect(0, 0, w, h);
-
-      // Faixas de grama cortada realista
-      ctx.fillStyle = '#047857';
-      for (let x = 0; x < w; x += 30) {
-        if ((x / 30) % 2 === 0) ctx.fillRect(x, 0, 15, h);
+      ctx.fillStyle = vip.stripe;
+      if (vip.pattern === 'checkered') {
+        for (let x = 0; x < w; x += 30) for (let y = 0; y < h; y += 30) {
+          if (((x + y) / 30) % 2 === 0) ctx.fillRect(x, y, 30, 30);
+        }
+      } else if (vip.pattern === 'circles') {
+        for (let r = 18; r < w; r += 36) {
+          ctx.beginPath(); ctx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+          ctx.strokeStyle = vip.stripe; ctx.lineWidth = 10; ctx.stroke();
+        }
+      } else {
+        for (let x = 0; x < w; x += 30) {
+          if ((x / 30) % 2 === 0) ctx.fillRect(x, 0, 15, h);
+        }
+        if (vip.pattern === 'varzea') {
+          ctx.fillStyle = 'rgba(120,72,20,0.55)';
+          for (let i = 0; i < 14; i++) {
+            const px = ((i * 67) % w), py = ((i * 41) % h);
+            ctx.beginPath(); ctx.ellipse(px, py, 16, 7, i, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        if (vip.pattern === 'futuristic') {
+          ctx.strokeStyle = 'rgba(52,255,170,0.5)'; ctx.lineWidth = 1;
+          for (let x = 0; x < w; x += 30) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+        }
+      }
+      // Clima VIP sobre o gramado (chuva/neve/vento animados pelo tick).
+      if (vip.weather !== 'sunny') {
+        ctx.strokeStyle = vip.weather === 'rainy' ? 'rgba(147,197,253,0.7)' : 'rgba(255,255,255,0.75)';
+        ctx.fillStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i < 46; i++) {
+          const speed = vip.weather === 'windy' ? 3.2 : 1.6;
+          const px = ((i * 53 + tick * speed * (vip.weather === 'windy' ? 2 : 0.6)) % (w + 20)) - 10;
+          const py = ((i * 37 + tick * speed) % (h + 12)) - 6;
+          if (vip.weather === 'snowy') { ctx.beginPath(); ctx.arc(px, py, 1.6, 0, Math.PI * 2); ctx.fill(); }
+          else { ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px - (vip.weather === 'windy' ? 12 : 3), py + (vip.weather === 'windy' ? 1 : 7)); ctx.stroke(); }
+        }
       }
 
       // Linhas brancas do gramado

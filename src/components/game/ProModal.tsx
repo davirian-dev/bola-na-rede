@@ -57,13 +57,13 @@ const PRO_FEATURES = [
   },
   {
     icon: <Flame className="w-4 h-4 text-rose-400" />,
-    title: 'Eventos Exclusivos Fora de Campo',
-    desc: 'Propostas milionárias, entrevistas coletivas e contratos de patrocínio de elite.',
+    title: 'Gramado & Clima VIP',
+    desc: 'Padrão do gramado (xadrez europeu, várzea, neon) e clima da partida (chuva, neve, vento) no radar ao vivo.',
   },
   {
     icon: <Star className="w-4 h-4 text-emerald-400" />,
-    title: '100% Sem Anúncios',
-    desc: 'Experiência imersiva, limpa e com renderização instantânea.',
+    title: 'Selo VIP no Perfil',
+    desc: 'Coroa VIP no teu perfil e no ranking da comunidade.',
   },
 ];
 
@@ -71,8 +71,6 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
   useModalDismiss(isOpen, onClose);
   const planTier = useGameStore((s) => s.planTier);
   const setPlanTier = useGameStore((s) => s.setPlanTier);
-  const syncWithSupabase = useGameStore((s) => s.syncWithSupabase);
-  const isGuest = useGameStore((s) => s.isGuest);
 
   const [billingCycle, setBillingCycle] = useState<'lifetime' | 'monthly'>('lifetime');
   const [isUpgrading, setIsUpgrading] = useState(false);
@@ -110,13 +108,12 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
   const handleCancelPro = async () => {
     try {
       setIsUpgrading(true);
+      // Só local: sincronizar aqui restauraria o PRO da conta na hora
+      // e o botão pareceria quebrado. Restauração é ao entrar/sincronizar.
       setPlanTier('free');
-      if (!isGuest) {
-        await syncWithSupabase();
-      }
       setIsUpgrading(false);
       setShowCancelConfirm(false);
-      setSuccessMessage('Modo PRO cancelado. Você voltou para o plano Free.');
+      setSuccessMessage('PRO desativado neste aparelho. Conta com PRO ativo restaura ao entrar/sincronizar.');
       setTimeout(() => {
         setSuccessMessage(null);
         onClose();
@@ -173,7 +170,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
               </span>
             </div>
             <p className="text-[11px] text-zinc-300 leading-snug">
-              Todos os benefícios da Europa, Seleção Brasileira, Hall da Fama e saves ilimitados estão liberados na sua conta.
+              Benefícios liberados: começar em qualquer clube/divisão, ambidestro, gramado & clima VIP e selo VIP. Carreiras seguem nos 3 slots deste aparelho, com backup exportável.
             </p>
 
             <div className="pt-1 flex items-center justify-center gap-2">
@@ -183,7 +180,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
                 className="py-1.5 px-3 rounded-xl bg-zinc-900 hover:bg-rose-950/60 border border-zinc-700 hover:border-rose-500/60 text-zinc-400 hover:text-rose-300 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>Cancelar / Desativar PRO</span>
+                <span>Desativar PRO neste aparelho</span>
               </button>
             </div>
           </div>
@@ -194,10 +191,10 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
           <div className="p-4 rounded-2xl bg-rose-500/15 border-2 border-rose-500/40 text-center mb-4 space-y-3 animate-in zoom-in-95 duration-150">
             <AlertTriangle className="w-6 h-6 text-rose-400 mx-auto" />
             <h4 className="text-xs font-black uppercase tracking-wider text-rose-300">
-              Deseja cancelar o Modo PRO?
+              Desativar o PRO neste aparelho?
             </h4>
             <p className="text-[11px] text-zinc-300 leading-snug">
-              Você voltará para o plano gratuito (Free). É possível reativar o PRO a qualquer momento usando sua chave Pix.
+              Isso desativa o PRO só neste aparelho. Se tua conta tem PRO ativo, ele volta ao sincronizar/entrar de novo. Pra cancelar assinatura ou reativar, chama no WhatsApp com o comprovante.
             </p>
             <div className="flex items-center justify-center gap-2 pt-1">
               <button
