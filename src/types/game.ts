@@ -565,6 +565,12 @@ export interface PlayerCareerProfile {
   careerInjuries?: number;       // Lesões acumuladas na carreira (pesa na aposentadoria)
   retired?: boolean;             // Aposentado na virada de temporada: carreira encerrada
   retiredAge?: number;           // Idade em que pendurou as chuteiras
+  /** Dinastia: filho que assumiu após aposentadoria do pai (save antigo: ausente). */
+  dynasty?: {
+    generation: number; surname: string; parentName: string;
+    parentGoals: number; parentMatches: number; parentTrophies: number;
+    ancestors: { name: string; goals: number; matches: number; trophies: number }[];
+  };
   titles?: Record<string, number>; // Contagem de títulos conquistados por ID de troféu
   secondaryPositions?: Position[]; // Posições secundárias já dominadas (sem penalidade)
   positionAdaptability?: Partial<Record<Position, number>>; // 0 a 100% de adaptação em posições em treino

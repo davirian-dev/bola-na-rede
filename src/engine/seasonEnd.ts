@@ -20,6 +20,7 @@ import { emptyPositionStats } from './positionPacks';
 import { retirementFarewell, shouldRetireAfterSeason } from './freestyle';
 import { clubWageCap, renegotiateWage } from './economyRules';
 import { applyVacationToPlayer } from './seasonPhases';
+import { dynastyShadowHeadline } from './heirLegacy';
 
 export interface SeasonSummaryResult {
   nextState: Partial<GameState>;
@@ -502,7 +503,7 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       };
       retirementNews = {
         headline: farewell.title,
-        body: `${farewell.text} ${farewell.nextChapter} Comece uma nova carreira para seguir jogando.`,
+        body: `${farewell.text} ${farewell.nextChapter} No painel, escolha: virar técnico, o filho assume como jogador ou nova carreira.`,
       };
     }
 
@@ -633,6 +634,20 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       category: 'destaque' as const,
       headline: retirementNews.headline,
       body: retirementNews.body,
+    });
+  }
+
+  // Sombra do pai: a cada virada, a imprensa compara o herdeiro ao pai.
+  if (updatedPlayerProfile?.dynasty && !updatedPlayerProfile.retired) {
+    const d = updatedPlayerProfile.dynasty;
+    const shadow = dynastyShadowHeadline(
+      updatedPlayerProfile.name, d.parentName,
+      updatedPlayerProfile.careerStats?.goals ?? 0, d.parentGoals,
+    );
+    if (shadow) awardsNews.push({
+      id: `news-dynasty-${currentYear}-${Date.now() + 5}`,
+      week: 1, seasonYear: nextYear, category: 'destaque' as const,
+      headline: shadow.headline, body: shadow.body,
     });
   }
 

@@ -22,6 +22,7 @@ const GENE_ATTRS: (keyof PlayerAttributes)[] = [
 export function buildHeirInheritance(
   parent: Pick<PlayerCareerProfile, 'name' | 'overall' | 'potential' | 'bankBalance' | 'reputation' | 'attributes' | 'family'>,
   trophiesCount: number,
+  rng: () => number = Math.random,
 ): HeirInheritance {
   const parts = parent.name.trim().split(/\s+/);
   const surname = parts.length > 1 ? parts[parts.length - 1] : parts[0];
@@ -35,8 +36,13 @@ export function buildHeirInheritance(
   top.forEach(({ k, v }, i) => {
     attributeBoosts[k] = Math.max(2, Math.min(7, Math.round((v - 60) / 6) + (3 - i)));
   });
-  const potential = Math.max(72, Math.min(97,
-    Math.round(parent.potential * 0.55 + parent.overall * 0.45) + Math.min(4, trophiesCount)));
+  // Regressão à média + variação genética (-6..+6): filho de craque pode
+  // não vingar e filho de jogador comum pode surpreender. Sem piso inflado,
+  // senão a dinastia vira fábrica infinita de craque.
+  const base = parent.potential * 0.45 + parent.overall * 0.35 + 68 * 0.2;
+  const variation = Math.round((rng() * 2 - 1) * 6);
+  const potential = Math.max(62, Math.min(97,
+    Math.round(base) + Math.min(3, trophiesCount) + variation));
   return {
     suggestedName: child?.name || `Filho ${surname}`,
     surname,
@@ -73,4 +79,29 @@ export function legacyManagerOffers(
   if (home) offers.push({ clubId: home.id, clubName: home.name, division: home.division, reason: 'Sua casa: a torcida pediu você no banco' });
   others.forEach((c) => offers.push({ clubId: c.id, clubName: c.name, division: c.division, reason: `Legado de ${trophiesCount} título(s) e reputação ${parent.reputation}` }));
   return offers;
+}
+
+/** Manchetes da sombra do pai: comparações ao longo da carreira do filho. */
+export function dynastyShadowHeadline(
+  childName: string, parentName: string, childGoals: number, parentGoals: number,
+): { headline: string; body: string } | null {
+  if (parentGoals <= 0) return null;
+  const ratio = childGoals / parentGoals;
+  if (childGoals >= parentGoals) return {
+    headline: `${childName} supera o pai: ${childGoals} gols contra ${parentGoals} de ${parentName}!`,
+    body: 'A sombra virou luz própria. A dinastia tem um novo maior nome.',
+  };
+  if (ratio >= 0.75) return {
+    headline: `Na cola do pai: ${childName} já tem ${childGoals} dos ${parentGoals} gols de ${parentName}`,
+    body: 'A comparação que perseguia o garoto agora trabalha a favor dele.',
+  };
+  if (ratio >= 0.4) return {
+    headline: `Sombra do pai: ${childName} chega a ${childGoals} gols, caminho de ${parentName} ainda longe`,
+    body: `O pai fez ${parentGoals}. A torcida cobra, o sobrenome pesa.`,
+  };
+  if (childGoals >= 10) return {
+    headline: `${childName} marca o 10º gol e ouve o coro: "o pai faria mais"`,
+    body: `Comparado a ${parentName} (${parentGoals} gols) desde a base, o herdeiro segue provando.`,
+  };
+  return null;
 }

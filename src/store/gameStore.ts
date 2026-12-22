@@ -2338,7 +2338,8 @@ export const useGameStore = create<GameStore>()(
         const club = state.clubs[parent.clubId];
         if (!club) return { success: false, message: 'Clube não encontrado.' };
         const heir = buildHeirInheritance(parent, state.trophies.length);
-        const name = (childName || '').trim() || heir.suggestedName;
+        const rawName = (childName || '').trim() || heir.suggestedName;
+        const name = rawName.includes(' ') ? rawName : `${rawName} ${heir.surname}`;
         const attrs = { ...parent.attributes };
         // Filho nasce jovem: base 16 anos + genes nos atributos fortes do pai.
         (Object.keys(attrs) as (keyof typeof attrs)[]).forEach((k) => {
@@ -2374,6 +2375,19 @@ export const useGameStore = create<GameStore>()(
           sponsors: [], staff: {},
           isInjured: false, injuryWeeks: 0, careerInjuries: 0,
           retired: false, retiredAge: undefined,
+          dynasty: {
+            generation: (state.generation || 1) + 1,
+            surname: heir.surname,
+            parentName: parent.name,
+            parentGoals: parent.careerStats?.goals ?? 0,
+            parentMatches: parent.careerStats?.matchesPlayed ?? 0,
+            parentTrophies: state.trophies.length,
+            ancestors: [
+              ...(parent.dynasty?.ancestors ?? []),
+              { name: parent.name, goals: parent.careerStats?.goals ?? 0,
+                matches: parent.careerStats?.matchesPlayed ?? 0, trophies: state.trophies.length },
+            ],
+          },
           squadStatus: 'reserve', starterContention: 50,
           careerRecords: { hatTricks: 0, derbyPlayed: 0, derbyWins: 0, invincibleStreak: 0, bestInvincibleStreak: 0, promotedToSenior: false },
           nationalTeam: { status: 'none', caps: 0, goals: 0, assists: 0, trophies: [] },

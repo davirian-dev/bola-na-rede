@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildHeirInheritance, legacyManagerOffers } from '@/engine/heirLegacy';
+import { buildHeirInheritance, dynastyShadowHeadline, legacyManagerOffers } from '@/engine/heirLegacy';
 import { fairWeeklyWage, renegotiateWage, weeklyLivingCost } from '@/engine/economyRules';
 import { progressPlayerAttributes } from '@/engine/progression';
 import { resolveMoment } from '@/engine/momentPhysics';
@@ -81,5 +81,34 @@ describe('arena: atributo importa', () => {
   };
   it('85 converte bem mais que 55 contra goleiro 90', () => {
     expect(rate(85)).toBeGreaterThan(rate(55) + 0.12);
+  });
+});
+
+describe('dinastia equilibrada', () => {
+  const weak = { ...parent, overall: 62, potential: 66, reputation: 30 } as unknown as PlayerCareerProfile;
+  it('potencial varia com genética e filho de comum não nasce craque garantido', () => {
+    const low = buildHeirInheritance(parent, 3, () => 0).potential;
+    const high = buildHeirInheritance(parent, 3, () => 0.999).potential;
+    expect(high - low).toBeGreaterThanOrEqual(10);
+    expect(buildHeirInheritance(weak, 0, () => 0.5).potential).toBeLessThan(72);
+  });
+  it('10 gerações não inflam: média do potencial fica estável', () => {
+    let seed = 42; const rng = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    let pot = 88; const means: number[] = [];
+    for (let gen = 0; gen < 10; gen++) {
+      let sum = 0;
+      for (let i = 0; i < 200; i++) {
+        const h = buildHeirInheritance({ ...parent, potential: pot, overall: pot - 6 } as unknown as PlayerCareerProfile, 2, rng);
+        sum += h.potential;
+      }
+      pot = sum / 200; means.push(pot);
+    }
+    expect(means[9]).toBeLessThan(90);
+    expect(means[9]).toBeGreaterThan(68);
+  });
+  it('sombra do pai vira manchete por faixa e superação', () => {
+    expect(dynastyShadowHeadline('Filho Rian', 'Davi Rian', 5, 100)).toBeNull();
+    expect(dynastyShadowHeadline('Filho Rian', 'Davi Rian', 50, 100)?.headline).toContain('Sombra do pai');
+    expect(dynastyShadowHeadline('Filho Rian', 'Davi Rian', 101, 100)?.headline).toContain('supera o pai');
   });
 });

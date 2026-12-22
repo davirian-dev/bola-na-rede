@@ -40,6 +40,14 @@ export function RetirementLegacy() {
           {cs?.assists ?? 0} assistências, {trophies.length} título(s) e {formatCurrency(profile.bankBalance)} no banco.
           Como a dinastia continua?
         </p>
+        {profile.dynasty && (
+          <p className="text-xs text-amber-300/90 mt-1">
+            Legado acumulado da família {profile.dynasty.surname}:{' '}
+            {profile.dynasty.ancestors.reduce((a, x) => a + x.goals, 0) + (cs?.goals ?? 0)} gols em{' '}
+            {profile.dynasty.ancestors.length + 1} geração(ões)
+            {profile.dynasty.ancestors.map((a) => ` • ${a.name}: ${a.goals} gols`).join('')}
+          </p>
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-3">
