@@ -7,6 +7,7 @@
 
 import { z } from 'zod';
 import LZString from 'lz-string';
+import { normalizeOusadia } from '@/engine/ousadia';
 
 /** Chave do localStorage onde o zustand/persist grava a carreira. */
 export const SAVE_STORAGE_KEY = 'bola-na-rede-storage';
@@ -184,6 +185,9 @@ export function migratePersistedState(persistedState: unknown, version: number):
         promotedToSenior: profile.isYouthTeam === false,
       };
     }
+    // Ousadia/Gamebreaker: save antigo sem o campo fica intacto (a leitura
+    // normaliza pra 0); valor presente corrompido/fora da faixa saneia.
+    if (profile.ousadiaBar !== undefined) profile.ousadiaBar = normalizeOusadia(profile.ousadiaBar);
     // Freestyle: só saneia se presente (save antigo intacto).
     if (profile.freestyle !== undefined) {
       if (isPlainRecord(profile.freestyle)) {

@@ -42,6 +42,20 @@ import {
   type SwipePoint,
   type SwipeResult,
 } from '@/engine/momentPhysics';
+import {
+  DRIBBLE_GESTURES,
+  addOusadia,
+  canGamebreaker,
+  classifyDribbleSwipe,
+  defenderLean,
+  evaluateDribble,
+  normalizeOusadia,
+  ousadiaGainForMoment,
+  ousadiaReplayAction,
+  resolveGamebreaker,
+  type DribbleGesture,
+  type DribbleResult,
+} from '@/engine/ousadia';
 
 export type MomentPlayMode = 'moment' | 'continuity' | 'swipe';
 
@@ -53,6 +67,12 @@ export interface MomentPlayResult {
   ratingBonus: number;
   label: string;
   playMode: MomentPlayMode;
+  /** Barra Ousadia depois do lance (0–100). */
+  ousadiaBar?: number;
+  /** Lance executado como Gamebreaker (barra cheia consumida). */
+  gamebreaker?: boolean;
+  /** Desfecho do drible pré-lance, se houve. */
+  dribbleOutcome?: DribbleResult['outcome'];
 }
 
 interface MomentPlayMinigameProps {
@@ -221,12 +241,15 @@ export function MomentPlayMinigame({
   const playerPosition = useGameStore((s) => s.playerProfile?.position);
   const preferredFoot = useGameStore((s) => s.playerProfile?.preferredFoot);
   const recordMomentRecord = useGameStore((s) => s.recordMomentRecord);
+  const storedOusadia = useGameStore((s) => s.playerProfile?.ousadiaBar);
+  const setOusadiaBar = useGameStore((s) => s.setOusadiaBar);
   // Lances do pacote da posição vêm primeiro, marcados com ★.
   const recommendedMoments = playerPosition ? packFor(playerPosition).momentTypeIds : [];
   const orderedTypes = <T extends { id: string }>(types: T[]): T[] =>
     [...types].sort((a, b) => Number(recommendedMoments.includes(b.id)) - Number(recommendedMoments.includes(a.id)));
   const setGraphicsQuality = useGameStore((s) => s.setGraphicsQuality);
   const chibiPack = useChibiPack('goal'); // cobrador encara o gol: pacote de costas
+  const chibiReplayPack = useChibiPack('camera'); // corte do drible/Gamebreaker (extras Mixamo no Alto/Ultra)
 
   const [playMode, setPlayMode] = useState<MomentPlayMode>(initialPlayMode);
   const [typeId, setTypeId] = useState<MomentTypeId>('colocado');
@@ -242,10 +265,16 @@ export function MomentPlayMinigame({
   const [combo, setCombo] = useState(0);
   const [points, setPoints] = useState(0);
   const [timeLeft, setTimeLeft] = useState(stageTimeLimit(0));
+  const [ousadia, setOusadia] = useState(() => normalizeOusadia(storedOusadia));
+  const [dribble, setDribble] = useState<DribbleResult | null>(null);
+  const [dribbleArmed, setDribbleArmed] = useState(false);
+  const [gamebreakerUsed, setGamebreakerUsed] = useState(false);
   const [effectivePreset, setEffectivePreset] = useState<GraphicsQualityPreset>(() =>
     typeof window === 'undefined' ? 'equilibrado' : resolveQuality(graphicsQuality, { deviceMemory: (navigator as Navigator & { deviceMemory?: number }).deviceMemory, hardwareConcurrency: navigator.hardwareConcurrency, devicePixelRatio: window.devicePixelRatio }).id,
   );
 
+  const dribbleAttemptKey = playMode === 'continuity' ? stage : mode === 'training' ? attempt : 0;
+  const lean = defenderLean(seed, dribbleAttemptKey);
   const sequence = useMemo(() => continuitySequence(seed), [seed]);
   const swipe = useMemo(() => swipeLayout(seed), [seed]);
   const activeTypeId: MomentTypeId = playMode === 'continuity' ? sequence[Math.min(stage, sequence.length - 1)] : typeId;
@@ -262,7 +291,25 @@ export function MomentPlayMinigame({
     swipeActive: false,
     stageDeadline: 0,
     reported: false,
+    ousadia: normalizeOusadia(storedOusadia),
+    replayKind: null as DribbleGesture | 'gamebreaker' | null,
+    replayUntil: 0,
+    lean: 'esquerda' as 'esquerda' | 'direita',
+    showDefender: false,
   });
+  // Anti-farm: no treino a barra é local da sessão (pratica drible e
+  // Gamebreaker sem encher/gastar a barra que vale na partida).
+  const updateOusadia = useCallback((next: number) => {
+    const value = normalizeOusadia(next);
+    stateRef.current.ousadia = value;
+    setOusadia(value);
+    if (mode === 'match_clutch') setOusadiaBar(value);
+    return value;
+  }, [mode, setOusadiaBar]);
+  useEffect(() => {
+    stateRef.current.lean = lean;
+    stateRef.current.showDefender = playMode !== 'swipe';
+  }, [lean, playMode]);
   useEffect(() => {
     stateRef.current.aimX = aimX;
     stateRef.current.aimY = aimY;
@@ -306,6 +353,9 @@ export function MomentPlayMinigame({
           ratingBonus: scored ? 0.5 : stagesDone >= 2 ? 0.25 : 0,
           label,
           playMode: 'continuity',
+          ousadiaBar: stateRef.current.ousadia,
+          gamebreaker: gamebreakerUsed,
+          dribbleOutcome: dribble?.outcome,
         });
       } else {
         stateRef.current.result = null;
@@ -319,18 +369,42 @@ export function MomentPlayMinigame({
           ratingBonus: scored ? 0.5 : stagesDone >= 2 ? 0.25 : 0,
           label,
           playMode: 'continuity',
+          ousadiaBar: stateRef.current.ousadia,
+          gamebreaker: gamebreakerUsed,
+          dribbleOutcome: dribble?.outcome,
         };
       }
   };
-  const execute = (pressureFactor = 1) => {
+  const doDribble = (gesture: DribbleGesture) => {
+      if (stateRef.current.phase !== 'idle' || playMode === 'swipe' || dribble) return;
+      const result = evaluateDribble({
+        gesture,
+        seed,
+        attempt: dribbleAttemptKey,
+        dribbling: attributes.dribbling ?? attributes.overall ?? 72,
+        opponentOverall,
+      });
+      setDribble(result);
+      setDribbleArmed(false);
+      const bar = updateOusadia(addOusadia(stateRef.current.ousadia, result.ousadiaDelta));
+      stateRef.current.replayKind = gesture;
+      stateRef.current.replayUntil = performance.now() + (reducedMotion ? 350 : 1100);
+      setFeedback(`${result.label} Ousadia ${bar}/100${canGamebreaker(bar) && def.kind === 'shot' ? ' — GAMEBREAKER pronto!' : ''} Agora mira e executa.`);
+      if (result.outcome === 'limpo') { sound.playCheer(); haptic(HAPTIC.tap); }
+      else if (result.outcome === 'desarmado') { sound.playWhistle(); haptic(HAPTIC.miss); }
+      else haptic(HAPTIC.tap);
+  };
+
+  const execute = (pressureFactor = 1, useGamebreaker = false) => {
       if (stateRef.current.phase !== 'idle' || playMode === 'swipe') return;
+      if (useGamebreaker && (def.kind !== 'shot' || !canGamebreaker(stateRef.current.ousadia))) return;
       const attemptSeed =
         playMode === 'continuity'
           ? deriveSeed(seed, stage)
           : mode === 'training'
             ? `${seed}-treino-${attempt}`
             : seed;
-      const result = resolveMoment({
+      const momentInput = {
         typeId: activeTypeId,
         seed: attemptSeed,
         aimX: stateRef.current.aimX,
@@ -338,11 +412,22 @@ export function MomentPlayMinigame({
         power,
         attribute,
         opponentOverall,
-        combo: playMode === 'continuity' ? combo : 0,
-        pressureFactor,
+        combo: (playMode === 'continuity' ? combo : 0) + (dribble?.comboBonus ?? 0),
+        pressureFactor: Math.max(pressureFactor, dribble?.pressureFactor ?? 1),
         preferredFoot,
         gestureSpin: gestureSpinFromPath(stateRef.current.gesturePath),
-      });
+      };
+      const gb = useGamebreaker
+        ? resolveGamebreaker({ ...momentInput, ousadiaBar: stateRef.current.ousadia })
+        : null;
+      if (useGamebreaker && !gb) return;
+      const result = gb ? gb.result : resolveMoment(momentInput);
+      if (gb) {
+        updateOusadia(gb.ousadiaAfter);
+        setGamebreakerUsed(true);
+        stateRef.current.replayKind = 'gamebreaker';
+        stateRef.current.replayUntil = performance.now() + (reducedMotion ? 350 : 1100);
+      }
       stateRef.current.result = result;
       stateRef.current.phase = 'animating';
       stateRef.current.animStart = performance.now();
@@ -379,12 +464,15 @@ export function MomentPlayMinigame({
           impactY: result.impact.y,
           chain: playMode === 'continuity' ? combo + (result.success ? 1 : 0) : undefined,
         });
+        const barAfter = updateOusadia(addOusadia(stateRef.current.ousadia, ousadiaGainForMoment(result)));
         if (playMode === 'continuity') {
           const gained = result.success ? Math.round(result.points * comboMultiplier(combo)) : 0;
           const total = points + gained;
           if (result.success && stage < sequence.length - 1) {
             setPoints(total);
             setCombo(combo + 1);
+            setDribble(null);
+            setGamebreakerUsed(false);
             setStage(stage + 1);
             setTimeLeft(stageTimeLimit(stage + 1));
             stateRef.current.stageDeadline = performance.now() + stageTimeLimit(stage + 1) * 1000;
@@ -408,6 +496,9 @@ export function MomentPlayMinigame({
           ratingBonus: result.ratingBonus,
           label: result.label,
           playMode,
+          ousadiaBar: barAfter,
+          gamebreaker: gamebreakerUsed,
+          dribbleOutcome: dribble?.outcome,
         };
         if (mode === 'training') reportResult(playResult);
         else pendingMatchResult.current = playResult;
@@ -460,6 +551,10 @@ export function MomentPlayMinigame({
       setTimeLeft(stageTimeLimit(0));
       setLastResult(null);
       setSwipeResult(null);
+      setDribble(null);
+      setDribbleArmed(false);
+      setGamebreakerUsed(false);
+      stateRef.current.replayKind = null;
       stateRef.current.result = null;
       stateRef.current.swipePath = [];
       stateRef.current.phase = 'idle';
@@ -738,6 +833,20 @@ export function MomentPlayMinigame({
       ctx.beginPath();
       ctx.arc(bp.sx, bp.sy, Math.max(2, 4 * bp.scale), 0, Math.PI * 2);
       ctx.fill();
+      // Marcador do drible: pende visivelmente pra um lado — cortar contra
+      // a inclinação é a leitura certa do gesto Ousadia.
+      if (st.showDefender && st.phase === 'idle') {
+        const leanDir = st.lean === 'esquerda' ? -1 : 1;
+        ctx.save();
+        ctx.translate(W / 2 + 52 + leanDir * 10, 372);
+        ctx.rotate(leanDir * 0.16);
+        ctx.translate(-(W / 2 + 52 + leanDir * 10), -372);
+        drawAnimatedPlayer(ctx, W / 2 + 52 + leanDir * 10, 372, {
+          kit: awayColor, kitAlt: '#ffffff', initials: 'ZAG', scale: 0.98,
+          phase: t * 6, pose: 'idle', detail: preset.detail, shadow: preset.shadows, seedNum: 9,
+        });
+        ctx.restore();
+      }
       // Cobrador animado (pose pelo tipo: bicicleta/cabeceio/chute)
       const pose =
         activeTypeId === 'bicicleta' && st.phase !== 'idle'
@@ -747,23 +856,57 @@ export function MomentPlayMinigame({
             : st.phase === 'animating'
               ? 'kick'
               : 'idle';
+      const replayActive = st.replayKind !== null && now < st.replayUntil;
       const chibiState = st.phase === 'result' && st.result?.outcome === 'goal'
         ? { celebrating: true }
         : st.phase === 'animating'
           ? (isShot ? { shooting: true } : { tricking: true })
-          : null;
+          : replayActive
+            ? { tricking: true }
+            : null;
       const shooterChibi = chibiPack ? drawChibiSprite(ctx, chibiPack, {
         x: W / 2 - 62, y: 394, height: 218, facing: 'goal',
         ...(chibiState ? chibiFrame(now, chibiState, 1.2) : { action: 'respiracao' as const, index: Math.floor(now / 200) % 8 }),
       }) : false;
       if (!shooterChibi) drawAnimatedPlayer(ctx, W / 2 - 34, 366, {
         kit: homeColor, kitAlt: '#ffffff', initials: playerInitials, scale: 1.05, facing: 'goal',
-        phase: t * 9, pose, detail: preset.detail, shadow: preset.shadows, seedNum: initialsHash(playerInitials),
+        phase: t * 9, pose: replayActive ? 'run' : pose, detail: preset.detail, shadow: preset.shadows, seedNum: initialsHash(playerInitials),
       });
+      // Corte/replay do gesto: sprite de frente reaproveitado ('akka'/
+      // 'bicicleta' extras Mixamo no Alto/Ultra, 'truque' autoral no resto;
+      // Básico desenha em código). Sem asset novo, sem download no Básico.
+      if (replayActive && st.replayKind) {
+        const rx = W - 118;
+        const ry = 8;
+        ctx.save();
+        ctx.fillStyle = 'rgba(9,9,11,0.82)';
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(rx, ry, 110, 118, 12);
+        ctx.fill();
+        ctx.stroke();
+        ctx.clip();
+        const replayDrawn = chibiReplayPack ? drawChibiSprite(ctx, chibiReplayPack, {
+          x: rx + 55, y: ry + 112, height: 150, facing: 'camera',
+          action: ousadiaReplayAction(st.replayKind),
+          index: Math.floor(now / 110) % 8,
+        }) : false;
+        if (!replayDrawn) drawAnimatedPlayer(ctx, rx + 55, ry + 104, {
+          kit: homeColor, kitAlt: '#ffffff', initials: playerInitials, scale: 0.95,
+          phase: t * 11, pose: st.replayKind === 'gamebreaker' || st.replayKind === 'chapeu' ? 'bicycle' : 'run',
+          detail: preset.detail, shadow: false, seedNum: initialsHash(playerInitials),
+        });
+        ctx.restore();
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = '900 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.replayKind === 'gamebreaker' ? 'GAMEBREAKER' : 'OUSADIA', rx + 55, ry + 132);
+      }
     };
     raf = requestAnimationFrame(draw);
     return () => { cancelAnimationFrame(raf); ro?.disconnect(); };
-  }, [activeTypeId, def, effectivePreset, graphicsQuality, homeColor, awayColor, playMode, playerInitials, reducedMotion, swipe, chibiPack]);
+  }, [activeTypeId, def, effectivePreset, graphicsQuality, homeColor, awayColor, playMode, playerInitials, reducedMotion, swipe, chibiPack, chibiReplayPack]);
 
   // -------------------------------------------------------------------------
   // Gestos
@@ -819,7 +962,19 @@ export function MomentPlayMinigame({
   const onPointerUp = (e: React.PointerEvent) => {
     if (phase !== 'idle' || dragRef.current?.id !== e.pointerId) return;
     const moved = dragRef.current.moved;
+    const startX = dragRef.current.x;
+    const startY = dragRef.current.y;
     dragRef.current = null;
+    // Drible armado: o swipe vira gesto (esq/dir/chapéu), não mira nem chute.
+    if (dribbleArmed && playMode !== 'swipe') {
+      const gesture = classifyDribbleSwipe(e.clientX - startX, e.clientY - startY);
+      if (!gesture) {
+        setFeedback('Gesto não reconhecido: deslize firme pra esquerda, direita ou pra cima (chapéu) — ou use os botões de drible.');
+        return;
+      }
+      doDribble(gesture);
+      return;
+    }
     if (playMode === 'swipe') {
       if (!stateRef.current.swipeActive) return;
       stateRef.current.swipeActive = false;
@@ -843,6 +998,11 @@ export function MomentPlayMinigame({
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (phase !== 'idle') return;
+    if (dribbleArmed && playMode !== 'swipe') {
+      if (e.key === 'ArrowLeft') { doDribble('esquerda'); e.preventDefault(); return; }
+      if (e.key === 'ArrowRight') { doDribble('direita'); e.preventDefault(); return; }
+      if (e.key === 'ArrowUp') { doDribble('chapeu'); e.preventDefault(); return; }
+    }
     if (e.key === 'ArrowLeft') { setAimX((v) => Math.max(-1, v - 0.15)); e.preventDefault(); }
     if (e.key === 'ArrowRight') { setAimX((v) => Math.min(1, v + 0.15)); e.preventDefault(); }
     if (e.key === 'ArrowUp') { setAimY((v) => Math.min(1, v + 0.12)); e.preventDefault(); }
@@ -925,6 +1085,30 @@ export function MomentPlayMinigame({
         </div>
       )}
 
+      {/* Barra Ousadia: enche com drible limpo + execução limpa; cheia
+          libera o Gamebreaker (bônus limitado, sem gol garantido). */}
+      <div className="space-y-1">
+        <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-wide">
+          <span className={canGamebreaker(ousadia) ? 'text-amber-300' : 'text-zinc-300'}>
+            🔥 Ousadia {ousadia}/100{canGamebreaker(ousadia) ? ' — Gamebreaker pronto!' : ''}
+          </span>
+          <span className="normal-case font-bold text-zinc-500">drible limpo enche · cheia = chute especial{mode === 'training' ? ' · treino não grava a barra' : ''}</span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Barra Ousadia"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={ousadia}
+          className="h-3 rounded-full bg-zinc-800 border border-zinc-700 overflow-hidden"
+        >
+          <div
+            className={`h-full transition-[width] duration-300 ${canGamebreaker(ousadia) ? 'bg-amber-400' : 'bg-orange-500'}`}
+            style={{ width: `${ousadia}%` }}
+          />
+        </div>
+      </div>
+
       {/* P0 21/12: canvas solto em pai flex era esmagado em faixa de ~8px
           no aparelho. Wrapper com aspect-ratio + shrink-0 e canvas absoluto
           garantem a cena inteira em qualquer altura de modal. */}
@@ -966,6 +1150,39 @@ export function MomentPlayMinigame({
       <p aria-live="polite" className={`text-sm font-bold min-h-[44px] rounded-xl px-3 py-2 border ${phase === 'result' && lastResult ? (lastResult.success ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' : 'bg-rose-500/15 border-rose-500/50 text-rose-300') : 'border-transparent text-zinc-100'}`}>
         {phase === 'result' && lastResult ? (lastResult.kind === 'pass' ? (lastResult.success ? '✅ Passe certo! ' : '❌ Passe errado. ') : (lastResult.success ? '✅ ' : '❌ ')) : ''}{feedback}
       </p>
+
+      {playMode !== 'swipe' && phase === 'idle' && !dribble && (
+        <div className="space-y-1.5" aria-label="Drible antes do lance">
+          <p className="text-[11px] font-black uppercase tracking-wide text-zinc-400">
+            Drible (opcional, 1x por lance) — marcador inclinado pra {lean}: corte contra ele
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {DRIBBLE_GESTURES.map((g) => (
+              <button key={g.id} type="button" title={g.hint} onClick={() => doDribble(g.id)} className={chipClass(false)}>
+                {g.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={dribbleArmed}
+              onClick={() => {
+                setDribbleArmed((v) => !v);
+                setFeedback(dribbleArmed
+                  ? 'Arraste pra mirar e solte pra executar — ou use os botões abaixo.'
+                  : 'Drible armado: deslize no campo pra esquerda, direita ou pra cima (chapéu).');
+              }}
+              className={chipClass(dribbleArmed)}
+            >
+              👆 {dribbleArmed ? 'Swipe armado…' : 'Driblar no swipe'}
+            </button>
+          </div>
+        </div>
+      )}
+      {playMode !== 'swipe' && dribble && phase === 'idle' && (
+        <p className="text-xs font-bold text-amber-300">
+          {dribble.outcome === 'limpo' ? '✨ Drible limpo — chute com vantagem.' : dribble.outcome === 'sufoco' ? '💨 Passou no sufoco.' : '⚠️ Desarmado — chute sob pressão.'}
+        </p>
+      )}
 
       {playMode === 'moment' && (
         <div className="space-y-2">
@@ -1040,6 +1257,16 @@ export function MomentPlayMinigame({
             className="px-5 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm min-h-[48px] cursor-pointer"
           >
             Executar {def.label}
+          </button>
+        )}
+        {phase === 'idle' && playMode !== 'swipe' && def.kind === 'shot' && canGamebreaker(ousadia) && (
+          <button
+            type="button"
+            onClick={() => execute(1, true)}
+            title="Consome a barra cheia: bônus de execução, mas goleiro ainda defende e mira errada sai"
+            className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-zinc-950 font-black text-sm min-h-[48px] cursor-pointer"
+          >
+            🔥 Gamebreaker {def.label}
           </button>
         )}
         {phase === 'idle' && playMode === 'swipe' && (

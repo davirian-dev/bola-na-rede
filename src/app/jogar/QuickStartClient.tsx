@@ -284,7 +284,7 @@ export function QuickStartClient() {
           </button>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[430px]:grid-cols-2 gap-3">
           <button type="button" onClick={() => newCareer('player')}
             className="bnr-card p-4 text-left font-black min-h-24">
             <UserRound className="w-6 h-6 text-emerald-500 mb-2" />Nova carreira

@@ -582,6 +582,8 @@ export interface PlayerCareerProfile {
   /** Evolução do overall semana a semana (gráfico do perfil). */
   overallHistory?: { seasonYear: number; week: number; overall: number }[];
   /** Recordes de distância/velocidade dos lances decisivos + mapa de calor. */
+  /** Barra Ousadia do lance decisivo (0–100); save antigo sem o campo = 0. */
+  ousadiaBar?: number;
   momentRecords?: {
     longestGoalM: number;
     longestPassM: number;

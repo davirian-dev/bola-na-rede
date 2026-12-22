@@ -17,6 +17,7 @@ import {
   stripTransientState,
 } from './saveFile';
 import { decideCloudSync, readCloudBase, writeCloudBase } from './cloudSyncGuard';
+import { normalizeOusadia } from '@/engine/ousadia';
 import {
   SEASON_LAST_WEEK,
   buildYearSummary,
@@ -327,6 +328,8 @@ interface GameStoreActions {
   setTrainingSecondaryPosition: (position: Position | null) => { success: boolean; message: string };
   switchMainPosition: (position: Position) => { success: boolean; message: string };
   recordMomentRecord: (params: { kind: 'pass' | 'shot'; success: boolean; goal: boolean; distanceM: number; speedKmh: number; impactX: number; impactY: number; chain?: number }) => void;
+  /** Barra Ousadia (0–100) persistida no perfil; save antigo sem campo = 0. */
+  setOusadiaBar: (value: number) => void;
   claimTieredAchievementReward: (achievementId: string) => { success: boolean; message: string };
   equipLegendCard: (cardId: string | undefined) => { success: boolean; message: string };
 }
@@ -5871,6 +5874,14 @@ export const useGameStore = create<GameStore>()(
             ? `Nova posição principal: ${packFor(position).label}. ${cost.label}. Treino ajustado pro foco recomendado do pacote.`
             : `Nova posição principal: ${packFor(position).label}. Troca livre, sem penalidade.`,
         };
+      },
+
+      setOusadiaBar: (value) => {
+        const player = get().playerProfile;
+        if (!player) return;
+        const next = normalizeOusadia(value);
+        if (normalizeOusadia(player.ousadiaBar) === next) return;
+        set({ playerProfile: { ...player, ousadiaBar: next } });
       },
 
       recordMomentRecord: ({ kind, success, goal, distanceM, speedKmh, impactX, impactY, chain }) => {

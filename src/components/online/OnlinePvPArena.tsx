@@ -455,7 +455,7 @@ export function OnlinePvPArena() {
         <div className="space-y-4">
           {/* Placar Oficial de Pênaltis estilo Copa do Mundo */}
           <div className="p-4 sm:p-5 rounded-2xl bg-card border-2 border-emerald-500/40 shadow-xl flex flex-col space-y-3">
-            <div className="flex items-center justify-between border-b border-border pb-2.5">
+            <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-border pb-2.5">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-black uppercase text-emerald-400">
                   Arena X1 (CPU) • Rodada {currentRound + 1} de 5
