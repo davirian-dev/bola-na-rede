@@ -3,6 +3,21 @@ import type { GraphicsQualityPreset } from '@/engine/momentPhysics';
 
 export type ChibiAgePhase = 'crianca' | 'base' | 'adulto' | 'auge' | 'veterano' | 'lenda';
 export type Chibi3dScene = 'campo' | 'apresentacao' | 'terno' | 'chute';
+/** Movimentos 3D autorais (public/chibi3d/movimentos.js), camada sobre o Idle. */
+export const CHIBI_MOVES = [
+  { id: '', label: 'Parado' },
+  { id: 'corrida', label: 'Corrida' },
+  { id: 'conducao', label: 'Condução' },
+  { id: 'passe', label: 'Passe' },
+  { id: 'cabecada', label: 'Cabeçada' },
+  { id: 'comemoracao', label: 'Comemoração' },
+  { id: 'embaixadinha', label: 'Embaixadinha' },
+  { id: 'elastico', label: 'Elástico' },
+  { id: 'chapeu', label: 'Chapéu' },
+  { id: 'goleiro', label: 'Goleiro' },
+  { id: 'carrinho', label: 'Carrinho' },
+] as const;
+export type ChibiMove = (typeof CHIBI_MOVES)[number]['id'];
 
 export const CHIBI_AGE_PHASES: { id: ChibiAgePhase; label: string; age: number }[] = [
   { id: 'crianca', label: 'Rua', age: 10 },
@@ -45,6 +60,7 @@ export interface Chibi3dState {
   skin: string;
   beard: 'none' | 'cavanhaque' | 'cheia';
   tattoo: boolean;
+  move: ChibiMove;
 }
 
 /** Corte 2D -> cabelo do boneco 3D: as duas seções do modal andam juntas. */
@@ -56,7 +72,7 @@ export function chibiHairForHairStyle(hairStyle: string | undefined): 'cornrows'
 
 export function chibi3dState(
   avatar: CharacterAvatar | undefined,
-  opts: { age?: number; name?: string; number?: number; kitColor?: string; scene?: Chibi3dScene } = {},
+  opts: { age?: number; name?: string; number?: number; kitColor?: string; scene?: Chibi3dScene; move?: ChibiMove } = {},
 ): Chibi3dState {
   const legacyHair = chibiHairForHairStyle(avatar?.hairStyle);
   return {
@@ -74,5 +90,6 @@ export function chibi3dState(
         ? 'none'
         : 'cavanhaque',
     tattoo: avatar?.tattoo ?? true,
+    move: opts.move ?? '',
   };
 }

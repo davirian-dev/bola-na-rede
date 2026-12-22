@@ -52,10 +52,10 @@ describe('chibiPose — silhueta distinta por ação', () => {
 describe('chibi em todos os modos', () => {
   it('cada minijogo de momento tem ação própria', () => {
     expect(chibiActionForMoment('penalty_minigame')).toBe('chute');
-    expect(chibiActionForMoment('dribble_minigame')).toBe('truque');
-    expect(chibiActionForMoment('pass_minigame')).toBe('corrida');
-    expect(chibiActionForMoment('goalkeeper_shot')).toBe('equilibrio');
-    expect(chibiActionForMoment('defense_tackle')).toBe('equilibrio');
+    expect(chibiActionForMoment('dribble_minigame')).toBe('akka');
+    expect(chibiActionForMoment('pass_minigame')).toBe('passe');
+    expect(chibiActionForMoment('goalkeeper_shot')).toBe('goleiro');
+    expect(chibiActionForMoment('defense_tackle')).toBe('carrinho');
     expect(chibiActionForMoment('rpg_decision')).toBe('respiracao');
   });
 });
@@ -84,5 +84,24 @@ describe('orientação — costas pra câmera encarando o gol', () => {
     expect(moment).not.toContain("{ balancing: true }");
     const arena = readFileSync('src/components/online/OnlinePvPArena.tsx', 'utf8');
     expect(arena).toContain('facing="goal"');
+  });
+});
+
+import { CHIBI_EXTRA_ACTIONS, chibiFallbackAction, isChibiExtraAction } from '../chibiV4';
+import { CHIBI_MOVES } from '../chibiAge';
+describe('sprites extras Colab + movimentos 3D', () => {
+  it('8 ações extras com fallback base (Básico/Equilibrado não baixam)', () => {
+    expect(CHIBI_EXTRA_ACTIONS).toHaveLength(8);
+    for (const a of CHIBI_EXTRA_ACTIONS) {
+      expect(isChibiExtraAction(a)).toBe(true);
+      expect(isChibiExtraAction(chibiFallbackAction(a))).toBe(false);
+    }
+    expect(chibiFrame(0, { juggling: true }).action).toBe('embaixadinha');
+    expect(chibiActionForMoment('header_minigame')).toBe('cabecada');
+  });
+  it('10 movimentos 3D autorais + parado', () => {
+    expect(CHIBI_MOVES).toHaveLength(11);
+    expect(CHIBI_MOVES.map((m) => m.id)).toContain('elastico');
+    expect(CHIBI_MOVES.map((m) => m.id)).toContain('goleiro');
   });
 });

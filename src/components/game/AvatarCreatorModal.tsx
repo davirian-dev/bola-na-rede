@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import { CharacterAvatar } from '@/types/game';
 import { AvatarDisplay } from './AvatarDisplay';
 import { Chibi3D } from './Chibi3D';
-import { CHIBI_AGE_PHASES, chibiAgeLabel, chibiHairForHairStyle, type Chibi3dScene } from '@/engine/chibiAge';
+import { CHIBI_AGE_PHASES, CHIBI_MOVES, chibiAgeLabel, chibiHairForHairStyle, type Chibi3dScene, type ChibiMove } from '@/engine/chibiAge';
 import { useGameStore } from '@/store/gameStore';
 import { useIsMounted } from '@/hooks/useIsMounted';
 import { Sparkles, Check, X, User } from 'lucide-react';
@@ -99,6 +99,7 @@ export function AvatarCreatorModal({
   const [scene3d, setScene3d] = useState<Chibi3dScene>(
     (initialAvatar?.clothingStyle || (mode === 'manager' ? 'suit' : 'jersey')) === 'suit' ? 'terno' : 'campo'
   );
+  const [move3d, setMove3d] = useState<ChibiMove>('');
 
   // Trava scroll da página ao abrir modal
   useEffect(() => {
@@ -197,6 +198,7 @@ export function AvatarCreatorModal({
             number={avatar.jerseyNumber || playerProfile?.jerseyNumber || 10}
             kitColor={avatar.kitColor || primaryCol}
             scene={scene3d}
+            move={move3d}
             className="w-full h-[300px] rounded-2xl"
             fallback={(
               <div className="flex h-[300px] w-full items-center justify-center">
@@ -208,9 +210,18 @@ export function AvatarCreatorModal({
           <div className="mt-3 flex flex-wrap justify-center gap-1.5" role="tablist" aria-label="Cena do boneco 3D">
             {([['campo', 'Em Campo'], ['apresentacao', 'Apresentação'], ['terno', 'Terno VIP'], ['chute', 'Chute']] as [Chibi3dScene, string][]).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={scene3d === id}
-                onClick={() => setScene3d(id)}
+                onClick={() => { setScene3d(id); if (id !== 'campo') setMove3d(''); }}
                 className={`rounded-full border px-3 py-1.5 text-[11px] font-black cursor-pointer ${scene3d === id ? 'bg-emerald-500 text-zinc-950 border-emerald-500' : 'bg-secondary/60 border-border text-muted-foreground'}`}>
                 {label}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex flex-wrap justify-center gap-1.5" role="tablist" aria-label="Movimento do boneco 3D">
+            {CHIBI_MOVES.map((m) => (
+              <button key={m.id || 'parado'} type="button" role="tab" aria-selected={move3d === m.id}
+                onClick={() => { setMove3d(m.id); if (m.id) setScene3d('campo'); }}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-black cursor-pointer ${move3d === m.id ? 'bg-emerald-500 text-zinc-950 border-emerald-500' : 'bg-secondary/60 border-border text-muted-foreground'}`}>
+                {m.label}
               </button>
             ))}
           </div>

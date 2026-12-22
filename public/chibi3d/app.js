@@ -18,6 +18,7 @@
     skin: qs.get("skin") || "#c68642",
     beard: qs.get("beard") || "cavanhaque",
     tattoo: qs.get("tattoo") !== "0",
+    move: (window.BNRMovimentos && window.BNRMovimentos.CLIPS[qs.get("move")]) ? qs.get("move") : "",
     age: ["crianca","base","adulto","auge","veterano","lenda"].includes(qs.get("age")) ? qs.get("age") : "adulto"
   };
   document.getElementById("inName").value = state.name;
@@ -599,6 +600,20 @@
 
   // ---------- aplicar estado ----------
   var targetRotY = 0, armPose = 0;
+  var moveStart = null, moveStillApplied = false;
+  function moveClip() {
+    return (state.move && window.BNRMovimentos) ? window.BNRMovimentos.CLIPS[state.move] : null;
+  }
+  function setMove(move) {
+    state.move = (move && window.BNRMovimentos && window.BNRMovimentos.CLIPS[move]) ? move : "";
+    if (state.move) state.scene = "campo";
+    moveStart = null; moveStillApplied = false;
+    window.__move = state.move || null;
+    document.querySelectorAll(".move").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.move === state.move);
+    });
+    applyScene();
+  }
   function applyScene() {
     var envKey = state.scene === "chute" ? "campo" : state.scene;
     Object.keys(envs).forEach(function (k) { envs[k].visible = k === envKey; });
@@ -606,7 +621,7 @@
     scene.background.set((state.scene === "campo" || state.scene === "chute") ? "#7ec8e3" :
       state.scene === "apresentacao" ? "#0f172a" : "#5b3a26");
     if (scene.fog) scene.fog.color.copy(scene.background);
-    ballGroup.visible = state.scene === "chute";
+    ballGroup.visible = state.scene === "chute" || !!(moveClip() && moveClip().ball);
     document.body.classList.toggle("scene-apresentacao", state.scene === "apresentacao");
     sleeveMat.color.set(suit ? "#141922" : shade(state.kit, 0.78));
     shortsMat.color.set(suit ? "#141922" : shade(state.kit, 0.66));
@@ -700,8 +715,19 @@
     drawTattoo(); applyTattooDecal();
   };
   document.querySelectorAll("#scenes button").forEach(function (b) {
-    b.onclick = function () { state.scene = b.dataset.scene; applyScene(); };
+    b.onclick = function () {
+      state.scene = b.dataset.scene;
+      if (state.scene !== "campo") { state.move = ""; window.__move = null;
+        document.querySelectorAll(".move").forEach(function (m) { m.classList.toggle("on", m.dataset.move === ""); }); }
+      moveStart = null; moveStillApplied = false;
+      applyScene();
+    };
   });
+  document.querySelectorAll(".move").forEach(function (b) {
+    b.classList.toggle("on", b.dataset.move === state.move);
+    b.onclick = function () { setMove(b.dataset.move); };
+  });
+  window.__move = state.move || null;
   // girar 180°: ver nome/número nas costas sem arrastar
   var azTarget = null;
   document.getElementById("flipBtn").onclick = function () {
@@ -1434,7 +1460,8 @@
     window.__glbActive = on;
   }
   function playSceneAnim() {
-    var want = state.scene === "apresentacao" ? "Apresentacao"
+    var want = state.move ? "Idle"
+      : state.scene === "apresentacao" ? "Apresentacao"
       : state.scene === "chute" ? "Chute" : "Idle";
     if (!glbMixer || !glbActions[want] || glbAnimName === want) return;
     Object.keys(glbActions).forEach(function (k) {
@@ -1588,6 +1615,26 @@
     var dt = clock.getDelta();
     var t = STILL ? 0.6 : clock.elapsedTime;
     if (glbMixer) { if (STILL) glbMixer.setTime(parseFloat(qs.get("at") || "0.6")); else glbMixer.update(dt); }
+    // Movimento autoral: camada sobre o Idle, depois do mixer (anti-regressão).
+    var _clip = moveClip();
+    if (_clip && glbActive && window.BNRMovimentos) {
+      var _mt;
+      if (STILL) {
+        _mt = parseFloat(qs.get("at") || "0.5") * _clip.dur;
+        if (!moveStillApplied) {
+          window.BNRMovimentos.apply(THREE, glbBones, glbRoot, { x: 0, y: 0, z: 0 }, state.move, _mt);
+          moveStillApplied = true;
+        }
+      } else {
+        if (moveStart === null) moveStart = t;
+        var _cycle = _clip.loop ? _clip.dur : _clip.dur + 0.45;
+        _mt = (t - moveStart) % _cycle;
+        if (_mt <= _clip.dur) {
+          window.BNRMovimentos.apply(THREE, glbBones, glbRoot, { x: 0, y: 0, z: 0 }, state.move, _mt);
+        } else { glbRoot.position.set(0, 0, 0); glbRoot.rotation.z = 0; }
+      }
+      window.__moveT = _mt;
+    } else if (glbRoot) { glbRoot.position.set(0, 0, 0); glbRoot.rotation.z = 0; }
 
     var br = Math.sin(t * 2.1);
     torso.scale.y = 1 + br * 0.018;
@@ -1611,7 +1658,27 @@
       if (Math.abs(azTarget - az) < 0.002) { az = azTarget; azTarget = null; }
     }
     // bola: parada até o contato (0,62s do clipe), depois sai com arco + anel
-    if (ballGroup.visible) {
+    if (ballGroup.visible && _clip && _clip.ball) {
+      var _u = Math.min(1, (window.__moveT || 0) / _clip.dur);
+      var _c = _clip.contact || 0.5, _after = Math.max(0, _u - _c);
+      if (state.move === "embaixadinha") {
+        ballGroup.position.set(Math.sin(_u * Math.PI * 2) * 0.28,
+          0.55 + Math.abs(Math.sin(_u * Math.PI * 2)) * 0.55, 0.72);
+      } else if (state.move === "conducao") {
+        ballGroup.position.set(Math.sin(_u * Math.PI * 2) * 0.30, 0.21, 0.85 + Math.sin(_u * Math.PI * 4) * 0.08);
+      } else if (state.move === "goleiro") {
+        ballGroup.position.set(-0.45 - _after * 1.6, 1.85 - _after * 1.2, 0.75 + _after * 0.8);
+      } else if (state.move === "cabecada") {
+        ballGroup.position.set(0, _u < _c ? 2.9 - _u * 0.7 : 2.55 + _after * 0.5,
+          _u < _c ? 0.55 : 0.55 + _after * 3.2);
+      } else {
+        ballGroup.position.set(0.30 + _after * 0.7, 0.21 + _after * 1.5 - _after * _after * 1.1,
+          0.85 + _after * 3.4);
+      }
+      ballGroup.rotation.x = -_u * 6;
+      var _ring = ballGroup.getObjectByName("impactRing");
+      if (_ring) _ring.material.opacity = 0;
+    } else if (ballGroup.visible) {
       var phase = STILL ? parseFloat(qs.get("at") || "0.62") : (t % 1.4);
       var kick = Math.max(0, phase - 0.62);
       ballGroup.position.set(0.34 + kick * 0.55, 0.21 + kick * 0.85 - kick * kick * 0.55,
@@ -1648,7 +1715,8 @@
     if (o.az !== undefined) az = o.az;
     if (o.dist !== undefined) dist = o.dist;
     if (o.hair) { state.hair = o.hair; applyHair(); }
-    if (o.scene) { state.scene = o.scene; applyScene(); player.rotation.y = targetRotY; }
+    if (o.move !== undefined) setMove(o.move || "");
+    if (o.scene && !state.move) { state.scene = o.scene; applyScene(); player.rotation.y = targetRotY; }
     if (o.kit) { state.kit = o.kit; applyScene(); }
     if (o.hairColor) { state.hairColor = o.hairColor; applyHair(); }
     if (o.skin) { state.skin = o.skin; applySkin(); }

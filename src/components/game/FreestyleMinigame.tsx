@@ -1079,7 +1079,7 @@ function drawScene(
     const pack = chibiPackForQuality(qualityId);
     const shooting = (mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') && g.z > 0.9 && !celebrating;
     // Cauda visual do truque: pose fica visível ~900ms sem travar o próximo gesto.
-    const cf = chibiFrame(now, { celebrating, tricking: (tricking || now < g.trickUntil + 400) && !balancing, balancing, shooting }, speedFactor);
+    const cf = chibiFrame(now, { celebrating, tricking: (tricking || now < g.trickUntil + 400) && !balancing, balancing, shooting, juggling: mode === 'embaixadinha' || mode === 'altinha' }, speedFactor);
     const scale = spriteScale(custom);
     const dh = 308 * scale.y;
     const facing = chibiFacingForFreestyle(mode);

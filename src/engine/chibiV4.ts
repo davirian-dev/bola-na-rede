@@ -3,7 +3,24 @@
 // imagem. Pacote por qualidade — Básico NÃO baixa nada (desenho em código),
 // Equilibrado baixa o pacote 256 (~1,0 MB), Alto/Ultra o 384 (~1,6 MB),
 // uma vez, com cache do navegador.
-export const CHIBI_ACTIONS = ['corrida', 'truque', 'chute', 'comemoracao', 'equilibrio', 'piscar', 'respiracao'] as const;
+export const CHIBI_ACTIONS = ['corrida', 'truque', 'chute', 'comemoracao', 'equilibrio', 'piscar', 'respiracao',
+  'embaixadinha', 'akka', 'cabecada', 'passe', 'carrinho', 'goleiro', 'bicicleta', 'tristeza'] as const;
+/** Ações do lote Colab A100: pacote extras 384, só Alto/Ultra sob demanda. */
+export const CHIBI_EXTRA_ACTIONS = ['embaixadinha', 'akka', 'cabecada', 'passe', 'carrinho', 'goleiro', 'bicicleta', 'tristeza'] as const;
+export function isChibiExtraAction(action: ChibiAction): boolean {
+  return (CHIBI_EXTRA_ACTIONS as readonly string[]).includes(action);
+}
+/** Sem o pacote extras (Básico/Equilibrado ou ainda baixando): ação base equivalente. */
+export function chibiFallbackAction(action: ChibiAction): ChibiAction {
+  switch (action) {
+    case 'embaixadinha': case 'akka': case 'bicicleta': return 'truque';
+    case 'cabecada': return 'truque';
+    case 'passe': return 'corrida';
+    case 'carrinho': case 'goleiro': return 'equilibrio';
+    case 'tristeza': return 'respiracao';
+    default: return action;
+  }
+}
 export type ChibiAction = (typeof CHIBI_ACTIONS)[number];
 export const CHIBI_FRAMES_PER_ACTION = 8;
 /** Sola da chuteira no frame (bbox alpha medido: 643/768) — pé no chão. */
@@ -45,12 +62,14 @@ export interface ChibiState {
   tricking?: boolean;
   balancing?: boolean;
   shooting?: boolean;
+  juggling?: boolean;
 }
 
 /** Ação + frame do chibi pelo estado do jogo; corrida presa à velocidade. */
 export function chibiFrame(now: number, state: ChibiState, speedFactor = 1): { action: ChibiAction; index: number } {
   if (state.celebrating) return { action: 'comemoracao', index: Math.floor(now / 180) % 8 };
   if (state.shooting) return { action: 'chute', index: Math.floor(now / 110) % 8 };
+  if (state.juggling) return { action: 'embaixadinha', index: Math.floor(now / 160) % 8 };
   if (state.balancing) return { action: 'equilibrio', index: Math.floor(now / 200) % 8 };
   if (state.tricking) return { action: 'truque', index: Math.floor(now / 140) % 8 };
   const cycleMs = 95 / Math.max(0.4, Math.min(2.2, speedFactor));
@@ -75,6 +94,14 @@ export function chibiPose(action: ChibiAction, index: number): ChibiPose {
     case 'chute': return { dx: wave * 6, dy: -Math.sin(t * Math.PI) * 12, rot: -0.14 + t * 0.28, scaleX: 1.05, scaleY: 0.97 };
     case 'comemoracao': return { dx: wave * 6, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 34, rot: wave * 0.1, scaleX: 1, scaleY: 1.05 };
     case 'equilibrio': return { dx: wave * 5, dy: 0, rot: wave * 0.09, scaleX: 1, scaleY: 1 };
+    case 'embaixadinha': return { dx: wave * 5, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 14, rot: wave * 0.06, scaleX: 1, scaleY: 1 };
+    case 'akka': return { dx: wave * 14, dy: -Math.sin(t * Math.PI) * 10, rot: wave * 0.14, scaleX: 1, scaleY: 0.98 };
+    case 'cabecada': return { dx: 0, dy: -Math.sin(t * Math.PI) * 30, rot: Math.sin(t * Math.PI) * 0.12, scaleX: 1, scaleY: 1.03 };
+    case 'passe': return { dx: wave * 6, dy: -Math.abs(wave) * 6, rot: -0.08 + t * 0.16, scaleX: 1.03, scaleY: 0.98 };
+    case 'carrinho': return { dx: t * 18 - 9, dy: Math.sin(t * Math.PI) * 16, rot: Math.sin(t * Math.PI) * 0.22, scaleX: 1.06, scaleY: 0.92 };
+    case 'goleiro': return { dx: wave * 16, dy: -Math.sin(t * Math.PI) * 22, rot: wave * 0.28, scaleX: 1.04, scaleY: 1 };
+    case 'bicicleta': return { dx: 0, dy: -Math.sin(t * Math.PI) * 34, rot: -t * Math.PI * 0.9, scaleX: 1, scaleY: 1 };
+    case 'tristeza': return { dx: 0, dy: Math.abs(wave) * 3, rot: wave * 0.03, scaleX: 0.98, scaleY: 0.96 };
     default: return { dx: 0, dy: wave * 2, rot: 0, scaleX: 1, scaleY: 1 };
   }
 }
@@ -88,9 +115,12 @@ export function chibiPreviewFrame(now: number): { action: ChibiAction; index: nu
 
 /** Ação do chibi em cada minijogo de momento da partida. */
 export function chibiActionForMoment(moment: string): ChibiAction {
-  if (moment === 'dribble_minigame' || moment === 'header_minigame') return 'truque';
+  if (moment === 'header_minigame') return 'cabecada';
+  if (moment === 'dribble_minigame') return 'akka';
   if (['penalty_minigame', 'free_kick_minigame', 'long_shot_minigame', 'inside_box_minigame'].includes(moment)) return 'chute';
-  if (moment === 'pass_minigame' || moment === 'phaser_arena') return 'corrida';
-  if (moment.startsWith('defense') || moment.startsWith('goalkeeper')) return 'equilibrio';
+  if (moment === 'pass_minigame') return 'passe';
+  if (moment === 'phaser_arena') return 'corrida';
+  if (moment.startsWith('goalkeeper')) return 'goleiro';
+  if (moment.startsWith('defense')) return 'carrinho';
   return 'respiracao';
 }

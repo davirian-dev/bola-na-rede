@@ -13,6 +13,8 @@ import {
   type ChibiPack,
   type ChibiState,
   chibiBackAction,
+  chibiFallbackAction,
+  isChibiExtraAction,
   chibiFrame,
   chibiPackForQuality,
   type ChibiFacing,
@@ -46,11 +48,44 @@ export function ensureChibiAssets(pack: ChibiPack, facing: ChibiFacing = 'camera
   }).catch(() => { chibiPacksLoading.delete(key as ChibiPack); });
 }
 
+/** Pacote extras Colab (8 ações): só Alto/Ultra (384), sob demanda. */
+export function ensureChibiExtras() {
+  const key = 'extras384';
+  if (typeof window === 'undefined' || chibiPacksLoading.has(key as ChibiPack)) return;
+  chibiPacksLoading.add(key as ChibiPack);
+  import('@/engine/chibiExtras384').then(({ CHIBI_EXTRA_FRAMES }) => {
+    for (const [frameKey, uri] of Object.entries(CHIBI_EXTRA_FRAMES)) {
+      chibiData.set(`${key}/${frameKey}`, uri);
+      const img = new Image();
+      img.src = uri;
+      chibiImages.set(`${key}/${frameKey}`, img);
+    }
+    chibiListeners.forEach((fn) => fn());
+  }).catch(() => { chibiPacksLoading.delete(key as ChibiPack); });
+}
+
 export function chibiImage(pack: ChibiPack, action: ChibiAction, index: number, facing: ChibiFacing = 'camera'): HTMLImageElement | null {
   ensureChibiAssets(pack, facing);
+  if (facing === 'camera' && isChibiExtraAction(action)) {
+    if (pack === '384') {
+      ensureChibiExtras();
+      const extra = chibiImages.get(`extras384/${action}_${index}`);
+      if (extra && extra.complete && extra.naturalWidth > 0) return extra;
+    }
+    action = chibiFallbackAction(action); // Básico/Equilibrado/baixando: base, zero espera
+  }
   const shown = facing === 'goal' ? chibiBackAction(action) : action;
   const img = chibiImages.get(`${facingKey(pack, facing)}/${shown}_${index}`);
   return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+/** Chave do frame realmente exibido (extras/fallback/costas) p/ tint e DOM. */
+export function chibiShownKey(pack: ChibiPack, action: ChibiAction, index: number, facing: ChibiFacing): string {
+  if (facing === 'camera' && isChibiExtraAction(action)) {
+    if (pack === '384' && chibiData.has(`extras384/${action}_${index}`)) return `extras384/${action}_${index}`;
+    action = chibiFallbackAction(action);
+  }
+  const shown = facing === 'goal' ? chibiBackAction(action) : action;
+  return `${facingKey(pack, facing)}/${shown}_${index}`;
 }
 
 /**
@@ -181,9 +216,8 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, pack: ChibiPack, 
   const img = chibiImage(pack, o.action, o.index, facing);
   if (!img) return false;
   const kitColor = o.kitColor === undefined ? storeKitColor() : o.kitColor;
-  const shown = facing === 'goal' ? chibiBackAction(o.action) : o.action;
   const source = kitColor
-    ? tintedCanvas(`${facingKey(pack, facing)}/${shown}_${o.index}`, img, kitColor) ?? img
+    ? tintedCanvas(chibiShownKey(pack, o.action, o.index, facing), img, kitColor) ?? img
     : img;
   const w = o.height / 2;
   const pose = o.pose === false ? { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 } : chibiPose(o.action, o.index);
@@ -267,8 +301,8 @@ export function ChibiCharacter({
 
   if (!pack) return <>{fallback}</>;
   const shownFrame = animated ? frame : (state ? chibiFrame(0, state) : { action, index: 0 });
-  const shownAction = facing === 'goal' ? chibiBackAction(shownFrame.action) : shownFrame.action;
-  const frameKey = `${facingKey(pack, facing)}/${shownAction}_${shownFrame.index}`;
+  if (pack === '384' && facing === 'camera' && isChibiExtraAction(shownFrame.action)) ensureChibiExtras();
+  const frameKey = chibiShownKey(pack, shownFrame.action, shownFrame.index, facing);
   const originalSrc = chibiData.get(frameKey);
   if (!originalSrc) return <>{fallback}</>;
   const src = (kitColor ? tintedSrc(frameKey, chibiImages.get(frameKey), kitColor) : null) ?? originalSrc;

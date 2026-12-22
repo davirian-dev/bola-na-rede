@@ -9,7 +9,7 @@ import React, { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { CharacterAvatar } from '@/types/game';
 import { useGameStore } from '@/store/gameStore';
 import { resolveQuality } from '@/engine/momentPhysics';
-import { chibi3dState, shouldLoadChibi3d, type Chibi3dScene } from '@/engine/chibiAge';
+import { chibi3dState, shouldLoadChibi3d, type Chibi3dScene, type ChibiMove } from '@/engine/chibiAge';
 
 interface Chibi3DProps {
   avatar?: CharacterAvatar;
@@ -18,13 +18,14 @@ interface Chibi3DProps {
   number?: number;
   kitColor?: string;
   scene?: Chibi3dScene;
+  move?: ChibiMove;
   className?: string;
   fallback?: React.ReactNode;
   label?: string;
 }
 
 export function Chibi3D({
-  avatar, age, name, number, kitColor, scene = 'campo',
+  avatar, age, name, number, kitColor, scene = 'campo', move = '',
   className = '', fallback = null, label = 'Seu boneco 3D personalizável',
 }: Chibi3DProps) {
   const qualitySetting = useGameStore((s) => s.graphicsQuality ?? 'auto');
@@ -42,7 +43,7 @@ export function Chibi3D({
     () => 'basico' as const,
   );
 
-  const state = chibi3dState(avatar, { age, name, number, kitColor, scene });
+  const state = chibi3dState(avatar, { age, name, number, kitColor, scene, move });
   const stateKey = JSON.stringify(state);
   const frameRef = useRef<HTMLIFrameElement>(null);
 
@@ -52,7 +53,7 @@ export function Chibi3D({
       embed: '1', quality: preset, scene: state.scene, age: state.age,
       name: state.name, num: state.number, kit: state.kit, hair: state.hair,
       hairColor: state.hairColor, skin: state.skin, beard: state.beard,
-      tattoo: state.tattoo ? '1' : '0',
+      tattoo: state.tattoo ? '1' : '0', move: state.move,
     });
     // cleanUrls (vercel.json) redireciona /index.html com 308; apontar direto.
     return `/chibi3d?${q.toString()}`;

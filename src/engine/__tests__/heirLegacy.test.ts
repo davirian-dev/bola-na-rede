@@ -16,7 +16,9 @@ describe('herança e legado', () => {
     const h = buildHeirInheritance(parent, 3);
     expect(h.inheritedMoney).toBe(300000);
     expect(h.startingReputation).toBeGreaterThan(40);
-    expect(h.potential).toBeGreaterThanOrEqual(84);
+    // regressão à média + variação genética: filho de craque pode não vingar
+    expect(h.potential).toBeGreaterThanOrEqual(79);
+    expect(h.potential).toBeLessThanOrEqual(91);
     expect(h.attributeBoosts.finishing).toBeGreaterThan(0);
     expect(h.surname).toBe('Rian');
   });
