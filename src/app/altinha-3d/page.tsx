@@ -32,6 +32,31 @@ import {
   type AltinhaTimingState,
 } from '@/engine/altinhaTiming';
 import { HelpTip } from '@/components/layout/HelpTip';
+import { ChibiCharacter } from '@/components/game/ChibiCharacter';
+import type { ChibiAction } from '@/engine/chibiV4';
+import { altinhaBallDropY, bonecoActionForFeedback, stepBoneco } from '@/engine/altinhaBoneco';
+
+/** Boneco em código pro Básico: zero download, mesma silhueta chibi. */
+function BonecoSvg() {
+  return (
+    <svg viewBox="0 0 100 150" className="h-full w-auto" aria-hidden>
+      <ellipse cx="50" cy="146" rx="26" ry="4" fill="rgba(0,0,0,0.35)" />
+      <rect x="34" y="104" width="11" height="34" rx="5" fill="#8a5a3b" />
+      <rect x="55" y="104" width="11" height="34" rx="5" fill="#8a5a3b" />
+      <rect x="30" y="134" width="18" height="8" rx="4" fill="#111" />
+      <rect x="52" y="134" width="18" height="8" rx="4" fill="#111" />
+      <rect x="30" y="88" width="40" height="22" rx="6" fill="#065f46" />
+      <path d="M28 52 Q50 44 72 52 L76 92 L24 92 Z" fill="#10b981" />
+      <rect x="14" y="54" width="12" height="34" rx="6" transform="rotate(18 20 54)" fill="#8a5a3b" />
+      <rect x="74" y="54" width="12" height="34" rx="6" transform="rotate(-18 80 54)" fill="#8a5a3b" />
+      <circle cx="50" cy="32" r="24" fill="#a06a42" />
+      <path d="M26 30 Q28 6 50 6 Q72 6 74 30 Q62 18 50 18 Q38 18 26 30Z" fill="#140d08" />
+      <circle cx="41" cy="34" r="3" fill="#140d08" />
+      <circle cx="59" cy="34" r="3" fill="#140d08" />
+      <path d="M43 45 Q50 50 57 45" stroke="#140d08" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
 
 const ACTIONS: { id: AltinhaAction; label: string }[] = [
   { id: 'embaixadinha', label: '⚽ Altinha' },
@@ -139,6 +164,11 @@ export default function Altinha3DPage() {
   const [recordAtStart, setRecordAtStart] = useState(0);
   const dailyRef = useRef<DailyStored | null>(null);
   const ringRef = useRef<HTMLDivElement>(null);
+  const bonecoRef = useRef<HTMLDivElement>(null);
+  const ballRef = useRef<HTMLParagraphElement>(null);
+  const bonecoXRef = useRef(0);
+  const [bonecoAction, setBonecoAction] = useState<ChibiAction>('respiracao');
+  const bonecoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cycleElapsedRef = useRef(0);
   const scaleRef = useRef(RING_START_SCALE);
   const feedbackIdRef = useRef(0);
@@ -196,7 +226,18 @@ export default function Altinha3DPage() {
     }
   }, [persistDaily]);
 
+  /** Boneco reage ao toque e volta pra embaixadinha. */
+  const reactBoneco = useCallback((grade: Feedback['grade'], lateral?: AltinhaLateralGrade) => {
+    setBonecoAction(bonecoActionForFeedback(grade, lateral));
+    if (bonecoTimerRef.current) clearTimeout(bonecoTimerRef.current);
+    bonecoTimerRef.current = setTimeout(() => {
+      if (phaseRef.current === 'playing') setBonecoAction('embaixadinha');
+    }, 650);
+  }, []);
+
   const startGame = useCallback(() => {
+    bonecoXRef.current = 0;
+    setBonecoAction('embaixadinha');
     const fresh = createAltinhaGame();
     setRecordAtStart(recordRef.current);
     cycleElapsedRef.current = 0;
@@ -213,6 +254,7 @@ export default function Altinha3DPage() {
     if (next.over) {
       phaseRef.current = 'over';
       setPhase('over');
+      setBonecoAction(next.score > recordRef.current && next.score > 0 ? 'comemoracao' : 'tristeza');
     }
   }, []);
 
@@ -225,11 +267,12 @@ export default function Altinha3DPage() {
     const { state: next, grade, pointsEarned, lateral, postureBroken } = applyTouch(gameRef.current, distance, playerOffset);
     feedbackIdRef.current += 1;
     setFeedback({ grade, points: pointsEarned, id: feedbackIdRef.current, lateral, postureBroken });
+    reactBoneco(grade, lateral);
     cycleElapsedRef.current = 0;
     scaleRef.current = RING_START_SCALE;
     commitGame(next);
     finishIfOver(next);
-  }, [commitGame, finishIfOver]);
+  }, [commitGame, finishIfOver, reactBoneco]);
 
   // Loop do anel: rAF com delta limitado (aba oculta não vira erro grátis)
   // e transform direto no DOM — sem re-render a 60fps, leve no Básico.
@@ -250,6 +293,7 @@ export default function Altinha3DPage() {
         const next = applyTimeout(gameRef.current);
         feedbackIdRef.current += 1;
         setFeedback({ grade: 'timeout', points: 0, id: feedbackIdRef.current, lateral: 'centrado' });
+        reactBoneco('timeout');
         cycleElapsedRef.current = 0;
         scaleRef.current = RING_START_SCALE;
         commitGame(next);
@@ -262,11 +306,25 @@ export default function Altinha3DPage() {
           : distance <= ALTINHA_GOOD_WINDOW ? '#34d399' : 'rgba(255,255,255,0.55)';
         ringRef.current.style.opacity = '1';
       }
+      // Boneco busca a bola (esquerda/direita) e a bola desce pro toque.
+      const step = stepBoneco(bonecoXRef.current, gameRef.current.ballOffset, delta);
+      bonecoXRef.current = step.x;
+      if (bonecoRef.current) {
+        bonecoRef.current.style.transform =
+          `translateX(calc(-50% + ${step.x}px)) rotate(${step.tiltDeg}deg) scaleX(${step.facing})`;
+      }
+      if (ballRef.current) {
+        // Bola menor, deslocada pro lado externo da busca (simétrico
+        // esquerda/direita) e acima do rosto: não cobre o olho do boneco.
+        const side = gameRef.current.ballOffset < 0 ? -1 : 1;
+        ballRef.current.style.transform =
+          `translate(calc(-50% + ${gameRef.current.ballOffset * 92 + side * 42}px), calc(-50% + ${altinhaBallDropY(scaleRef.current) - 84}px))`;
+      }
       if (phaseRef.current === 'playing') raf = requestAnimationFrame(frame);
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [phase, commitGame, finishIfOver]);
+  }, [phase, commitGame, finishIfOver, reactBoneco]);
 
   // --- Roda 3D (extra opcional, gate Básico intacto) ---
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -367,6 +425,7 @@ export default function Altinha3DPage() {
           lines={[
             'O anel encolhe em direção ao anel alvo: toque no botão grande (ou na arena) quando os dois coincidirem.',
             'Perfeito vale 100 e bom vale 50, vezes o multiplicador do combo (sobe a cada 5 acertos seguidos, até 5x). Errou ou deixou passar: perde 1 das 3 vidas e o combo zera.',
+            'O boneco busca a bola pra esquerda e direita fazendo freestyle: toque quando a bola descer até ele e os anéis coincidirem.',
             'A cada acerto o anel fica mais rápido. Depois dos primeiros toques a bola cai fora do eixo: toque do lado dela (◀ ▶ ou no lado da arena) pra buscar — bônus e combo sobe. Tocar de longe força a postura (metade dos pontos, combo parado); longe demais não alcança. Postura zerada quebra o combo.',
             'O desafio do dia tem a mesma meta pra todo mundo e só conclui 1x por dia — repetir não acumula.',
             'A roda 3D abaixo é um extra animado (mocap). No Básico ela só baixa se você pedir; o jogo de timing é leve e já roda.',
@@ -439,10 +498,25 @@ export default function Altinha3DPage() {
               opacity: phase === 'playing' ? 1 : 0.25,
             }}
           />
-          <p
+          {/* Boneco buscando a bola: sprite por qualidade, SVG no Básico */}
+          <div
+            ref={bonecoRef}
             aria-hidden
-            className="absolute left-1/2 top-1/2 text-6xl transition-transform duration-200"
-            style={{ transform: `translate(calc(-50% + ${game.ballOffset * 92}px), -50%)` }}
+            className="absolute left-1/2 bottom-0 h-[276px] sm:h-[300px] pointer-events-none will-change-transform"
+            style={{ transform: 'translateX(-50%)' }}
+          >
+            <ChibiCharacter
+              action={bonecoAction}
+              className="h-full w-auto"
+              label=""
+              fallback={<BonecoSvg />}
+            />
+          </div>
+          <p
+            ref={ballRef}
+            aria-hidden
+            className="absolute left-1/2 top-1/2 text-[36px] leading-none will-change-transform"
+            style={{ transform: `translate(calc(-50% + ${game.ballOffset * 92 + (game.ballOffset < 0 ? -42 : 42)}px), calc(-50% - 84px))` }}
           >⚽</p>
           {phase === 'playing' && Math.abs(game.ballOffset) >= 0.3 && (
             <p aria-live="polite" className="absolute left-0 right-0 bottom-3 text-center font-black text-sm text-amber-300">
@@ -470,7 +544,7 @@ export default function Altinha3DPage() {
           )}
 
           {phase === 'idle' && (
-            <div className="absolute inset-x-0 bottom-4 px-6 text-center">
+            <div className="absolute inset-x-4 bottom-3 px-4 py-2 text-center rounded-2xl bg-zinc-950/65 backdrop-blur-sm">
               <p className="font-black">Toque quando os anéis coincidirem</p>
               <p className="text-xs text-zinc-400 mt-1">Perfeito no centro · 3 vidas · depois a bola sai do eixo: busca do lado dela</p>
             </div>
