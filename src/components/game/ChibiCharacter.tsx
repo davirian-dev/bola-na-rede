@@ -19,6 +19,7 @@ import {
   chibiPose,
   chibiPreviewFrame,
 } from '@/engine/chibiV4';
+import { kitTintFor, recolorKitPixels } from '@/engine/playerSprite';
 
 const chibiImages = new Map<string, HTMLImageElement>();
 const chibiData = new Map<string, string>();
@@ -50,6 +51,74 @@ export function chibiImage(pack: ChibiPack, action: ChibiAction, index: number, 
   const shown = facing === 'goal' ? chibiBackAction(action) : action;
   const img = chibiImages.get(`${facingKey(pack, facing)}/${shown}_${index}`);
   return img && img.complete && img.naturalWidth > 0 ? img : null;
+}
+
+/**
+ * Cor do kit escolhida no avatar (perfil do modo atual). Sem escolha ou
+ * verde padrão = sprite como renderizado (golden intacto). A recolorização
+ * é seletiva por faixa de matiz (engine/playerSprite): só camisa/calção/
+ * meião mudam; pele, cabelo, olhos e faixa dourada não são tocados.
+ */
+function storeKitColor(): string | undefined {
+  const s = useGameStore.getState();
+  return (s.mode === 'manager' ? s.managerProfile : s.playerProfile)?.avatar?.kitColor;
+}
+
+const tintedCanvases = new Map<string, HTMLCanvasElement>();
+const tintedDataUrls = new Map<string, string>();
+const TINT_CACHE_MAX = 64; // frames animados de 1 kit cabem; troca de kit evicta os velhos
+
+function cacheSet<V>(cache: Map<string, V>, key: string, value: V) {
+  cache.set(key, value);
+  while (cache.size > TINT_CACHE_MAX) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
+
+/** Frame recolorido pro kit (cacheado por frame+cor); null = usa o original. */
+function tintedCanvas(frameKey: string, img: HTMLImageElement, kitColor: string): HTMLCanvasElement | null {
+  if (!kitTintFor(kitColor)) return null;
+  const key = `${frameKey}|${kitColor.trim().toLowerCase()}`;
+  const hit = tintedCanvases.get(key);
+  if (hit) return hit;
+  if (!img.complete || img.naturalWidth === 0) {
+    // DOM estático pode não re-renderizar sozinho: avisa quando o frame chegar.
+    img.addEventListener('load', () => chibiListeners.forEach((fn) => fn()), { once: true });
+    return null;
+  }
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0);
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    if (!recolorKitPixels(pixels.data, kitColor)) return null;
+    ctx.putImageData(pixels, 0, 0);
+    cacheSet(tintedCanvases, key, canvas);
+    return canvas;
+  } catch {
+    return null; // qualquer falha de canvas: sprite original, nunca tela quebrada
+  }
+}
+
+function tintedSrc(frameKey: string, img: HTMLImageElement | undefined, kitColor: string): string | null {
+  if (!img) return null;
+  const key = `${frameKey}|${kitColor.trim().toLowerCase()}`;
+  const hit = tintedDataUrls.get(key);
+  if (hit) return hit;
+  const canvas = tintedCanvas(frameKey, img, kitColor);
+  if (!canvas) return null;
+  try {
+    const url = canvas.toDataURL('image/webp', 0.92);
+    cacheSet(tintedDataUrls, key, url);
+    return url;
+  } catch {
+    return null;
+  }
 }
 
 /** Estilo escolhido no freestyle vale pro jogo todo (padrão: chibi). */
@@ -102,12 +171,20 @@ export interface DrawChibiOpts {
   rot?: number;
   scaleX?: number;
   scaleY?: number;
+  /** Cor do kit; undefined = kitColor do avatar na store, null = sem recolorir. */
+  kitColor?: string | null;
 }
 
 /** Desenha o chibi no canvas; false se o pacote ainda não chegou (fallback em código). */
 export function drawChibiSprite(ctx: CanvasRenderingContext2D, pack: ChibiPack, o: DrawChibiOpts): boolean {
-  const img = chibiImage(pack, o.action, o.index, o.facing ?? 'camera');
+  const facing = o.facing ?? 'camera';
+  const img = chibiImage(pack, o.action, o.index, facing);
   if (!img) return false;
+  const kitColor = o.kitColor === undefined ? storeKitColor() : o.kitColor;
+  const shown = facing === 'goal' ? chibiBackAction(o.action) : o.action;
+  const source = kitColor
+    ? tintedCanvas(`${facingKey(pack, facing)}/${shown}_${o.index}`, img, kitColor) ?? img
+    : img;
   const w = o.height / 2;
   const pose = o.pose === false ? { dx: 0, dy: 0, rot: 0, scaleX: 1, scaleY: 1 } : chibiPose(o.action, o.index);
   const unit = o.height / 308; // pose foi calibrada no frame de 308px do freestyle
@@ -116,7 +193,7 @@ export function drawChibiSprite(ctx: CanvasRenderingContext2D, pack: ChibiPack, 
   ctx.translate(o.x + pose.dx * unit, o.y + pose.dy * unit);
   ctx.rotate(pose.rot + (o.rot ?? 0));
   ctx.scale((o.flip ? -1 : 1) * pose.scaleX * (o.scaleX ?? 1), pose.scaleY * (o.scaleY ?? 1));
-  ctx.drawImage(img, -w / 2, -o.height * CHIBI_FOOT_Y, w, o.height);
+  ctx.drawImage(source, -w / 2, -o.height * CHIBI_FOOT_Y, w, o.height);
   ctx.restore();
   return true;
 }
@@ -133,6 +210,8 @@ interface ChibiCharacterProps {
   fallback?: React.ReactNode;
   /** goal = de costas encarando o gol; camera = rosto pra câmera (padrão). */
   facing?: ChibiFacing;
+  /** Cor do kit; undefined = kitColor do avatar na store, null = sem recolorir. */
+  kitColor?: string | null;
 }
 
 /** Chibi animado em DOM (dashboard, Arena, jornada, casa, partida...). */
@@ -144,8 +223,12 @@ export function ChibiCharacter({
   label = 'Personagem chibi 3D',
   fallback = null,
   facing = 'camera',
+  kitColor: kitColorProp,
 }: ChibiCharacterProps) {
   const pack = useChibiPack(facing);
+  const storeKit = useGameStore((s) =>
+    (s.mode === 'manager' ? s.managerProfile : s.playerProfile)?.avatar?.kitColor);
+  const kitColor = kitColorProp === undefined ? storeKit : kitColorProp;
   const [, setLoadedTick] = useState(0);
   const [frame, setFrame] = useState<{ action: ChibiAction; index: number }>({ action, index: 0 });
 
@@ -185,8 +268,10 @@ export function ChibiCharacter({
   if (!pack) return <>{fallback}</>;
   const shownFrame = animated ? frame : (state ? chibiFrame(0, state) : { action, index: 0 });
   const shownAction = facing === 'goal' ? chibiBackAction(shownFrame.action) : shownFrame.action;
-  const src = chibiData.get(`${facingKey(pack, facing)}/${shownAction}_${shownFrame.index}`);
-  if (!src) return <>{fallback}</>;
+  const frameKey = `${facingKey(pack, facing)}/${shownAction}_${shownFrame.index}`;
+  const originalSrc = chibiData.get(frameKey);
+  if (!originalSrc) return <>{fallback}</>;
+  const src = (kitColor ? tintedSrc(frameKey, chibiImages.get(frameKey), kitColor) : null) ?? originalSrc;
   const pose = chibiPose(shownFrame.action, shownFrame.index);
   return (
     // eslint-disable-next-line @next/next/no-img-element -- sprite WebP data URI animado por frame

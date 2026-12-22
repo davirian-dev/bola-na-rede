@@ -1,10 +1,11 @@
 'use client';
 import { salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
-import { PRO_MONTHLY_LABEL, PRO_LIFETIME_LABEL, MANUAL_DELIVERY_DEADLINE } from '@/lib/pricing';
+import { PRICING, PRO_MONTHLY_LABEL, PRO_LIFETIME_LABEL, MANUAL_DELIVERY_DEADLINE } from '@/lib/pricing';
+import { trackFunnel } from '@/lib/analytics';
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useGameStore } from '@/store/gameStore';
 import { useIsMounted } from '@/hooks/useIsMounted';
@@ -86,6 +87,20 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
 
   const PIX_KEY = salesPixEmail();
 
+  // Funil: paywall_abriu uma vez por abertura (transição fechado->aberto;
+  // trocar de ciclo ou re-render não infla a métrica). Consent-gated no
+  // trackFunnel — sem aceite LGPD, nada dispara.
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      trackFunnel('paywall_abriu', {
+        origem: 'promodal',
+        plano_atual: useGameStore.getState().planTier,
+      });
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen]);
+
   useEffect(() => {
     let resetTimer: ReturnType<typeof setTimeout> | null = null;
     if (isOpen) {
@@ -102,7 +117,20 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
 
   if (!isOpen || !mounted) return null;
 
+  // Funil: checkout_pix_clicado nos dois passos do checkout manual
+  // (copiar a chave e enviar o comprovante), com ciclo e valor do clique.
+  const trackCheckoutPix = (acao: 'copiar_pix' | 'enviar_comprovante') => {
+    trackFunnel('checkout_pix_clicado', {
+      origem: 'promodal',
+      acao,
+      ciclo: billingCycle,
+      plano_atual: planTier,
+      valor_brl: billingCycle === 'lifetime' ? PRICING.proLifetimeBRL : PRICING.proMonthlyBRL,
+    });
+  };
+
   const handleCopyPix = () => {
+    trackCheckoutPix('copiar_pix');
     if (navigator?.clipboard?.writeText) {
       navigator.clipboard.writeText(PIX_KEY);
       setCopiedKey(true);
@@ -348,6 +376,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
               href={whatsappUrl}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={() => trackCheckoutPix('enviar_comprovante')}
               className="w-full py-3 px-5 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-zinc-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-transform active:scale-95 cursor-pointer text-center"
             >
               <Send className="w-3.5 h-3.5" />

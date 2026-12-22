@@ -2,9 +2,10 @@
 // BOLA NA REDE: entitlement PRO + tetos do ranking (src/lib/entitlement.ts)
 // ==============================================================================
 // Fonte da verdade do PRO logado é `profiles.plan` no Supabase (coluna sem
-// UPDATE para authenticated/anon — ver supabase/schema.sql). O `planTier`
-// local é só cache para jogar offline/visitante: quem edita o próprio
-// navegador ainda forja o PRO local, mas ao logar/sincronizar o servidor
+// UPDATE para authenticated/anon — ver supabase/schema.sql), com o
+// vencimento do mensal em `profiles.pro_expires_at` (null = vitalício).
+// O `planTier` local é só cache p/ jogar offline/visitante: quem edita o
+// próprio navegador ainda forja o PRO local, mas ao logar o servidor
 // manda. Sem perfil/sem rede, mantém o local (nunca quebra o save).
 //
 // Tetos do ranking espelham os CHECKs/RPC da migração
@@ -55,10 +56,49 @@ export function rankingPointsCeiling(trophiesCount: unknown): number {
 /**
  * Plano do servidor manda quando existe e é válido; qualquer outra coisa
  * (sem perfil, erro de rede, valor estranho) mantém o plano local.
+ *
+ * Mensal com vencimento (`profiles.pro_expires_at`, migração
+ * 20261221_04): servidor 'pro' com data de expiração no passado vira
+ * 'free'. `proExpiresAt` null/ausente = vitalício (ou cliente antigo que
+ * ainda não lê a coluna) e segue 'pro'. Data inválida NÃO rebaixa quem
+ * pagou: lixo na coluna não pode quebrar o save — segue 'pro' e o dono
+ * corrige a data no painel. `now` injetável p/ teste determinístico.
  */
-export function resolvePlanTier(local: PlanTier, serverPlan: unknown): PlanTier {
-  if (serverPlan === 'pro' || serverPlan === 'free') return serverPlan;
-  return local;
+export function resolvePlanTier(
+  local: PlanTier,
+  serverPlan: unknown,
+  proExpiresAt?: string | number | Date | null,
+  now?: number | Date,
+): PlanTier {
+  if (serverPlan === 'free') return 'free';
+  if (serverPlan !== 'pro') return local;
+  if (proExpiresAt === null || proExpiresAt === undefined) return 'pro';
+
+  const expiresMs =
+    proExpiresAt instanceof Date ? proExpiresAt.getTime() : new Date(proExpiresAt).getTime();
+  if (!Number.isFinite(expiresMs)) return 'pro';
+
+  const nowMs = now instanceof Date ? now.getTime() : typeof now === 'number' ? now : Date.now();
+  const referenceMs = Number.isFinite(nowMs) ? nowMs : Date.now();
+  // No instante exato do vencimento o mensal já acabou.
+  return expiresMs > referenceMs ? 'pro' : 'free';
+}
+
+/**
+ * A coluna `pro_expires_at` ainda não existe no banco (migração
+ * 20261221_04 não rodada)? Só nesse caso o cliente relê só `plan`
+ * (comportamento antigo: pro sem vencimento). Outro erro qualquer não
+ * dispara a segunda leitura — mantém o plano local, como sempre.
+ */
+export function isMissingProExpiresAtColumnError(
+  error: { code?: string; message?: string } | null | undefined,
+): boolean {
+  if (!error) return false;
+  // 42703 = undefined_column (Postgres); PGRST204 = coluna fora do
+  // schema cache do PostgREST.
+  if (error.code === '42703' || error.code === 'PGRST204') return true;
+  const msg = (error.message || '').toLowerCase();
+  return msg.includes('pro_expires_at');
 }
 
 /**

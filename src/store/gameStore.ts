@@ -11,6 +11,7 @@ import {
   createCompressedPersistStorage,
   flushPersistStorage,
   migratePersistedState,
+  readActiveSlot,
   serializeSaveFile,
   setPersistPaused,
   stripTransientState,
@@ -153,6 +154,7 @@ import {
   clubMinOverallForInterest,
 } from '@/engine/economyRules';
 import { resolvePreferredFoot } from '@/engine/vipStadium';
+import { isOnLoan, loanAccept, loanQuote, returnExpiredLoans, type LoanedPlayer } from '@/engine/loan';
 import { rescissionQuote, negotiateWage, freeAgentBaseWage, contractExpiryOutcome } from '@/engine/contractExit';
 import { CELEBRATIONS, customizationFromAvatar } from '@/engine/freestyle';
 import { decideSimulatedTransfer } from '@/engine/transferDecision';
@@ -279,6 +281,8 @@ interface GameStoreActions {
 
   // Mercado de Transferências do Clube (Modo Treinador)
   buyPlayerForClub: (targetClubId: string, player: Player, fee: number) => { success: boolean; message: string };
+  /** Empréstimo (treinador): traz atleta de outro clube por 52 semanas, taxa + salário, retorno automático. */
+  loanPlayerForClub: (targetClubId: string, player: Player) => { success: boolean; message: string };
   sellPlayerFromClub: (clubId: string, playerId: string, fee: number) => { success: boolean; message: string };
 
   // Modo Treinador Avançado (Elenco, Tática, Treino, Finanças e Estádio)
@@ -676,18 +680,54 @@ async function runLongSimulation(
 // tetos — rejeição de validação da RPC nunca cai pro caminho direto.
 type SupabaseClientLike = NonNullable<Awaited<ReturnType<typeof getSupabase>>>;
 
-async function fetchServerPlan(supabase: SupabaseClientLike, userId: string): Promise<unknown> {
+interface ServerPlan {
+  plan: unknown;
+  proExpiresAt: string | null;
+}
+
+/**
+ * Plano + expiração do PRO no servidor. Enquanto a migração da coluna
+ * pro_expires_at não é aplicada, o select com a coluna falha e cai pro
+ * select antigo só de plan (expiração null = sem vencimento conhecido) —
+ * nunca quebra o sync nem derruba o PRO de quem já tinha.
+ */
+async function fetchServerPlan(supabase: SupabaseClientLike, userId: string): Promise<ServerPlan | null> {
   try {
-    const { data, error } = await supabase
+    const withExpiry = await supabase
+      .from('profiles')
+      .select('plan,pro_expires_at')
+      .eq('id', userId)
+      .maybeSingle();
+    if (!withExpiry.error && withExpiry.data) {
+      const row = withExpiry.data as { plan?: unknown; pro_expires_at?: unknown };
+      return {
+        plan: row.plan ?? null,
+        proExpiresAt: typeof row.pro_expires_at === 'string' ? row.pro_expires_at : null,
+      };
+    }
+    if (!withExpiry.error) return null; // sem perfil: mantém o plano local
+    const legacy = await supabase
       .from('profiles')
       .select('plan')
       .eq('id', userId)
       .maybeSingle();
-    if (error || !data) return null;
-    return (data as { plan?: unknown }).plan ?? null;
+    if (legacy.error || !legacy.data) return null;
+    return { plan: (legacy.data as { plan?: unknown }).plan ?? null, proExpiresAt: null };
   } catch {
     return null;
   }
+}
+
+/**
+ * A nuvem ainda não tem slot_number (migração de saves por slot não
+ * aplicada): coluna ausente (42703/PGRST204) ou ON CONFLICT sem índice
+ * único correspondente (42P10). Só nesses casos o sync cai pro payload
+ * antigo de um save por usuário — qualquer outro erro segue erro.
+ */
+function isMissingSlotSchemaError(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  if (error.code === '42703' || error.code === 'PGRST204' || error.code === '42P10') return true;
+  return (error.message || '').toLowerCase().includes('slot_number');
 }
 
 interface LeaderboardEntry {
@@ -3015,6 +3055,11 @@ export const useGameStore = create<GameStore>()(
         if (!canonical) {
           return { success: false, message: 'Jogador não está no mercado (já foi negociado ou não existe).' };
         }
+        // Emprestado não se compra do clube que o recebeu: o passe é do
+        // clube dono e ele volta pra lá no fim do prazo.
+        if (isOnLoan(canonical)) {
+          return { success: false, message: `${canonical.name} está emprestado e volta ao clube dono no fim do prazo — não está à venda.` };
+        }
 
         const check = checkManagerBuy({
           buyer,
@@ -3094,6 +3139,83 @@ export const useGameStore = create<GameStore>()(
         };
       },
 
+      loanPlayerForClub: (targetClubId, player) => {
+        const state = get();
+        // Mesmo gate de papel da compra: empréstimo é decisão do treinador,
+        // e só pro clube que ele comanda.
+        if (state.mode !== 'manager' || state.managerProfile?.clubId !== targetClubId) {
+          return { success: false, message: 'Trazer reforço por empréstimo é decisão do treinador. No Modo Jogador, cuide da sua carreira: propostas, contrato e rescisão.' };
+        }
+        const { clubs, newsFeed, seasonYear, currentWeek } = state;
+        const borrower = clubs[targetClubId];
+        if (!borrower) return { success: false, message: 'Clube não encontrado.' };
+
+        // Registro canônico do elenco do clube dono, igual à compra: o
+        // objeto da UI (valor/OVR adulterável) nunca é a fonte. Agente
+        // livre não tem dono pra emprestar.
+        let lender: Club | null = null;
+        let canonical: Player | undefined;
+        for (const club of Object.values(clubs)) {
+          const found = [...(club.roster || []), ...(club.youthRoster || [])].find((pl) => pl.id === player.id);
+          if (found) {
+            lender = club;
+            canonical = found;
+            break;
+          }
+        }
+        if (!canonical || !lender) {
+          return { success: false, message: 'Agente livre não se empresta: sem clube dono, é contratação definitiva (botão Contratar).' };
+        }
+
+        const quote = loanQuote({
+          borrower,
+          lender,
+          player: canonical,
+          week: currentWeek,
+          seasonYear: seasonYear || 2026,
+        });
+        if (!quote.ok) return { success: false, message: quote.message };
+
+        const accepted = loanAccept({ borrower, lender, player: canonical, quote });
+        const newsItem: NewsItem = {
+          id: `news-loan-${Date.now()}`,
+          headline: `🤝 EMPRÉSTIMO FECHADO! ${borrower.name} traz ${canonical.name} do ${lender.name}!`,
+          body: `Taxa de empréstimo de R$ ${quote.fee.toLocaleString('pt-BR')}, salário de R$ ${quote.weeklyWage.toLocaleString('pt-BR')}/semana por conta do ${borrower.name} e retorno automático ao ${lender.name} em ${quote.durationWeeks} semanas.`,
+          category: 'transfer',
+          week: currentWeek,
+          seasonYear: seasonYear || 2026,
+          clubId: targetClubId,
+        };
+
+        const loanLedger = state.managerProfile && state.managerProfile.clubId === borrower.id
+          ? {
+              ...state.managerProfile,
+              financeLedger: {
+                ...(state.managerProfile.financeLedger?.seasonYear === (seasonYear || 2026)
+                  ? state.managerProfile.financeLedger
+                  : emptyFinanceLedger(seasonYear || 2026)),
+                playerPurchases: ((state.managerProfile.financeLedger?.seasonYear === (seasonYear || 2026)
+                  ? state.managerProfile.financeLedger.playerPurchases : 0) || 0) + quote.fee,
+              },
+            }
+          : state.managerProfile;
+        set({
+          clubs: {
+            ...clubs,
+            [borrower.id]: accepted.borrower,
+            [lender.id]: accepted.lender,
+          },
+          managerProfile: loanLedger,
+          newsFeed: [newsItem, ...(newsFeed || [])].slice(0, 60),
+          lastSavedAt: new Date().toISOString(),
+        });
+
+        return {
+          success: true,
+          message: `${canonical.name} emprestado por ${quote.durationWeeks} semanas (taxa de R$ ${quote.fee.toLocaleString('pt-BR')}, salário por sua conta). Volta ao ${lender.name} automaticamente no fim do prazo.`,
+        };
+      },
+
       sellPlayerFromClub: (clubId, playerId, fee) => {
         const sellState = get();
         if (sellState.mode !== 'manager' || sellState.managerProfile?.clubId !== clubId) {
@@ -3105,6 +3227,12 @@ export const useGameStore = create<GameStore>()(
 
         const playerToSell = (club.roster || []).find((pl) => pl.id === playerId);
         if (!playerToSell) return { success: false, message: 'Jogador não encontrado no elenco.' };
+        // Emprestado não se vende: o passe é do clube dono (senão o
+        // empréstimo barato vira venda cara e o dono fica sem o atleta).
+        if (isOnLoan(playerToSell)) {
+          const ownerName = clubs[(playerToSell as LoanedPlayer).loanFromClubId as string]?.name || 'clube dono';
+          return { success: false, message: `${playerToSell.name} está emprestado pelo ${ownerName} e volta pra lá no fim do prazo — não pode ser vendido.` };
+        }
 
         const check = checkManagerSell({ club, player: playerToSell, fee, week: currentWeek });
         if (!check.ok) return { success: false, message: check.message };
@@ -3257,9 +3385,35 @@ export const useGameStore = create<GameStore>()(
       },
 
       advanceWeek: (customUserMatchResult?: CustomUserMatchResult, options?: { silent?: boolean; decisionSim?: boolean }) => {
-        const state = get();
+        let state = get();
         if (state.mode === 'player' && state.playerProfile?.retired) return;
         if (state.mode === 'manager' && state.managerProfile?.dismissed) return;
+
+        // Empréstimo vencido volta pro clube dono antes de simular a
+        // semana (e antes da virada de temporada): quem emprestou não
+        // joga a semana extra e o dono já conta com ele. Sem vencido,
+        // returnExpiredLoans devolve o mesmo objeto e nada muda.
+        {
+          const loanReturns = returnExpiredLoans(state.clubs, state.seasonYear || 2026, state.currentWeek);
+          if (loanReturns.clubs !== state.clubs) {
+            const returnNews: NewsItem[] = loanReturns.returns.map((r) => ({
+              id: `news-loan-return-${r.playerId}-${state.seasonYear}-${state.currentWeek}`,
+              headline: `↩️ FIM DO EMPRÉSTIMO: ${r.playerName} volta ao ${r.toClubName}!`,
+              body: `O prazo de empréstimo junto ao ${r.fromClubName} acabou e o atleta retorna automaticamente ao clube dono do passe.`,
+              category: 'transfer',
+              week: state.currentWeek,
+              seasonYear: state.seasonYear || 2026,
+              clubId: r.fromClubId,
+            }));
+            set({
+              clubs: loanReturns.clubs,
+              ...(returnNews.length > 0
+                ? { newsFeed: [...returnNews, ...(state.newsFeed || [])].slice(0, 60) }
+                : {}),
+            });
+            state = get();
+          }
+        }
         // silent = simulação da temporada inteira: sem modal a cada rodada,
         // sem coletiva/dilema novo e sem sync a cada semana (só no fim).
         // decisionSim = simular até a próxima decisão: entrevista de jogo
@@ -4587,13 +4741,20 @@ export const useGameStore = create<GameStore>()(
         // Entitlement: logado, profiles.plan manda (ativação manual do PRO
         // é gravada lá). Sem perfil/erro de rede, mantém o plano local.
         const serverPlan = await fetchServerPlan(supabase, user.id);
-        const resolvedPlanTier = resolvePlanTier(state.planTier, serverPlan);
+        const resolvedPlanTier = resolvePlanTier(state.planTier, serverPlan?.plan ?? null, serverPlan?.proExpiresAt ?? null);
         if (resolvedPlanTier !== state.planTier) {
           set({ planTier: resolvedPlanTier });
         }
 
+        // Nuvem por slot: cada slot local (1–3) tem sua linha na nuvem,
+        // pra uma carreira não sobrescrever a outra ao sincronizar.
+        let activeSlot = 1;
+        try {
+          if (typeof localStorage !== 'undefined') activeSlot = readActiveSlot(localStorage);
+        } catch { /* sem storage legível, slot 1 — nunca perde o save */ }
         const payload = {
           user_id: user.id,
+          slot_number: activeSlot,
           slot_name: state.mode === 'player' ? (state.playerProfile?.name || 'Carreira Jogador') : (state.managerProfile?.name || 'Carreira Treinador'),
           current_mode: state.mode,
           season_year: state.seasonYear,
@@ -4618,9 +4779,20 @@ export const useGameStore = create<GameStore>()(
           updated_at: new Date().toISOString(),
         };
 
-        const { error } = await supabase
+        let { error } = await supabase
           .from('saves')
-          .upsert(payload, { onConflict: 'user_id' });
+          .upsert(payload, { onConflict: 'user_id,slot_number' });
+
+        if (error && isMissingSlotSchemaError(error)) {
+          // Migração de slot_number ainda não aplicada no Supabase: cai
+          // pro payload antigo (um save por usuário) em vez de perder a
+          // sincronização. Quando a migração entrar, o caminho novo passa
+          // a valer sozinho.
+          const { slot_number: _slotNumber, ...legacyPayload } = payload;
+          ({ error } = await supabase
+            .from('saves')
+            .upsert(legacyPayload, { onConflict: 'user_id' }));
+        }
 
         if (error) {
           return { success: false, message: `Erro ao salvar: ${error.message}` };
@@ -4670,7 +4842,7 @@ export const useGameStore = create<GameStore>()(
         const serverPlan = user ? await fetchServerPlan(supabase, user.id) : null;
         set({
           ...loadedState,
-          planTier: resolvePlanTier(get().planTier, serverPlan),
+          planTier: resolvePlanTier(get().planTier, serverPlan?.plan ?? null, serverPlan?.proExpiresAt ?? null),
           isGuest: false,
           lastSavedAt: new Date().toISOString(),
         });
@@ -4786,7 +4958,7 @@ export const useGameStore = create<GameStore>()(
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
               const serverPlan = await fetchServerPlan(supabase, user.id);
-              const resolvedPlanTier = resolvePlanTier(state.planTier, serverPlan);
+              const resolvedPlanTier = resolvePlanTier(state.planTier, serverPlan?.plan ?? null, serverPlan?.proExpiresAt ?? null);
               if (resolvedPlanTier !== state.planTier) set({ planTier: resolvedPlanTier });
 
               const entry = {

@@ -6,7 +6,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useGameStore } from '@/store/gameStore';
 import { isSupabaseConfigured, getSupabase } from '@/lib/supabase/client';
-import { resolvePlanTier } from '@/lib/entitlement';
+import { isMissingProExpiresAtColumnError, resolvePlanTier } from '@/lib/entitlement';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { InstallAppModal } from '@/components/layout/InstallAppModal';
 import { useIsMounted } from '@/hooks/useIsMounted';
@@ -82,19 +82,32 @@ export default function LandingAuthPage() {
   };
 
   // Entitlement: logado, quem manda no PRO é profiles.plan no servidor
-  // (ativação manual grava lá). Sem perfil/erro, mantém o plano local.
+  // (ativação manual grava lá), com o vencimento do mensal em
+  // pro_expires_at (null = vitalício; vencido rebaixa pra free).
+  // Sem perfil/erro, mantém o plano local.
   const syncPlanFromServer = async (
     supabase: NonNullable<Awaited<ReturnType<typeof getSupabase>>>,
     userId: string,
   ) => {
     try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('plan')
-        .eq('id', userId)
-        .maybeSingle();
+      const queryPlan = (columns: string) =>
+        supabase.from('profiles').select(columns).eq('id', userId).maybeSingle();
+      let result = await queryPlan('plan, pro_expires_at');
+      // Banco ainda sem a coluna (migração 20261221_04 não rodada):
+      // relê só o plan, comportamento antigo — login não trava por isso.
+      if (result.error && isMissingProExpiresAtColumnError(result.error)) {
+        result = await queryPlan('plan');
+      }
+      const { data, error } = result;
       if (!error && data) {
-        setPlanTier(resolvePlanTier(useGameStore.getState().planTier, (data as { plan?: unknown }).plan));
+        const row = data as { plan?: unknown; pro_expires_at?: unknown };
+        setPlanTier(
+          resolvePlanTier(
+            useGameStore.getState().planTier,
+            row.plan,
+            row.pro_expires_at as string | null | undefined,
+          ),
+        );
       }
     } catch {
       // Sem rede/perfil: segue com o plano local, login não trava por isso.
@@ -214,7 +227,7 @@ export default function LandingAuthPage() {
       const tier = useGameStore.getState().planTier;
       setSuccessMessage(tier === 'pro'
         ? 'PRO restaurado nesta conta. Bom jogo!'
-        : 'Esta conta ainda está FREE no servidor. Se já pagaste, aguarda a ativação (até 24h úteis) ou fala com a gente pelo e-mail da loja.');
+        : 'Esta conta está FREE no servidor (nunca ativou ou o mensal venceu). Se já pagaste, aguarda a ativação (até 24h úteis) ou fala com a gente pelo e-mail da loja.');
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : 'Falha ao restaurar.');
     } finally { setLoading(false); }

@@ -14,6 +14,7 @@ import { OverallBadge } from '@/components/game/OverallBadge';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { PerformanceIndicator } from '@/components/game/PerformanceIndicator';
 import { formatCurrency } from '@/lib/calculations';
+import { isOnLoan, loanFeeFor, LOAN_DURATION_WEEKS } from '@/engine/loan';
 import { 
   Briefcase, 
   Search, 
@@ -37,6 +38,7 @@ export default function TransferenciasPage() {
   const playerProfile = useGameStore((s) => s.playerProfile);
   const clubs = useGameStore((s) => s.clubs);
   const buyPlayerForClub = useGameStore((s) => s.buyPlayerForClub);
+  const loanPlayerForClub = useGameStore((s) => s.loanPlayerForClub);
   const sellPlayerFromClub = useGameStore((s) => s.sellPlayerFromClub);
   const pendingTransferOffer = useGameStore((s) => s.pendingTransferOffer);
   const triggerTransferOffer = useGameStore((s) => s.triggerTransferOffer);
@@ -102,6 +104,17 @@ export default function TransferenciasPage() {
     }
   };
 
+  const handleLoan = (player: Player & { marketValue: number }) => {
+    if (!currentClub) return;
+    const res = loanPlayerForClub(currentClub.id, player);
+    if (res.success) {
+      setFeedback({ message: res.message, type: 'success' });
+      confetti({ particleCount: 50, spread: 65, origin: { y: 0.6 } });
+    } else {
+      setFeedback({ message: res.message, type: 'error' });
+    }
+  };
+
   const handleSell = (player: Player & { marketValue: number }) => {
     if (!currentClub) return;
     if (currentClub.roster.length <= 15) {
@@ -154,6 +167,7 @@ export default function TransferenciasPage() {
                 'Janela de transferências: semanas 1–6 e 22–26. Agente livre assina a qualquer momento.',
               ] : [
                 'Contrate reforços e venda atletas do seu elenco — só do seu clube.',
+                `Empréstimo: taxa de 10% do valor de mercado ao clube dono, salário por sua conta e retorno automático em ${LOAN_DURATION_WEEKS} semanas (emprestado não pode ser vendido).`,
                 'Proposta abaixo de 80% do valor de mercado é recusada pelo vendedor.',
                 'Janela de transferências: semanas 1–6 e 22–26. Olhe orçamento e folha salarial antes de fechar.',
               ]}
@@ -333,6 +347,9 @@ export default function TransferenciasPage() {
                   <tbody className="divide-y divide-border">
                     {filteredMarket.map((player) => {
                       const canAfford = (currentClub?.budget || 0) >= player.marketValue;
+                      const loanFee = loanFeeFor(player);
+                      const canAffordLoan = (currentClub?.budget || 0) >= loanFee;
+                      const alreadyOnLoan = isOnLoan(player);
 
                       return (
                         <tr key={player.id} className="hover:bg-secondary/40 transition-colors">
@@ -341,6 +358,7 @@ export default function TransferenciasPage() {
                           </td>
                           <td className="py-2.5 px-3 font-bold text-foreground">
                             {player.name}
+                            {alreadyOnLoan && <span className="text-[9px] text-amber-400 font-bold ml-1">(Emprestado)</span>}
                           </td>
                           <td className="py-2.5 px-2 font-mono font-bold text-emerald-400">
                             {player.position}
@@ -353,19 +371,36 @@ export default function TransferenciasPage() {
                           </td>
                           <td className="py-2.5 px-3 font-mono font-black text-emerald-400">
                             {formatCurrency(player.marketValue)}
+                            <span className="block text-[10px] font-bold text-muted-foreground">
+                              Empréstimo: {formatCurrency(loanFee)} + salário
+                            </span>
                           </td>
                           <td className="py-2.5 px-3 text-right">
-                            <button
-                              onClick={() => handleBuy(player)}
-                              disabled={!canAfford}
-                              className={`py-1.5 px-3 rounded-xl font-black text-[11px] uppercase tracking-wider transition-transform active:scale-95 cursor-pointer ${
-                                canAfford
-                                  ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-sm'
-                                  : 'bg-secondary text-muted-foreground cursor-not-allowed opacity-50'
-                              }`}
-                            >
-                              {canAfford ? 'Contratar' : 'Sem Verba'}
-                            </button>
+                            <div className="flex flex-col sm:flex-row gap-1.5 justify-end">
+                              <button
+                                onClick={() => handleBuy(player)}
+                                disabled={!canAfford || alreadyOnLoan}
+                                className={`py-1.5 px-3 rounded-xl font-black text-[11px] uppercase tracking-wider transition-transform active:scale-95 cursor-pointer ${
+                                  canAfford && !alreadyOnLoan
+                                    ? 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shadow-sm'
+                                    : 'bg-secondary text-muted-foreground cursor-not-allowed opacity-50'
+                                }`}
+                              >
+                                {alreadyOnLoan ? 'Emprestado' : canAfford ? 'Contratar' : 'Sem Verba'}
+                              </button>
+                              <button
+                                onClick={() => handleLoan(player)}
+                                disabled={!canAffordLoan || alreadyOnLoan}
+                                title={`Empréstimo por ${LOAN_DURATION_WEEKS} semanas: taxa de ${formatCurrency(loanFee)} ao clube dono, salário por sua conta, retorno automático`}
+                                className={`py-1.5 px-3 rounded-xl font-black text-[11px] uppercase tracking-wider transition-transform active:scale-95 cursor-pointer ${
+                                  canAffordLoan && !alreadyOnLoan
+                                    ? 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 border border-amber-500/40'
+                                    : 'bg-secondary text-muted-foreground cursor-not-allowed opacity-50'
+                                }`}
+                              >
+                                Empréstimo
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -409,6 +444,7 @@ export default function TransferenciasPage() {
                         </td>
                         <td className="py-2.5 px-3 font-bold text-foreground">
                           {player.name} {idx < 11 && <span className="text-[9px] text-emerald-400 font-bold ml-1">(Titular)</span>}
+                          {isOnLoan(player) && <span className="text-[9px] text-amber-400 font-bold ml-1">(Emprestado)</span>}
                         </td>
                         <td className="py-2.5 px-2 font-mono font-bold text-emerald-400">
                           {player.position}
@@ -425,9 +461,15 @@ export default function TransferenciasPage() {
                         <td className="py-2.5 px-3 text-right">
                           <button
                             onClick={() => handleSell(player)}
-                            className="py-1.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30 font-black text-[11px] uppercase tracking-wider transition-transform active:scale-95 cursor-pointer"
+                            disabled={isOnLoan(player)}
+                            title={isOnLoan(player) ? 'Emprestado: volta ao clube dono no fim do prazo, não pode ser vendido' : undefined}
+                            className={`py-1.5 px-3 rounded-xl font-black text-[11px] uppercase tracking-wider transition-transform active:scale-95 cursor-pointer ${
+                              isOnLoan(player)
+                                ? 'bg-secondary text-muted-foreground cursor-not-allowed opacity-50'
+                                : 'bg-rose-500/20 hover:bg-rose-500/30 text-rose-400 border border-rose-500/30'
+                            }`}
                           >
-                            Vender Atleta
+                            {isOnLoan(player) ? 'Emprestado' : 'Vender Atleta'}
                           </button>
                         </td>
                       </tr>

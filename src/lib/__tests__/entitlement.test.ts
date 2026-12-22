@@ -5,6 +5,7 @@ import {
   clampRankingPoints,
   clampRankingSeasonYear,
   clampRankingTrophies,
+  isMissingProExpiresAtColumnError,
   isMissingRpcError,
   rankingPointsCeiling,
   resolvePlanTier,
@@ -21,6 +22,47 @@ describe('entitlement PRO (profiles.plan manda logado)', () => {
     expect(resolvePlanTier('free', undefined)).toBe('free');
     expect(resolvePlanTier('pro', 'superpro')).toBe('pro');
     expect(resolvePlanTier('free', 42)).toBe('free');
+  });
+});
+
+describe('PRO mensal com vencimento (profiles.pro_expires_at)', () => {
+  const now = new Date('2026-12-21T12:00:00.000Z');
+
+  it('mensal dentro do prazo segue pro; vencido rebaixa pra free', () => {
+    expect(resolvePlanTier('free', 'pro', '2027-01-20T12:00:00.000Z', now)).toBe('pro');
+    expect(resolvePlanTier('pro', 'pro', '2026-12-20T12:00:00.000Z', now)).toBe('free');
+    // No instante exato do vencimento já acabou.
+    expect(resolvePlanTier('pro', 'pro', now.toISOString(), now)).toBe('free');
+    expect(resolvePlanTier('pro', 'pro', new Date(now.getTime() + 1), now)).toBe('pro');
+  });
+
+  it('vitalício (null) e cliente antigo (sem a coluna) seguem pro', () => {
+    expect(resolvePlanTier('free', 'pro', null, now)).toBe('pro');
+    expect(resolvePlanTier('free', 'pro', undefined, now)).toBe('pro');
+    expect(resolvePlanTier('free', 'pro')).toBe('pro');
+  });
+
+  it('data inválida não quebra nem rebaixa quem pagou', () => {
+    expect(resolvePlanTier('free', 'pro', 'não-é-data', now)).toBe('pro');
+    expect(resolvePlanTier('free', 'pro', '', now)).toBe('pro');
+    expect(resolvePlanTier('free', 'pro', Number.NaN, now)).toBe('pro');
+    expect(resolvePlanTier('free', 'pro', new Date('lixo'), now)).toBe('pro');
+    // now inválido cai pro relógio real, sem throw.
+    expect(resolvePlanTier('free', 'pro', '2999-01-01T00:00:00.000Z', Number.NaN)).toBe('pro');
+  });
+
+  it('free do servidor manda mesmo com data futura; estranho mantém local', () => {
+    expect(resolvePlanTier('pro', 'free', '2999-01-01T00:00:00.000Z', now)).toBe('free');
+    expect(resolvePlanTier('pro', null, '2020-01-01T00:00:00.000Z', now)).toBe('pro');
+  });
+
+  it('fallback de leitura só quando a coluna pro_expires_at não existe', () => {
+    expect(isMissingProExpiresAtColumnError({ code: '42703', message: 'column profiles.pro_expires_at does not exist' })).toBe(true);
+    expect(isMissingProExpiresAtColumnError({ code: 'PGRST204', message: "Could not find the 'pro_expires_at' column" })).toBe(true);
+    expect(isMissingProExpiresAtColumnError({ message: 'pro_expires_at missing' })).toBe(true);
+    expect(isMissingProExpiresAtColumnError({ code: '42501', message: 'permission denied' })).toBe(false);
+    expect(isMissingProExpiresAtColumnError(null)).toBe(false);
+    expect(isMissingProExpiresAtColumnError(undefined)).toBe(false);
   });
 });
 
