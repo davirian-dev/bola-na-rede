@@ -10,6 +10,8 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
 import { HelpTip } from '@/components/layout/HelpTip';
 import { OnlinePvPArena } from '@/components/online/OnlinePvPArena';
+import { friendsRoomShareText, makeRoomCode, normalizeRoomCode, roomCodeFromUrl } from '@/engine/friendsRoom';
+import { buildWhatsAppShareUrl } from '@/lib/shareResult';
 import { salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
 import { Club, OnlineLeaderboardEntry } from '@/types/game';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
@@ -375,9 +377,20 @@ export default function OnlineModePage() {
           </div>
 
           {/* ABA 1: ARENA PVP X1 */}
-          {activeTab === 'arena' && (
+          {activeTab === 'arena' && (<>
+            <section className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4 space-y-2">
+              <h3 className="font-black">👥 Sala de amigos</h3>
+              <p className="text-xs text-muted-foreground">Desafio assíncrono pelo WhatsApp: cria o código, manda pro amigo e ele entra na mesma sala pra tentar fazer melhor na Arena. Sem fingir partida ao vivo.</p>
+              {(() => { const code = roomCodeFromUrl(typeof window!=='undefined'?window.location.search:'') ?? makeRoomCode(userActorName); return (<>
+                <p className="font-mono font-black text-lg tracking-widest">{code}</p>
+                <a className="inline-flex min-h-[44px] items-center rounded-xl bg-[#25D366] px-4 font-black text-zinc-950 text-xs" target="_blank" rel="noreferrer" href={buildWhatsAppShareUrl(friendsRoomShareText(userActorName, code, playerProfile?.overall))}>Convidar no WhatsApp</a>
+                <form className="flex gap-2" onSubmit={(e)=>{e.preventDefault(); const v=normalizeRoomCode(String(new FormData(e.currentTarget).get('sala')??'')); if(v) window.location.search=`?sala=${v}`;}}>
+                  <input name="sala" placeholder="Código do amigo" className="min-h-[44px] rounded-xl bg-background px-3 text-sm uppercase" maxLength={6} />
+                  <button className="min-h-[44px] rounded-xl bg-secondary px-4 font-black text-xs cursor-pointer">Entrar</button>
+                </form></>); })()}
+            </section>
             <OnlinePvPArena />
-          )}
+          </>)}
 
           {/* ABA 2: RANKING GLOBAL ONLINE (LEADERBOARD) */}
           {activeTab === 'ranking' && (

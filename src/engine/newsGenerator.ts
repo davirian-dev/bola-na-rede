@@ -750,3 +750,12 @@ export function generateWeeklyNews(
 
   return { news, updatedRecentTemplates };
 }
+
+/** Manchete de relação: técnico/torcida viram notícia quando saem do neutro. */
+export function relationshipHeadline(name: string, manager: number, fans: number): string | null {
+  if (manager >= 85) return `${name} é o queridinho do técnico: confiança total no vestiário`;
+  if (manager <= 25) return `Clima pesado: ${name} perde espaço com o técnico`;
+  if (fans >= 85) return `Torcida abraça ${name}: nome gritado na arquibancada`;
+  if (fans <= 25) return `Torcida cobra ${name} após sequência fraca`;
+  return null;
+}

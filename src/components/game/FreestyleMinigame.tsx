@@ -13,7 +13,7 @@ import {
   CELEBRATIONS, FREESTYLE_TRICKS, FreestyleMode, FreestyleResult, SkillDirection,
   SCENARIOS, ScenarioId, celebrationById, celebrationPose,
   chainMultiplier, cpuBattleScore, dribbleBook, duelBonusForTrick, duelShotChance,
-  cpuLevelForShells, finishDuel, finishFreestyle, generateTrack, judgeTrick, narrationLine,
+  cpuLevelForShells, finishDuel, shortLevel, finishFreestyle, generateTrack, judgeTrick, narrationLine,
   playerLook, scenarioById, styleRanking, trickForDirection, unlockedTricks,
   STYLE_METER_MAX, activateStyleSpecial, addStyleMeter, decayStyleMeter, ruaShotChance, ruaStyleScore, styleMeterGain, stylePassForChain,
   CUSTOM_OPTIONS, LIFESTYLE_ITEMS, PlayerCustomization, TOURNAMENT_ROUNDS,
@@ -510,6 +510,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           ? '✅ Objetivo do dia cumprido — volta amanhã pra outro'
           : `🎯 Objetivo do dia: ${dailyObjective.targetScore.toLocaleString('pt-BR')} pts no ${dailyObjective.modeLabel} · garante ${dailyObjective.rewardShells} conchas na sessão (toca pra ir)`}
       </button>
+      <button type="button" onClick={() => { setMode('circuito'); reset('circuito', run); setHud((h)=>({...h,time:shortLevel(seed).seconds,message:shortLevel(seed).label+' — sessão rápida, bate a meta!'})); }} className="w-full min-h-[44px] rounded-2xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-left text-xs font-bold cursor-pointer">⏱️ {shortLevel(seed).label} (toca pra jogar)</button>
       <div className="flex flex-wrap gap-1.5" aria-label="Modos freestyle">
         {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1'], ['equilibrio', '⚖️ Equilíbrio']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}

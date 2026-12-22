@@ -53,6 +53,25 @@ export function buildRoundResultShareText(input: RoundResultShareInput): string 
   return lines.join('\n');
 }
 
+const DIVISION_LABELS: Record<string,string> = { A:'Série A', B:'Série B', C:'Série C', D:'Série D', BASE:'Base', SUB20:'Sub-20', EUROPA:'Europa' };
+export function divisionLabel(division?: string): string | undefined {
+  if (!division) return undefined;
+  return DIVISION_LABELS[division] ?? division.replace(/_/g,' ');
+}
+/** Gancho de história do cartão: 1 linha comparável, sem poluição. */
+export function buildCareerHook(input:{division?:string;age?:number;trophies?:number;generation?:number}): string {
+  const parts:string[]=[];
+  const div=divisionLabel(input.division); if(div) parts.push(div);
+  if(typeof input.age==='number') parts.push(`${input.age} anos`);
+  if(typeof input.trophies==='number'&&input.trophies>0) parts.push(`${input.trophies} título(s)`);
+  if(typeof input.generation==='number'&&input.generation>1) parts.push(`geração ${input.generation} do legado`);
+  return parts.length?parts.join(' • '):'Da rua pro profissional';
+}
+export function buildCareerChallenge(division?:string): string {
+  const div=divisionLabel(division);
+  return div?`Alguém faz melhor na ${div}?`:'Alguém faz uma carreira melhor?';
+}
+
 export interface CareerShareInput {
   name: string;
   clubName?: string;
@@ -62,6 +81,8 @@ export interface CareerShareInput {
   goals?: number;
   assists?: number;
   matches?: number;
+  hook?: string;
+  challenge?: string;
   gameUrl?: string;
 }
 
@@ -79,6 +100,8 @@ export function buildCareerShareText(input: CareerShareInput): string {
   if (typeof input.assists === 'number') details.push(`${input.assists} assistência(s)`);
   if (typeof input.trophies === 'number') details.push(`${input.trophies} título(s)`);
   if (details.length > 0) lines.push(details.join(' • '));
+  if (input.hook) lines.push(input.hook);
+  if (input.challenge) lines.push(input.challenge);
 
   lines.push(`Começa a tua em segundos, sem cadastro: ${gameUrl}`);
   return lines.join('\n');

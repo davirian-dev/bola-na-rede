@@ -110,7 +110,7 @@ import {
   weeklyRelationshipDelta,
 } from '@/engine/careerStory';
 import type { DecisionPause, DecisionSimResult } from '@/types/game';
-import { generateWeeklyNews, dedupeNewsAgainstFeed } from '@/engine/newsGenerator';
+import { generateWeeklyNews, dedupeNewsAgainstFeed, relationshipHeadline } from '@/engine/newsGenerator';
 import { checkRecordNews } from '@/engine/realRecords';
 import { processSeasonEnd } from '@/engine/seasonEnd';
 import { buildHeirInheritance, legacyManagerOffers } from '@/engine/heirLegacy';
@@ -4344,6 +4344,7 @@ export const useGameStore = create<GameStore>()(
         if (streakResult.newsItem) {
           weeklyNews.unshift(streakResult.newsItem);
         }
+        if (updatedPlayerProfile) { const rh = relationshipHeadline(updatedPlayerProfile.name, updatedPlayerProfile.relationshipManager, updatedPlayerProfile.relationshipFans); if (rh && state.currentWeek % 4 === 0) weeklyNews.unshift({ id:`news-relation-${state.seasonYear}-${state.currentWeek}`, week: state.currentWeek, seasonYear: state.seasonYear, category:'achievement', headline: rh, body:'Relação com técnico e torcida mexe na moral e nas chances de jogar.', clubId: updatedPlayerProfile.clubId }); }
         if (boardNews) weeklyNews.unshift(boardNews);
         if (contractExpiryNews) weeklyNews.unshift(contractExpiryNews);
         if (firstCallUp && updatedPlayerProfile) {

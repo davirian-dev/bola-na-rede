@@ -125,3 +125,16 @@ describe('shareResultText', () => {
     expect(openWhatsApp).toHaveBeenCalledTimes(1);
   });
 });
+
+import { buildCareerChallenge, buildCareerHook, divisionLabel } from '../shareResult';
+describe('cartão de carreira', () => {
+  it('gancho com divisão, idade e títulos', () => {
+    expect(buildCareerHook({ division: 'D', age: 32, trophies: 2 })).toBe('Série D • 32 anos • 2 título(s)');
+    expect(divisionLabel('A')).toBe('Série A');
+    expect(buildCareerChallenge('D')).toBe('Alguém faz melhor na Série D?');
+  });
+  it('texto leva gancho, desafio e link', () => {
+    const t = buildCareerShareText({ name: 'Craque', hook: 'Série D • 32 anos', challenge: 'Alguém faz melhor na Série D?' });
+    expect(t).toContain('Série D • 32 anos'); expect(t).toContain('Alguém faz melhor'); expect(t).toContain('/jogar');
+  });
+});

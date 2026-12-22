@@ -29,6 +29,7 @@ import {
   deriveSeed,
   downgradeQuality,
   evaluateSwipe,
+  gestureSpinFromPath,
   resolveMoment,
   resolveQuality,
   shouldDowngradeForFps,
@@ -234,7 +235,7 @@ export function MomentPlayMinigame({
   const [power, setPower] = useState(0.85);
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<'idle' | 'animating' | 'result'>('idle');
-  const [feedback, setFeedback] = useState('Arraste pra mirar e solte pra executar — ou use os botões abaixo.');
+  const [feedback, setFeedback] = useState('Arraste curvo pra dar efeito na bola e solte pra executar — ou use os botões abaixo.');
   const [lastResult, setLastResult] = useState<MomentResult | null>(null);
   const [swipeResult, setSwipeResult] = useState<SwipeResult | null>(null);
   const [stage, setStage] = useState(0);
@@ -257,7 +258,7 @@ export function MomentPlayMinigame({
     result: null as MomentResult | null,
     aimX: 0.65,
     aimY: 0.55,
-    swipePath: [] as SwipePoint[],
+    swipePath: [] as SwipePoint[], gesturePath: [] as {x:number;y:number}[],
     swipeActive: false,
     stageDeadline: 0,
     reported: false,
@@ -340,6 +341,7 @@ export function MomentPlayMinigame({
         combo: playMode === 'continuity' ? combo : 0,
         pressureFactor,
         preferredFoot,
+        gestureSpin: gestureSpinFromPath(stateRef.current.gesturePath),
       });
       stateRef.current.result = result;
       stateRef.current.phase = 'animating';
@@ -468,7 +470,7 @@ export function MomentPlayMinigame({
       setFeedback(
         (nextMode ?? playMode) === 'swipe'
           ? 'Encoste e deslize sem soltar, passando pelos companheiros até o gol. Ou use as setas.'
-          : 'Arraste pra mirar e solte pra executar — ou use os botões abaixo.',
+          : 'Arraste curvo pra dar efeito na bola e solte pra executar — ou use os botões abaixo.',
       );
   };
 
@@ -789,6 +791,7 @@ export function MomentPlayMinigame({
       return;
     }
     const p = canvasPoint(e);
+    stateRef.current.gesturePath = [p];
     stateRef.current.aimX = Math.max(-1, Math.min(1, (p.x - W / 2) / 150));
     stateRef.current.aimY = Math.max(0, Math.min(1, (330 - p.y) / 260));
   };
@@ -805,6 +808,7 @@ export function MomentPlayMinigame({
     }
     if (e.buttons !== 1) return;
     const p = canvasPoint(e);
+    stateRef.current.gesturePath.push(p);
     stateRef.current.aimX = Math.max(-1, Math.min(1, (p.x - W / 2) / 150));
     stateRef.current.aimY = Math.max(0, Math.min(1, (330 - p.y) / 260));
   };

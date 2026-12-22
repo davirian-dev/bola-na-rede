@@ -9,6 +9,14 @@
 import { footAdvantage, sideFromAim, type Footedness } from './ambidexterity';
 
 export type MomentKind = 'pass' | 'shot';
+/** Curvatura do gesto do dedo (-1..1): desvio do meio do caminho vs corda. */
+export function gestureSpinFromPath(points: {x:number;y:number}[]): number {
+  if (points.length < 3) return 0;
+  const a=points[0], b=points[points.length-1], m=points[Math.floor(points.length/2)];
+  const dx=b.x-a.x, dy=b.y-a.y, len=Math.hypot(dx,dy); if(len<40) return 0;
+  const dev=((m.x-a.x)*dy-(m.y-a.y)*dx)/len;
+  return Math.max(-1,Math.min(1,dev/60));
+}
 
 export type PassTypeId =
   | 'curto' | 'enfiado' | 'lancamento' | 'cruzamento' | 'escanteio' | 'letra' | 'tabela';
@@ -151,6 +159,8 @@ export interface MomentInput {
   pressureFactor?: number;
   /** Pé dominante: ambidestro sem pé fraco e imprevisível; pé fraco penaliza. */
   preferredFoot?: Footedness;
+  /** Efeito do gesto curvo do dedo (-1..1), soma ao spin do tipo. */
+  gestureSpin?: number;
 }
 
 export interface MomentResult {
@@ -238,7 +248,7 @@ export function resolveMoment(input: MomentInput): MomentResult {
 
   // Spin: trivela/falta curvam pra fora do goleiro conforme o lado da mira;
   // folha seca quase não tem spin, mas balança (knuckle) pela seed.
-  let spin = def.spin * (input.aimX < 0 ? -1 : 1);
+  let spin = def.spin * (input.aimX < 0 ? -1 : 1) + Math.max(-1, Math.min(1, input.gestureSpin ?? 0)) * 0.8;
   if (def.id === 'escanteio') spin = def.spin; // sempre pra dentro
   const knucklePhase = rng() * Math.PI * 2;
   const knuckleAmp = def.id === 'folha_seca' ? 2.6 : 0;

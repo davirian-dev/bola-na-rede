@@ -965,3 +965,9 @@ export function pannaResult(canetaScored: boolean, goals: number, cpuGoals: numb
 export function replayShareText(nickname: string, score: number, judgeTotal: number): string {
   return `🎬 Replay em câmera lenta: ${nickname} fez ${score} pts no freestyle do Bola na Rede (juiz ${judgeTotal}/100). Da favela pro mundo! bolanarede.davirian.live/jogar`;
 }
+
+/** Nível curto estilo SkillTwins: 30s, meta fechada, sem sessão longa. */
+export function shortLevel(seed: string, level = 1): { seconds: number; targetScore: number; label: string } {
+  const lvl = Math.max(1, Math.min(10, level));
+  return { seconds: 30, targetScore: 800 + lvl * 250, label: `Nível curto ${lvl} · 30s · meta ${800 + lvl * 250} pts` };
+}

@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { WhatsAppShareButton } from '@/components/share/WhatsAppShareButton';
-import { buildCareerShareText } from '@/lib/shareResult';
+import { buildCareerChallenge, buildCareerHook, buildCareerShareText, divisionLabel } from '@/lib/shareResult';
 
 interface CareerShareCardModalProps {
   isOpen: boolean;
@@ -48,6 +48,8 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
     ? (playerProfile?.nickname || playerProfile?.name || 'Craque Brasileiro') 
     : (managerProfile?.name || 'Professor');
 
+  const hook = buildCareerHook({ division: currentClub?.division, age: mode==='player'?playerProfile?.age:undefined, trophies: trophies.length, generation });
+  const challenge = buildCareerChallenge(currentClub?.division);
   const overall = mode === 'player' ? (playerProfile?.overall || 75) : 80;
   const position = mode === 'player' ? (playerProfile?.position || 'ATA') : 'TEC';
 
@@ -62,18 +64,14 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
   };
 
   // Geração do Canvas de Alta Resolução e Download em PNG
-  const handleDownloadCard = () => {
-    setDownloading(true);
+  const drawCard = (): HTMLCanvasElement | null => {
 
     const canvas = document.createElement('canvas');
     canvas.width = 750;
     canvas.height = 1050;
     const ctx = canvas.getContext('2d');
 
-    if (!ctx) {
-      setDownloading(false);
-      return;
-    }
+    if (!ctx) return null;
 
     // 1. Fundo do Card com Gradiente Premium Dourado/Esmeralda
     const bgGrad = ctx.createLinearGradient(0, 0, 750, 1050);
@@ -145,17 +143,19 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
     ctx.fillStyle = '#a1a1aa';
     ctx.font = '700 24px sans-serif';
     ctx.fillText(
-      `${currentClub?.name || 'Futebol Brasileiro'} • Temporada ${seasonYear} • Geração ${generation}`,
+      `${currentClub?.name || 'Futebol Brasileiro'}${divisionLabel(currentClub?.division)?` • ${divisionLabel(currentClub?.division)}`:''} • OVR ${overall}`,
       375,
       525
     );
 
+    ctx.fillStyle = '#34d399'; ctx.font = '800 26px sans-serif';
+    ctx.fillText(hook, 375, 560);
     // Linha divisória dourada
     ctx.strokeStyle = '#eab308';
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(90, 560);
-    ctx.lineTo(660, 560);
+    ctx.moveTo(90, 585);
+    ctx.lineTo(660, 585);
     ctx.stroke();
 
     // 5. Grid dos 6 Atributos FIFA Style
@@ -199,16 +199,33 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
 
     ctx.fillStyle = '#a1a1aa';
     ctx.font = '700 20px sans-serif';
-    ctx.fillText('JOGUE GRÁTIS EM: BOLA NA REDE • CARREIRA', 375, 940);
+    ctx.fillStyle = '#ffffff'; ctx.font = '900 26px sans-serif';
+    ctx.fillText(challenge, 375, 925);
+    ctx.fillStyle = '#34d399'; ctx.font = '800 24px sans-serif';
+    ctx.fillText('bolanarede.davirian.live/jogar', 375, 965);
 
-    // Download do PNG
+    return canvas;
+  };
+  const cardFileName = `cartinha-${actorName.toLowerCase().replace(/\s+/g, '-')}-bolanarede.png`;
+  const handleDownloadCard = () => {
+    setDownloading(true);
+    const canvas = drawCard(); if (!canvas) { setDownloading(false); return; }
     const link = document.createElement('a');
-    link.download = `cartinha-${actorName.toLowerCase().replace(/\s+/g, '-')}-bolanarede.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
-
+    link.download = cardFileName; link.href = canvas.toDataURL('image/png'); link.click();
     confetti({ particleCount: 50, spread: 70, origin: { y: 0.6 } });
     setDownloading(false);
+  };
+  const handleShareCard = async () => {
+    const canvas = drawCard(); if (!canvas) return;
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/png'));
+    if (!blob) { handleDownloadCard(); return; }
+    const file = new File([blob], cardFileName, { type: 'image/png' });
+    const text = `${hook}\n${challenge}\nhttps://bolanarede.davirian.live/jogar`;
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ title: 'Minha carreira no Bola na Rede', text, files: [file] }); return; }
+      catch (e) { if (e instanceof Error && e.name === 'AbortError') return; }
+    }
+    handleDownloadCard();
   };
 
   return (
@@ -274,10 +291,11 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
               {actorName.toUpperCase()}
             </h3>
             <p className="text-[11px] text-muted-foreground font-semibold truncate">
-              {currentClub?.name || 'Futebol Brasileiro'} • Geração {generation}
+              {currentClub?.name || 'Futebol Brasileiro'}{divisionLabel(currentClub?.division) ? ` • ${divisionLabel(currentClub?.division)}` : ''} • OVR {overall}
             </p>
           </div>
 
+          <p className="text-center text-[11px] font-black text-emerald-400 pb-2">{hook}</p>
           {/* Grid de Atributos */}
           <div className="grid grid-cols-2 gap-2 text-xs py-2 border-t border-amber-500/30">
             <div className="flex items-center justify-between px-2">
@@ -309,7 +327,7 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
           {/* Rodapé da Cartinha */}
           <div className="pt-2 border-t border-border/40 text-center">
             <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400">
-              🏆 {trophies.length} Títulos • Bola na Rede
+              {challenge}<br />bolanarede.davirian.live/jogar
             </span>
           </div>
         </div>
@@ -326,6 +344,9 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
             {downloading ? 'Gerando Imagem...' : 'Baixar Cartinha PNG (Instagram/WhatsApp)'}
           </button>
 
+          <button type="button" onClick={() => void handleShareCard()} className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer active:scale-95">
+            <Share2 className="w-4 h-4" /> Compartilhar cartinha PNG
+          </button>
           <WhatsAppShareButton
             text={buildCareerShareText({
               name: actorName,
@@ -336,6 +357,7 @@ export function CareerShareCardModal({ isOpen, onClose }: CareerShareCardModalPr
               goals: mode === 'player' ? playerProfile?.stats?.goals : undefined,
               assists: mode === 'player' ? playerProfile?.stats?.assists : undefined,
               matches: mode === 'player' ? playerProfile?.stats?.matchesPlayed : undefined,
+              hook, challenge,
             })}
             title="Minha carreira no Bola na Rede"
             label="Compartilhar carreira no WhatsApp"
