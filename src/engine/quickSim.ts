@@ -203,6 +203,11 @@ export function simulateMatch(
     }
     // Onda C: ambiente (elenco/torcida) mexe no rendimento efetivo.
     calculatedOvr = clamp(calculatedOvr + (userState?.relationshipBonus ?? 0), 30, 99);
+    // Moral/energia com custo de verdade no OVR efetivo (teto ±2):
+    // exausto ou cabisbaixo rende menos; voando de moral, um empurrão.
+    const energyFx = userProfile.energy < 35 ? -2 : userProfile.energy < 55 ? -1 : 0;
+    const moraleFx = userProfile.morale < 35 ? -1 : userProfile.morale >= 85 ? 1 : 0;
+    calculatedOvr = clamp(calculatedOvr + energyFx + moraleFx, 30, 99);
     // Assinatura do usuário em 3 níveis CONQUISTADOS em campo (produção,
     // nota, fama, OVR): não nasce roubado, vira roubado.
     const earnedTraits = withSignatureLevel(

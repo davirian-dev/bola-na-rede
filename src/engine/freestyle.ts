@@ -216,7 +216,10 @@ export function finishFreestyle(params: {
   cpuScore?: number;
   won?: boolean;
 }): FreestyleResult {
-  const shells = shellsForScore(params.score, params.finished);
+  // Evento vencido (batalha/torneio/X1...) paga +1 concha sobre a sessão:
+  // a curva até os truques de 24-30 conchas não depende só de grind de score.
+  const eventBonus = (params.won === true || (params.mode === 'batalha' && params.cpuScore !== undefined && params.score > params.cpuScore)) ? 1 : 0;
+  const shells = Math.min(4, shellsForScore(params.score, params.finished) + eventBonus);
   return {
     ...params,
     shells,

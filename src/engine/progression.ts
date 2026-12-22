@@ -221,6 +221,10 @@ export function progressPlayerAttributes(
   baseGrowth *= 1 + Math.max(0, Math.min(0.15, options?.legendCardBonus || 0));
   // Pacote da posição: treinar no foco recomendado rende 15% a mais.
   baseGrowth *= trainingFocusMultiplier(profile.position, focus);
+  // MC/VOL: OVR espalhado por todos os macros (def/fis pesam e o foco não
+  // cobre) — sem compensação o pico mediano ficava 77-78 contra 83-87 das
+  // outras posições no harness. Compensação só nessas duas, sem inflar geral.
+  if (profile.position === 'MC' || profile.position === 'VOL') baseGrowth *= 1.22;
   // Retorno decrescente perto do potencial: carreira não satura aos 19.
   const headroom = Math.max(0, profile.potential - profile.overall);
   baseGrowth *= Math.max(0.1, Math.min(1, headroom / 30));
@@ -262,9 +266,13 @@ export function progressPlayerAttributes(
     for (const attr of broadAttrs) {
       if (focusAttrs.includes(attr)) continue;
       if ((attrs[attr] as number | undefined) === undefined) continue;
-      const rate = keyAttrs.includes(attr) ? 0.42 : 0.26;
-      applyFractionalGain(attrs, progress, attr, baseGrowth * rate,
-        attributeCap(profile.potential, focus, attr, isGoalkeeper));
+      const isKey = keyAttrs.includes(attr);
+      const rate = isKey ? 0.55 : 0.26;
+      // Atributo-chave da posição fora do foco não para em potencial-4:
+      // MC/VOL espalham o OVR por macros que o foco não cobre e batiam
+      // teto ~77-78 enquanto PE/GOL iam a 86-87 (harness 128 carreiras).
+      const cap = attributeCap(profile.potential, focus, attr, isGoalkeeper) + (isKey ? 4 : 0);
+      applyFractionalGain(attrs, progress, attr, baseGrowth * rate, Math.min(99, cap));
     }
   }
 
@@ -296,7 +304,11 @@ export function progressPlayerAttributes(
   // Energia tem custo de verdade (antes só subia e travava em 100:
   // energético/descanso eram inúteis). Treino+ jogo cansa; descanso recupera.
   let newEnergy = profile.energy;
-  const energyDelta = focus === 'rest' ? 35 : options?.playedMatch ? -4 : -1;
+  // Recuperação natural da semana (+18) entra aqui; o custo do esforço da
+  // partida (-12/-25/-45) é cobrado no fim do jogo. Saldo: cadenciado +2,
+  // normal -11, sangue no olho -31 — descanso/energético viram escolha,
+  // não obrigação a cada 3 semanas.
+  const energyDelta = focus === 'rest' ? 35 : options?.playedMatch ? 14 : 17;
   newEnergy = Math.max(5, Math.min(100, newEnergy + energyDelta));
 
   // Lesão conta semanas de verdade; fisio contratado acelera lesão longa.

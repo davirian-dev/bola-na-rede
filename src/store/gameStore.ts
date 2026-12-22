@@ -1356,7 +1356,7 @@ export const useGameStore = create<GameStore>()(
         const rewardedThisWeek = prev.lastRewardWeek === state.currentWeek && prev.lastRewardSeasonYear === state.seasonYear;
         const sameShellWeek = prev.shellsWeek === state.currentWeek && prev.shellsWeekSeasonYear === state.seasonYear;
         const shellsEarnedThisWeek = sameShellWeek ? (prev.shellsEarnedThisWeek || 0) : 0;
-        const shellGrant = Math.max(0, Math.min(3, Math.floor(shells || 0), 6 - shellsEarnedThisWeek));
+        const shellGrant = Math.max(0, Math.min(4, Math.floor(shells || 0), 8 - shellsEarnedThisWeek));
         const freestyle = {
           bestScore: Math.max(prev.bestScore || 0, safeScore),
           bestChain: Math.max(prev.bestChain || 0, safeChain),
