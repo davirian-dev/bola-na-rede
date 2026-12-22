@@ -120,3 +120,43 @@ export function freeAgentBaseWage(overall: number): number {
   if (overall >= 55) return 2000;
   return 900;
 }
+
+
+export interface ContractExpiryOutcome {
+  renewed: boolean;
+  contractWeeks: number;
+  weeklyWage: number;
+  message: string;
+}
+
+/**
+ * Fim de contrato do jogador: antes o contador zerava e nada acontecia
+ * (salário eterno sem contrato). Clube renova quem rende perto/acima do
+ * nível dele; abaixo, dispensa p/ agente livre — fracasso tem caminho e
+ * recuperação (sondar proposta como agente livre), não softlock.
+ */
+export function contractExpiryOutcome(params: {
+  overall: number;
+  clubReputation: number;
+  currentWage: number;
+  averageRating: number;
+  squadStatus?: string;
+}): ContractExpiryOutcome {
+  const clubLevel = 45 + params.clubReputation * 0.45; // rep 50≈68, rep 90≈86
+  const performs = params.overall >= clubLevel - 6 || params.averageRating >= 7.0;
+  if (performs) {
+    const fair = Math.max(800, Math.round(900 * Math.exp((params.overall - 50) * 0.16) / 100) * 100);
+    return {
+      renewed: true,
+      contractWeeks: params.overall >= 78 ? 144 : 96,
+      weeklyWage: Math.max(params.currentWage, fair),
+      message: 'Contrato renovado: o clube confia no teu rendimento.',
+    };
+  }
+  return {
+    renewed: false,
+    contractWeeks: 0,
+    weeklyWage: 0,
+    message: 'Contrato encerrado sem renovação: você vira agente livre. Sonde propostas no Mercado da Bola p/ assinar com outro clube.',
+  };
+}

@@ -86,7 +86,7 @@ import { suspensionForCards } from '@/engine/injuryDiscipline';
 import { evaluateRoleMerit, reviewUserRoles, ROLE_ICON, ROLE_LABEL, TeamRoleKind } from '@/engine/roleMerit';
 import { coachDevelopmentBonusChance, coachTrainingBonusChance } from '@/engine/coachImpact';
 import { resolveTeamRoles } from '@/engine/teamRoles';
-import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, evaluateFans, weeklyClubFinances } from '@/engine/managerEngine';
+import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, evaluateFans, nextManagerReputation, weeklyClubFinances } from '@/engine/managerEngine';
 import { arenaCareerReward, arenaDivisionForElo } from '@/engine/modosLoop';
 import { achievementStatsFromProfiles, effectiveTrainingBonus, evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
 import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
@@ -153,7 +153,7 @@ import {
   clubMinOverallForInterest,
 } from '@/engine/economyRules';
 import { resolvePreferredFoot } from '@/engine/vipStadium';
-import { rescissionQuote, negotiateWage, freeAgentBaseWage } from '@/engine/contractExit';
+import { rescissionQuote, negotiateWage, freeAgentBaseWage, contractExpiryOutcome } from '@/engine/contractExit';
 import { CELEBRATIONS, customizationFromAvatar } from '@/engine/freestyle';
 import { decideSimulatedTransfer } from '@/engine/transferDecision';
 import { accumulatePositionStats, applyPositionSwitch, emptyPositionStats, packFor } from '@/engine/positionPacks';
@@ -3381,6 +3381,8 @@ export const useGameStore = create<GameStore>()(
           if (nextClubs) healedClubs = nextClubs;
         }
 
+        let contractExpiryNews: NewsItem | undefined;
+
         // 2. SIMULAÇÃO MATEMÁTICA DAS PARTIDAS DA SEMANA ATUAL
         const {
           updatedFixtures,
@@ -3678,6 +3680,44 @@ export const useGameStore = create<GameStore>()(
             contractWeeksRemaining: Math.max(0, (prog.updatedProfile.contractWeeksRemaining ?? 48) - 1),
           };
 
+          // Fim de contrato: renova quem rende, dispensa quem não rende
+          // (antes zerava e o salário continuava eterno sem contrato).
+          if (
+            updatedPlayerProfile.contractWeeksRemaining === 0
+            && !updatedPlayerProfile.isFreeAgent
+            && !updatedPlayerProfile.isYouthTeam
+            && !updatedPlayerProfile.retired
+          ) {
+            const expiryClub = healedClubs[updatedPlayerProfile.clubId];
+            const outcome = contractExpiryOutcome({
+              overall: updatedPlayerProfile.overall,
+              clubReputation: expiryClub?.reputation ?? 55,
+              currentWage: updatedPlayerProfile.weeklyWage,
+              averageRating: updatedPlayerProfile.stats.averageRating || 0,
+              squadStatus: currentSquadStatus,
+            });
+            updatedPlayerProfile = {
+              ...updatedPlayerProfile,
+              contractWeeksRemaining: outcome.contractWeeks,
+              weeklyWage: outcome.weeklyWage,
+              isFreeAgent: !outcome.renewed,
+              freeAgentSinceWeek: outcome.renewed ? undefined : state.currentWeek,
+              isCaptain: outcome.renewed ? updatedPlayerProfile.isCaptain : false,
+              morale: Math.max(5, Math.min(100, updatedPlayerProfile.morale + (outcome.renewed ? 4 : -12))),
+            };
+            contractExpiryNews = {
+              id: `news-contrato-${Date.now()}`,
+              week: state.currentWeek,
+              seasonYear: state.seasonYear,
+              category: 'transfer',
+              headline: outcome.renewed
+                ? `${updatedPlayerProfile.name} renova com o ${expiryClub?.name ?? 'clube'}`
+                : `${expiryClub?.name ?? 'Clube'} não renova e ${updatedPlayerProfile.name} vira agente livre`,
+              body: outcome.message,
+              clubId: updatedPlayerProfile.clubId,
+            };
+          }
+
           if (prog.promotedToSenior) {
             promoted = true;
           }
@@ -3824,10 +3864,10 @@ export const useGameStore = create<GameStore>()(
 
             const squadMorale = Math.max(15, Math.min(100,
               (updatedManagerProfile.squadMorale ?? 65) + (isWin ? 3 : isDraw ? 0 : -3)));
-            const fanApproval = evaluateFans({
+            const fanApproval = Math.max(0, Math.min(100, evaluateFans({
               current: updatedManagerProfile.fanApproval ?? updatedManagerProfile.fansConfidence ?? 70,
               won: isWin, drew: isDraw, isDerby,
-            });
+            }) + finances.breakdown.fanDelta));
 
             updatedManagerProfile = {
               ...updatedManagerProfile,
@@ -3851,6 +3891,12 @@ export const useGameStore = create<GameStore>()(
               squadMorale,
               fanApproval,
               fansConfidence: fanApproval,
+              reputation: nextManagerReputation({
+                current: updatedManagerProfile.reputation ?? 50,
+                boardConfidence: board.boardConfidence,
+                fanApproval,
+                won: isWin, drew: isDraw, dismissed: board.dismissed,
+              }),
               entrosamento: Math.min(100, (updatedManagerProfile.entrosamento ?? 65) + 0.6),
               tacticalFamiliarity: Math.min(100, (updatedManagerProfile.tacticalFamiliarity ?? 55) + 0.8),
             };
@@ -4113,6 +4159,7 @@ export const useGameStore = create<GameStore>()(
           weeklyNews.unshift(streakResult.newsItem);
         }
         if (boardNews) weeklyNews.unshift(boardNews);
+        if (contractExpiryNews) weeklyNews.unshift(contractExpiryNews);
         if (firstCallUp && updatedPlayerProfile) {
           weeklyNews.unshift({
             id: `news-callup-${Date.now()}`,

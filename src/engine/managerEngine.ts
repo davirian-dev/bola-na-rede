@@ -332,6 +332,7 @@ export interface WeeklyFinanceResult {
   breakdown: {
     ticketRevenue: number; tvRevenue: number; sponsorRevenue: number; prizeRevenue: number;
     wages: number; staffCosts: number; operatingCosts: number; net: number;
+    attendance: number; fanDelta: number;
   };
 }
 
@@ -345,11 +346,14 @@ export function weeklyClubFinances(input: WeeklyFinanceInput): WeeklyFinanceResu
   const stadium = manager.stadiumUpgrades || { comfortLevel: 1, vipLevel: 1, marketingLevel: 1, ticketPrice: 50 };
   const ticketPrice = clamp(stadium.ticketPrice || 50, 10, 400);
   const fanApproval = clamp(manager.fanApproval ?? manager.fansConfidence ?? 70, 0, 100);
-  // Preço alto espanta público; conforto/torcida seguram a ocupação.
-  const priceFactor = clamp(1.15 - (ticketPrice - 50) / 220, 0.35, 1.2);
+  // Elasticidade de verdade: antes preço 400 rendia 2,4x o preço 50
+  // (fator linear com piso) e o ótimo era sempre o teto. Curva de demanda:
+  // ótimo de bilheteria perto de R$40-70; acima disso público cai mais
+  // rápido que o preço sobe, e a torcida ainda cobra (fanDelta).
+  const priceFactor = clamp(Math.pow(60 / ticketPrice, 1.3), 0.05, 1.3);
   const attendance = input.attendanceRate !== undefined
     ? clamp(input.attendanceRate, 0, 1)
-    : clamp((0.42 + fanApproval / 160 + stadium.comfortLevel * 0.035) * priceFactor, 0.12, 0.98);
+    : clamp((0.42 + fanApproval / 160 + stadium.comfortLevel * 0.035) * priceFactor, 0.04, 0.98);
   const vipBonus = 1 + (stadium.vipLevel - 1) * 0.09;
   const ticketRevenue = input.playedHome
     ? Math.round((club.stadiumCapacity || 10000) * attendance * ticketPrice * vipBonus)
@@ -395,6 +399,9 @@ export function weeklyClubFinances(input: WeeklyFinanceInput): WeeklyFinanceResu
       sponsorRevenue: Math.round(sponsorRevenue * revenueFactor),
       prizeRevenue: Math.round(prizeRevenue * revenueFactor),
       wages, staffCosts, operatingCosts, net,
+      attendance,
+      // Ingresso caro corrói a torcida; preço popular aproxima.
+      fanDelta: input.playedHome ? (ticketPrice > 160 ? -3 : ticketPrice > 110 ? -2 : ticketPrice > 80 ? -1 : ticketPrice <= 35 ? 1 : 0) : 0,
     },
   };
 }
@@ -494,4 +501,21 @@ export function evaluateFans(input: {
   else fans -= input.isDerby ? 4.4 : 2.4;
   fans += (60 - fans) * 0.015;
   return Math.max(10, Math.min(100, Math.round(fans * 10) / 10));
+}
+
+
+/**
+ * Reputação do técnico (0-100): deriva devagar p/ a média de diretoria e
+ * torcida e reage ao resultado — antes era número parado da criação.
+ * Demissão derruba; sequência boa constrói nome p/ clubes maiores.
+ */
+export function nextManagerReputation(params: {
+  current: number; boardConfidence: number; fanApproval: number;
+  won: boolean; drew: boolean; dismissed?: boolean;
+}): number {
+  const target = (params.boardConfidence + params.fanApproval) / 2;
+  const drift = Math.sign(target - params.current) * Math.min(1.5, Math.abs(target - params.current) * 0.08);
+  const result = params.won ? 0.8 : params.drew ? 0.1 : -0.9;
+  const dismissal = params.dismissed ? -12 : 0;
+  return Math.max(5, Math.min(99, Math.round((params.current + drift + result + dismissal) * 10) / 10));
 }

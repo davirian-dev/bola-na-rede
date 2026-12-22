@@ -264,7 +264,19 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
         stats: { goals: 0, assists: 0, matches: 0, averageRating: 6 },
       } as Player;
     };
-    const agedRoster = club.roster.map(agePlayer);
+    // Elenco renovando: contrato vencido não fica eterno de graça.
+    // Quem rende renova (salário reajustado pelo OVR); veterano fraco ou
+    // caro demais p/ divisão sai e a base repõe (youthIntake abaixo).
+    const renewOrRelease = (pl: Player): Player | null => {
+      if (isUserEntry(pl) || pl.contractWeeks > 0) return pl;
+      const fairWage = Math.round(800 * Math.exp((pl.overall - 50) * 0.16) / 100) * 100;
+      const divisionWageCeiling = club.division === 'A' ? 400_000 : club.division === 'B' ? 120_000 : club.division === 'C' ? 45_000 : 18_000;
+      const wanted = Math.max(pl.wage, fairWage);
+      if (pl.age >= 34 && pl.overall < 68) return null;
+      if (wanted > divisionWageCeiling && pl.overall < 78) return null;
+      return { ...pl, contractWeeks: pl.age >= 32 ? 48 : pl.overall >= 78 ? 144 : 96, wage: Math.min(wanted, divisionWageCeiling) };
+    };
+    const agedRoster = club.roster.map(agePlayer).map(renewOrRelease).filter((pl): pl is Player => pl !== null);
     const agedYouth = club.youthRoster.map(agePlayer);
     // Base estourada de idade: 22+ sobe pro profissional ou sai.
     const promoted = agedYouth.filter((p) => p.age >= 22 && (isUserEntry(p) || p.overall >= 62));
