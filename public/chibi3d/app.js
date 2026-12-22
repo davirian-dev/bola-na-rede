@@ -1662,18 +1662,40 @@
       var _u = Math.min(1, (window.__moveT || 0) / _clip.dur);
       var _c = _clip.contact || 0.5, _after = Math.max(0, _u - _c);
       if (state.move === "embaixadinha") {
-        ballGroup.position.set(Math.sin(_u * Math.PI * 2) * 0.28,
-          0.55 + Math.abs(Math.sin(_u * Math.PI * 2)) * 0.55, 0.72);
+        ballGroup.position.set(Math.sin(_u * Math.PI * 2) * 0.20,
+          0.50 + Math.abs(Math.sin(_u * Math.PI * 2)) * 0.60, 0.55);
       } else if (state.move === "conducao") {
-        ballGroup.position.set(Math.sin(_u * Math.PI * 2) * 0.30, 0.21, 0.85 + Math.sin(_u * Math.PI * 4) * 0.08);
+        ballGroup.position.set(Math.sin(_u * Math.PI * 2) * 0.24, 0.21, 0.60 + Math.sin(_u * Math.PI * 4) * 0.07);
       } else if (state.move === "goleiro") {
         ballGroup.position.set(-0.45 - _after * 1.6, 1.85 - _after * 1.2, 0.75 + _after * 0.8);
+      } else if (state.move === "around") {
+        // bola no ar, perna gira em volta dela
+        ballGroup.position.set(0.32 + Math.cos(_u * Math.PI * 2) * 0.30,
+          0.92 + Math.sin(_u * Math.PI * 2) * 0.22, 0.72);
+      } else if (state.move === "clipper") {
+        // sobe, fica presa na panturrilha, solta no fim
+        var _hold = _u < 0.34 ? _u / 0.34 : _u < 0.8 ? 1 : 1 - (_u - 0.8) / 0.2;
+        ballGroup.position.set(0.30, 0.21 + _hold * 0.62, 0.58);
+      } else if (state.move === "rainbow") {
+        // atrás do calcanhar, arco por cima da cabeça, cai na frente
+        ballGroup.position.set(0.42 - _u * 0.18,
+          0.25 + Math.sin(Math.min(1, Math.max(0, (_u - 0.26) / 0.62)) * Math.PI) * 2.85,
+          -0.30 + _u * 2.1);
+      } else if (state.move === "bicicleta") {
+        ballGroup.position.set(0.34, _u < _c ? 2.85 - _u * 0.8 : 2.42 + _after * 0.6,
+          _u < _c ? 0.35 : 0.35 + _after * 3.6);
+      } else if (state.move === "voleio") {
+        ballGroup.position.set(0.26, _u < _c ? 2.3 - _u * 2.4 : 1.1 + _after * 1.4 - _after * _after * 1.2,
+          _u < _c ? 0.55 : 0.55 + _after * 3.6);
+      } else if (state.move === "akka") {
+        ballGroup.position.set(_u < _c ? -0.28 + _u * 0.5 : 0.02 - _after * 1.1,
+          0.21 + Math.sin(Math.min(1, _u / 0.8) * Math.PI) * 0.35, 0.58 + _after * 0.9);
       } else if (state.move === "cabecada") {
-        ballGroup.position.set(0, _u < _c ? 2.9 - _u * 0.7 : 2.55 + _after * 0.5,
-          _u < _c ? 0.55 : 0.55 + _after * 3.2);
+        ballGroup.position.set(0.30, _u < _c ? 2.70 - _u * 0.5 : 2.42 + _after * 0.4,
+          _u < _c ? 0.45 : 0.45 + _after * 3.2);
       } else {
-        ballGroup.position.set(0.30 + _after * 0.7, 0.21 + _after * 1.5 - _after * _after * 1.1,
-          0.85 + _after * 3.4);
+        ballGroup.position.set(0.22 + _after * 0.7, 0.21 + _after * 1.5 - _after * _after * 1.1,
+          0.60 + _after * 3.4);
       }
       ballGroup.rotation.x = -_u * 6;
       var _ring = ballGroup.getObjectByName("impactRing");

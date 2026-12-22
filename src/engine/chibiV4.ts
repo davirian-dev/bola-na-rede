@@ -67,11 +67,11 @@ export interface ChibiState {
 
 /** Ação + frame do chibi pelo estado do jogo; corrida presa à velocidade. */
 export function chibiFrame(now: number, state: ChibiState, speedFactor = 1): { action: ChibiAction; index: number } {
-  if (state.celebrating) return { action: 'comemoracao', index: Math.floor(now / 180) % 8 };
-  if (state.shooting) return { action: 'chute', index: Math.floor(now / 110) % 8 };
-  if (state.juggling) return { action: 'embaixadinha', index: Math.floor(now / 160) % 8 };
+  if (state.celebrating) return { action: 'comemoracao', index: Math.floor(now / 150) % 8 };
+  if (state.shooting) return { action: 'chute', index: Math.floor(now / 95) % 8 };
+  if (state.juggling) return { action: 'embaixadinha', index: Math.floor(now / 140) % 8 };
   if (state.balancing) return { action: 'equilibrio', index: Math.floor(now / 200) % 8 };
-  if (state.tricking) return { action: 'truque', index: Math.floor(now / 140) % 8 };
+  if (state.tricking) return { action: 'truque', index: Math.floor(now / 120) % 8 };
   const cycleMs = 95 / Math.max(0.4, Math.min(2.2, speedFactor));
   return { action: 'corrida', index: Math.floor(now / cycleMs) % 8 };
 }
@@ -89,19 +89,19 @@ export function chibiPose(action: ChibiAction, index: number): ChibiPose {
   const t = (index % 8) / 8;
   const wave = Math.sin(t * Math.PI * 2);
   switch (action) {
-    case 'corrida': return { dx: wave * 4, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 10, rot: wave * 0.07, scaleX: 1, scaleY: 1 - Math.abs(wave) * 0.03 };
-    case 'truque': return { dx: wave * 8, dy: -Math.sin(t * Math.PI) * 26, rot: wave * 0.16, scaleX: 0.55 + Math.abs(Math.cos(t * Math.PI * 2)) * 0.45, scaleY: 1.04 };
+    case 'corrida': return { dx: wave * 6, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 16, rot: wave * 0.10, scaleX: 1, scaleY: 1 - Math.abs(wave) * 0.03 };
+    case 'truque': return { dx: wave * 10, dy: -Math.sin(t * Math.PI) * 34, rot: wave * 0.20, scaleX: 0.55 + Math.abs(Math.cos(t * Math.PI * 2)) * 0.45, scaleY: 1.04 };
     case 'chute': return { dx: wave * 6, dy: -Math.sin(t * Math.PI) * 12, rot: -0.14 + t * 0.28, scaleX: 1.05, scaleY: 0.97 };
-    case 'comemoracao': return { dx: wave * 6, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 34, rot: wave * 0.1, scaleX: 1, scaleY: 1.05 };
+    case 'comemoracao': return { dx: wave * 8, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 42, rot: wave * 0.13, scaleX: 1, scaleY: 1.05 };
     case 'equilibrio': return { dx: wave * 5, dy: 0, rot: wave * 0.09, scaleX: 1, scaleY: 1 };
-    case 'embaixadinha': return { dx: wave * 5, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 14, rot: wave * 0.06, scaleX: 1, scaleY: 1 };
-    case 'akka': return { dx: wave * 14, dy: -Math.sin(t * Math.PI) * 10, rot: wave * 0.14, scaleX: 1, scaleY: 0.98 };
-    case 'cabecada': return { dx: 0, dy: -Math.sin(t * Math.PI) * 30, rot: Math.sin(t * Math.PI) * 0.12, scaleX: 1, scaleY: 1.03 };
+    case 'embaixadinha': return { dx: wave * 6, dy: -Math.abs(Math.sin(t * Math.PI * 2)) * 20, rot: wave * 0.08, scaleX: 1, scaleY: 1 };
+    case 'akka': return { dx: wave * 20, dy: -Math.sin(t * Math.PI) * 14, rot: wave * 0.18, scaleX: 1, scaleY: 0.98 };
+    case 'cabecada': return { dx: 0, dy: -Math.sin(t * Math.PI) * 38, rot: Math.sin(t * Math.PI) * 0.15, scaleX: 1, scaleY: 1.03 };
     case 'passe': return { dx: wave * 6, dy: -Math.abs(wave) * 6, rot: -0.08 + t * 0.16, scaleX: 1.03, scaleY: 0.98 };
-    case 'carrinho': return { dx: t * 18 - 9, dy: Math.sin(t * Math.PI) * 16, rot: Math.sin(t * Math.PI) * 0.22, scaleX: 1.06, scaleY: 0.92 };
-    case 'goleiro': return { dx: wave * 16, dy: -Math.sin(t * Math.PI) * 22, rot: wave * 0.28, scaleX: 1.04, scaleY: 1 };
+    case 'carrinho': return { dx: t * 26 - 13, dy: Math.sin(t * Math.PI) * 20, rot: Math.sin(t * Math.PI) * 0.28, scaleX: 1.06, scaleY: 0.92 };
+    case 'goleiro': return { dx: wave * 22, dy: -Math.sin(t * Math.PI) * 30, rot: wave * 0.34, scaleX: 1.04, scaleY: 1 };
     case 'bicicleta': return { dx: 0, dy: -Math.sin(t * Math.PI) * 34, rot: -t * Math.PI * 0.9, scaleX: 1, scaleY: 1 };
-    case 'tristeza': return { dx: 0, dy: Math.abs(wave) * 3, rot: wave * 0.03, scaleX: 0.98, scaleY: 0.96 };
+    case 'tristeza': return { dx: 0, dy: Math.abs(wave) * 5, rot: wave * 0.04, scaleX: 0.97, scaleY: 0.93 };
     default: return { dx: 0, dy: wave * 2, rot: 0, scaleX: 1, scaleY: 1 };
   }
 }

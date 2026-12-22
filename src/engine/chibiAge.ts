@@ -16,6 +16,14 @@ export const CHIBI_MOVES = [
   { id: 'chapeu', label: 'Chapéu' },
   { id: 'goleiro', label: 'Goleiro' },
   { id: 'carrinho', label: 'Carrinho' },
+  { id: 'around', label: 'Around' },
+  { id: 'clipper', label: 'Clipper' },
+  { id: 'rainbow', label: 'Rainbow' },
+  { id: 'danca', label: 'Dança' },
+  { id: 'bicicleta', label: 'Bicicleta' },
+  { id: 'voleio', label: 'Voleio' },
+  { id: 'akka', label: 'Akka' },
+  { id: 'tristeza', label: 'Tristeza' },
 ] as const;
 export type ChibiMove = (typeof CHIBI_MOVES)[number]['id'];
 
