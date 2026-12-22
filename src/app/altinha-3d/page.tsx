@@ -28,6 +28,7 @@ import {
   updateRecord,
   type AltinhaDailyClaimState,
   type AltinhaHitGrade,
+  type AltinhaLateralGrade,
   type AltinhaTimingState,
 } from '@/engine/altinhaTiming';
 import { HelpTip } from '@/components/layout/HelpTip';
@@ -106,7 +107,7 @@ function loadDaily(dateKey: string): DailyStored {
 
 type Phase = 'idle' | 'playing' | 'over';
 
-interface Feedback { grade: AltinhaHitGrade | 'timeout'; points: number; id: number }
+interface Feedback { grade: AltinhaHitGrade | 'timeout'; points: number; id: number; lateral?: AltinhaLateralGrade; postureBroken?: boolean }
 
 const FEEDBACK_LABEL: Record<Feedback['grade'], string> = {
   perfeito: 'PERFEITO!',
@@ -215,13 +216,15 @@ export default function Altinha3DPage() {
     }
   }, []);
 
-  const tap = useCallback(() => {
+  // Toque com posição: -1 esquerda … 1 direita. Bola fora do eixo pede
+  // buscar do lado dela; tocar de longe força a postura (ver engine).
+  const tap = useCallback((playerOffset = 0) => {
     if (phaseRef.current !== 'playing') return;
     if (cycleElapsedRef.current < TAP_GRACE_MS) return;
     const distance = Math.abs(scaleRef.current - 1);
-    const { state: next, grade, pointsEarned } = applyTouch(gameRef.current, distance);
+    const { state: next, grade, pointsEarned, lateral, postureBroken } = applyTouch(gameRef.current, distance, playerOffset);
     feedbackIdRef.current += 1;
-    setFeedback({ grade, points: pointsEarned, id: feedbackIdRef.current });
+    setFeedback({ grade, points: pointsEarned, id: feedbackIdRef.current, lateral, postureBroken });
     cycleElapsedRef.current = 0;
     scaleRef.current = RING_START_SCALE;
     commitGame(next);
@@ -246,14 +249,14 @@ export default function Altinha3DPage() {
       if (scale < 1 - ALTINHA_GOOD_WINDOW) {
         const next = applyTimeout(gameRef.current);
         feedbackIdRef.current += 1;
-        setFeedback({ grade: 'timeout', points: 0, id: feedbackIdRef.current });
+        setFeedback({ grade: 'timeout', points: 0, id: feedbackIdRef.current, lateral: 'centrado' });
         cycleElapsedRef.current = 0;
         scaleRef.current = RING_START_SCALE;
         commitGame(next);
         finishIfOver(next);
       } else if (ringRef.current) {
         const distance = Math.abs(scale - 1);
-        ringRef.current.style.transform = `translate(-50%, -50%) scale(${scale})`;
+        ringRef.current.style.transform = `translate(calc(-50% + ${gameRef.current.ballOffset * 92}px), -50%) scale(${scale})`;
         ringRef.current.style.borderColor = distance <= ALTINHA_PERFECT_WINDOW
           ? '#fbbf24'
           : distance <= ALTINHA_GOOD_WINDOW ? '#34d399' : 'rgba(255,255,255,0.55)';
@@ -364,7 +367,8 @@ export default function Altinha3DPage() {
           lines={[
             'O anel encolhe em direção ao anel alvo: toque no botão grande (ou na arena) quando os dois coincidirem.',
             'Perfeito vale 100 e bom vale 50, vezes o multiplicador do combo (sobe a cada 5 acertos seguidos, até 5x). Errou ou deixou passar: perde 1 das 3 vidas e o combo zera.',
-            'A cada acerto o anel fica mais rápido. O desafio do dia tem a mesma meta pra todo mundo e só conclui 1x por dia — repetir não acumula.',
+            'A cada acerto o anel fica mais rápido. Depois dos primeiros toques a bola cai fora do eixo: toque do lado dela (◀ ▶ ou no lado da arena) pra buscar — bônus e combo sobe. Tocar de longe força a postura (metade dos pontos, combo parado); longe demais não alcança. Postura zerada quebra o combo.',
+            'O desafio do dia tem a mesma meta pra todo mundo e só conclui 1x por dia — repetir não acumula.',
             'A roda 3D abaixo é um extra animado (mocap). No Básico ela só baixa se você pedir; o jogo de timing é leve e já roda.',
           ]}
         />
@@ -395,17 +399,34 @@ export default function Altinha3DPage() {
           </div>
         </div>
 
+        {/* Postura: forçar de longe cobra; centrado recupera */}
+        <div className="flex items-center gap-2" aria-label={`Postura ${game.posture} de 100`}>
+          <span className="text-[11px] font-bold text-zinc-400 shrink-0">🧍 Postura</span>
+          <div className="h-2.5 flex-1 rounded-full bg-white/10 overflow-hidden" role="progressbar" aria-valuenow={game.posture} aria-valuemax={100}>
+            <div
+              className={`h-full transition-all ${game.posture <= 25 ? 'bg-red-400' : game.posture <= 50 ? 'bg-amber-400' : 'bg-emerald-400'}`}
+              style={{ width: `${game.posture}%` }}
+            />
+          </div>
+          <span className="text-[11px] font-black shrink-0">{game.posture}</span>
+        </div>
+
         {/* Arena do timing */}
         <div
           role="button"
           aria-label={phase === 'playing' ? 'Arena da altinha: toque quando os anéis coincidirem' : 'Arena da altinha'}
-          onPointerDown={(e) => { e.preventDefault(); tap(); }}
+          onPointerDown={(e) => {
+            e.preventDefault();
+            const rect = e.currentTarget.getBoundingClientRect();
+            tap(Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1)));
+          }}
           className="relative h-[320px] sm:h-[360px] rounded-3xl bg-gradient-to-b from-emerald-950/70 to-zinc-900 border border-white/10 overflow-hidden select-none touch-manipulation cursor-pointer"
         >
           {/* Anel alvo */}
           <div
             aria-hidden
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[176px] h-[176px] rounded-full border-4 border-dashed border-white/35"
+            className="absolute left-1/2 top-1/2 w-[176px] h-[176px] rounded-full border-4 border-dashed border-white/35 transition-transform duration-200"
+            style={{ transform: `translate(calc(-50% + ${game.ballOffset * 92}px), -50%)` }}
           />
           {/* Anel que encolhe */}
           <div
@@ -418,7 +439,16 @@ export default function Altinha3DPage() {
               opacity: phase === 'playing' ? 1 : 0.25,
             }}
           />
-          <p aria-hidden className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-6xl">⚽</p>
+          <p
+            aria-hidden
+            className="absolute left-1/2 top-1/2 text-6xl transition-transform duration-200"
+            style={{ transform: `translate(calc(-50% + ${game.ballOffset * 92}px), -50%)` }}
+          >⚽</p>
+          {phase === 'playing' && Math.abs(game.ballOffset) >= 0.3 && (
+            <p aria-live="polite" className="absolute left-0 right-0 bottom-3 text-center font-black text-sm text-amber-300">
+              {game.ballOffset > 0 ? 'Bola caindo à direita → busca! ▶' : '◀ Bola caindo à esquerda — busca!'}
+            </p>
+          )}
 
           {feedback && phase === 'playing' && (
             <p
@@ -426,7 +456,15 @@ export default function Altinha3DPage() {
               aria-live="polite"
               className={`absolute left-0 right-0 top-4 text-center font-black text-2xl ${FEEDBACK_CLASS[feedback.grade]}`}
             >
-              {FEEDBACK_LABEL[feedback.grade]}
+              {feedback.postureBroken
+                ? 'Postura quebrou — combo zerou!'
+                : feedback.lateral === 'buscou'
+                  ? 'Buscou fora do eixo!'
+                  : feedback.lateral === 'forcado'
+                    ? 'Forçado — postura!'
+                    : feedback.lateral === 'fora'
+                      ? 'Não alcançou!'
+                      : FEEDBACK_LABEL[feedback.grade]}
               {feedback.points > 0 ? <span className="text-base align-middle"> +{feedback.points}</span> : null}
             </p>
           )}
@@ -434,7 +472,7 @@ export default function Altinha3DPage() {
           {phase === 'idle' && (
             <div className="absolute inset-x-0 bottom-4 px-6 text-center">
               <p className="font-black">Toque quando os anéis coincidirem</p>
-              <p className="text-xs text-zinc-400 mt-1">Perfeito no centro · 3 vidas · acelera a cada acerto</p>
+              <p className="text-xs text-zinc-400 mt-1">Perfeito no centro · 3 vidas · depois a bola sai do eixo: busca do lado dela</p>
             </div>
           )}
 
@@ -443,7 +481,7 @@ export default function Altinha3DPage() {
               <p className="font-black text-xl">Fim de jogo</p>
               <p className="font-black text-4xl">{game.score.toLocaleString('pt-BR')} <span className="text-base text-zinc-400">pontos</span></p>
               <p className="text-sm text-zinc-300">
-                Melhor combo {game.bestCombo} · {game.perfects} perfeitos · {game.goods} bons
+                Melhor combo {game.bestCombo} · {game.perfects} perfeitos · {game.goods} bons · {game.lateralSaves} buscas fora do eixo
               </p>
               {isNewRecord
                 ? <p className="font-black text-amber-300">🏆 Novo recorde!</p>
@@ -455,16 +493,28 @@ export default function Altinha3DPage() {
 
         {/* Botão principal perto do polegar */}
         {phase === 'playing' ? (
-          <button
-            type="button"
-            onPointerDown={(e) => { e.preventDefault(); tap(); }}
-            onKeyDown={(e) => {
-              if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tap(); }
-            }}
-            className="min-h-[76px] w-full rounded-3xl bg-emerald-500 active:bg-emerald-400 text-emerald-950 font-black text-2xl cursor-pointer touch-manipulation select-none"
-          >
-            TOQUE! ⚽
-          </button>
+          <div className="grid grid-cols-[1fr_1.4fr_1fr] gap-2" role="group" aria-label="Toque buscando a bola: esquerda, centro ou direita">
+            {([
+              { offset: -0.55, label: '◀', aria: 'Toque buscando à esquerda' },
+              { offset: 0, label: 'TOQUE! ⚽', aria: 'Toque no centro' },
+              { offset: 0.55, label: '▶', aria: 'Toque buscando à direita' },
+            ] as const).map((zone) => (
+              <button
+                key={zone.aria}
+                type="button"
+                aria-label={zone.aria}
+                onPointerDown={(e) => { e.preventDefault(); tap(zone.offset); }}
+                onKeyDown={(e) => {
+                  if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tap(zone.offset); }
+                  if (e.key === 'ArrowLeft') { e.preventDefault(); tap(-0.55); }
+                  if (e.key === 'ArrowRight') { e.preventDefault(); tap(0.55); }
+                }}
+                className="min-h-[76px] rounded-3xl bg-emerald-500 active:bg-emerald-400 text-emerald-950 font-black text-2xl cursor-pointer touch-manipulation select-none"
+              >
+                {zone.label}
+              </button>
+            ))}
+          </div>
         ) : (
           <button
             type="button"

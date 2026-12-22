@@ -198,3 +198,39 @@ describe('customizationFromAvatar (playtest 19/12)', () => {
     expect(c.nickname).toBe('PT10');
   });
 });
+
+describe('altinha da roda: lateral + postura (altinhaJudge)', () => {
+  it('clássico sem lateral = pontos de antes', () => {
+    const classic = altinhaJudge({ touchId: 'pe', lastTouchId: null, chain: 0, timingError: 0.05 });
+    const centered = altinhaJudge({ touchId: 'pe', lastTouchId: null, chain: 0, timingError: 0.05, ballOffset: 0, playerOffset: 0, posture: 100 });
+    expect(centered.points).toBe(classic.points);
+    expect(centered.chain).toBe(1);
+    expect(centered.lateral).toBe('centrado');
+  });
+
+  it('buscar fora do eixo paga bônus e sobe combo; forçado metade e combo parado', () => {
+    const base = { touchId: 'pe', lastTouchId: null, chain: 4, timingError: 0.2, posture: 100 };
+    const sought = altinhaJudge({ ...base, ballOffset: 0.5, playerOffset: 0.5 });
+    const forced = altinhaJudge({ ...base, ballOffset: 0.5, playerOffset: 0.05 });
+    expect(sought.lateral).toBe('buscou');
+    expect(sought.chain).toBe(5);
+    expect(sought.posture).toBe(96);
+    expect(forced.lateral).toBe('forcado');
+    expect(forced.chain).toBe(4);
+    expect(forced.posture).toBe(82);
+    expect(sought.points).toBeGreaterThan(forced.points * 2);
+  });
+
+  it('longe demais cai mesmo no ritmo; postura zerada quebra combo sem cair', () => {
+    const unreached = altinhaJudge({ touchId: 'pe', lastTouchId: null, chain: 6, timingError: 0.02, ballOffset: 0.65, playerOffset: 0, posture: 100 });
+    expect(unreached.dropped).toBe(true);
+    expect(unreached.lateral).toBe('fora');
+    expect(unreached.posture).toBe(75);
+    const broken = altinhaJudge({ touchId: 'pe', lastTouchId: null, chain: 6, timingError: 0.2, ballOffset: 0.4, playerOffset: 0, posture: 10 });
+    expect(broken.dropped).toBe(false);
+    expect(broken.postureBroken).toBe(true);
+    expect(broken.chain).toBe(0);
+    expect(broken.posture).toBe(50);
+    expect(broken.points).toBeGreaterThan(0);
+  });
+});

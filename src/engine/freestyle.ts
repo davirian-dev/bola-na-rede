@@ -7,6 +7,20 @@
 // ==============================================================================
 
 import { seededRng } from './momentPhysics';
+import {
+  ALTINHA_FORCED_FACTOR,
+  ALTINHA_LATERAL_BONUS,
+  ALTINHA_POSTURE_BROKEN_RESET,
+  ALTINHA_POSTURE_FORCED_COST,
+  ALTINHA_POSTURE_MISS_COST,
+  ALTINHA_POSTURE_RECOVER_GOOD,
+  ALTINHA_POSTURE_RECOVER_PERFECT,
+  ALTINHA_POSTURE_SEARCH_COST,
+  ALTINHA_POSTURE_START,
+  ALTINHA_POSTURE_UNREACHED_COST,
+  evaluateLateral,
+  type AltinhaLateralGrade,
+} from './altinhaTiming';
 
 export type FreestyleMode = 'circuito' | 'embaixadinha' | 'batalha' | 'x1' | 'x2' | 'rua' | 'torneio' | 'altinha' | 'panna' | 'equilibrio';
 export type SkillDirection = 'left' | 'right' | 'up' | 'down';
@@ -692,14 +706,78 @@ export function altinhaWind(seed: string, touchNumber: number): number {
   const rng = seededRng(`altinha-vento-${seed}-${touchNumber}`);
   return Math.round((rng() * 2 - 1) * 100) / 100;
 }
-export function altinhaJudge(params: { touchId: string; lastTouchId: string | null; chain: number; timingError: number }): { points: number; chain: number; dropped: boolean; label: string } {
+export interface AltinhaJudgeResult {
+  points: number;
+  chain: number;
+  dropped: boolean;
+  label: string;
+  lateral: AltinhaLateralGrade;
+  posture: number;
+  postureBroken: boolean;
+}
+
+/**
+ * Juiz da altinha da roda. Sem ballOffset/playerOffset = clássico centrado
+ * (pontos idênticos). Com lateral: buscar fora do eixo paga bônus e sobe o
+ * combo; forçado de longe metade dos pontos, combo parado e postura -18;
+ * longe demais não alcança (cai). Postura zerada quebra o combo.
+ */
+export function altinhaJudge(params: {
+  touchId: string;
+  lastTouchId: string | null;
+  chain: number;
+  timingError: number;
+  ballOffset?: number;
+  playerOffset?: number;
+  posture?: number;
+}): AltinhaJudgeResult {
   const touch = ALTINHA_TOUCHES.find((t) => t.id === params.touchId) ?? ALTINHA_TOUCHES[0];
-  if (params.timingError > 0.42) return { points: 0, chain: 0, dropped: true, label: 'Caiu! A roda zoou, mas chama de novo' };
+  const posture0 = params.posture ?? ALTINHA_POSTURE_START;
+  const lateral: AltinhaLateralGrade = params.ballOffset === undefined || params.playerOffset === undefined
+    ? 'centrado'
+    : evaluateLateral(params.ballOffset, params.playerOffset);
+  if (params.timingError > 0.42) {
+    return {
+      points: 0, chain: 0, dropped: true, lateral, postureBroken: false,
+      posture: Math.max(0, posture0 - ALTINHA_POSTURE_MISS_COST),
+      label: 'Caiu! A roda zoou, mas chama de novo',
+    };
+  }
+  if (lateral === 'fora') {
+    return {
+      points: 0, chain: 0, dropped: true, lateral, postureBroken: false,
+      posture: Math.max(0, posture0 - ALTINHA_POSTURE_UNREACHED_COST),
+      label: 'Não alcançou — a bola caiu fora do eixo! Busca com o MOVE',
+    };
+  }
   const repeated = params.lastTouchId === touch.id;
-  const chain = repeated ? Math.max(0, params.chain - 1) : params.chain + 1;
+  const forced = lateral === 'forcado';
+  const chain = forced
+    ? params.chain
+    : repeated ? Math.max(0, params.chain - 1) : params.chain + 1;
   const perfect = params.timingError < 0.1;
-  const points = Math.round(touch.points * chainMultiplier(chain) * (repeated ? 0.45 : 1) * (perfect ? 1.5 : 1));
-  return { points, chain, dropped: false, label: `${touch.icon} ${touch.name}${perfect ? ' perfeito!' : ''}${repeated ? ' repetido — varia!' : ''} +${points}` };
+  const factor = lateral === 'buscou' ? ALTINHA_LATERAL_BONUS : forced ? ALTINHA_FORCED_FACTOR : 1;
+  const points = Math.round(touch.points * chainMultiplier(chain) * (repeated ? 0.45 : 1) * (perfect ? 1.5 : 1) * factor);
+  let posture = posture0;
+  if (forced) posture -= ALTINHA_POSTURE_FORCED_COST;
+  else if (lateral === 'buscou') posture -= ALTINHA_POSTURE_SEARCH_COST;
+  else posture += perfect ? ALTINHA_POSTURE_RECOVER_PERFECT : ALTINHA_POSTURE_RECOVER_GOOD;
+  posture = Math.min(ALTINHA_POSTURE_START, posture);
+  const postureBroken = posture <= 0;
+  const lateralLabel = postureBroken
+    ? ' postura quebrou — combo zerou!'
+    : lateral === 'buscou'
+      ? ' buscou fora do eixo!'
+      : forced ? ' forçado — postura!' : '';
+  return {
+    points,
+    chain: postureBroken ? 0 : chain,
+    dropped: false,
+    lateral,
+    postureBroken,
+    posture: postureBroken ? ALTINHA_POSTURE_BROKEN_RESET : posture,
+    label: `${touch.icon} ${touch.name}${perfect ? ' perfeito!' : ''}${repeated ? ' repetido — varia!' : ''}${lateralLabel} +${points}`,
+  };
 }
 export const ALTINHA_PARTNERS = ['Parceiro da areia (CPU)', 'Mina da altinha (CPU)', 'Veterano da roda (CPU)'] as const;
 

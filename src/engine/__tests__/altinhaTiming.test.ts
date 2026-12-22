@@ -224,3 +224,110 @@ describe('altinha timing: compartilhamento', () => {
     expect(text).toContain(ALTINHA_URL);
   });
 });
+
+import {
+  ALTINHA_LATERAL_START_HITS,
+  ALTINHA_POSTURE_BROKEN_RESET,
+  ALTINHA_POSTURE_START,
+  ballOffsetForHits,
+  evaluateLateral,
+} from '../altinhaTiming';
+
+describe('altinha lateral: buscar fora do eixo, combo e postura', () => {
+  it('primeiros toques no eixo; depois sai de lado curto e limitado', () => {
+    for (let h = 0; h < ALTINHA_LATERAL_START_HITS; h += 1) expect(ballOffsetForHits(h)).toBe(0);
+    for (let h = ALTINHA_LATERAL_START_HITS; h < 80; h += 1) {
+      expect(Math.abs(ballOffsetForHits(h))).toBeGreaterThanOrEqual(0.32);
+      expect(Math.abs(ballOffsetForHits(h))).toBeLessThanOrEqual(0.65);
+    }
+    // Lados variam (não é sempre o mesmo passo decorado).
+    const sides = new Set(Array.from({ length: 12 }, (_, i) => Math.sign(ballOffsetForHits(4 + i))));
+    expect(sides).toEqual(new Set([1, -1]));
+    expect(ballOffsetForHits(-5)).toBe(0);
+  });
+
+  it('evaluateLateral: buscou / forçado / fora / centrado', () => {
+    expect(evaluateLateral(0, 0)).toBe('centrado');
+    expect(evaluateLateral(0.5, 0.55)).toBe('buscou');
+    expect(evaluateLateral(-0.5, -0.2)).toBe('buscou'); // diff 0.30 = alcançou
+    expect(evaluateLateral(0.5, 0)).toBe('forcado');
+    expect(evaluateLateral(0.65, 0)).toBe('fora');
+    expect(evaluateLateral(0.5, Number.NaN)).toBe('fora');
+  });
+
+  it('sem playerOffset, pontos/combo idênticos ao clássico (sem regressão)', () => {
+    let state = createAltinhaGame();
+    for (let i = 0; i < 6; i += 1) {
+      const r = applyTouch(state, 0);
+      expect(r.lateral).toBe('centrado');
+      state = r.state;
+    }
+    expect(state.combo).toBe(6);
+    expect(state.score).toBe(100 * 4 + 200 + 200);
+    expect(state.posture).toBe(ALTINHA_POSTURE_START);
+  });
+
+  it('buscar fora do eixo: bônus 1,25x, combo sobe, postura cobra pouco', () => {
+    let state = createAltinhaGame();
+    for (let i = 0; i < ALTINHA_LATERAL_START_HITS; i += 1) state = applyTouch(state, 0, 0).state;
+    expect(state.ballOffset).not.toBe(0);
+    const r = applyTouch(state, 0, state.ballOffset);
+    expect(r.lateral).toBe('buscou');
+    expect(r.state.combo).toBe(ALTINHA_LATERAL_START_HITS + 1);
+    // 5º acerto: multiplicador 2x × bônus lateral.
+    expect(r.pointsEarned).toBe(Math.round(100 * 2 * 1.25));
+    expect(r.state.lateralSaves).toBe(1);
+    expect(r.state.posture).toBe(ALTINHA_POSTURE_START - 4);
+  });
+
+  it('forçado de longe: metade dos pontos, combo parado, postura -18', () => {
+    let state = createAltinhaGame();
+    for (let i = 0; i < ALTINHA_LATERAL_START_HITS; i += 1) state = applyTouch(state, 0, 0).state;
+    const comboBefore = state.combo;
+    // Toca no centro com a bola a 0,32–0,4 de lado = forçado.
+    const r = applyTouch(state, 0, 0);
+    expect(r.lateral).toBe('forcado');
+    expect(r.state.combo).toBe(comboBefore);
+    expect(r.pointsEarned).toBe(Math.round(100 * 1 * 0.5));
+    expect(r.state.forcedHits).toBe(1);
+    expect(r.state.posture).toBe(ALTINHA_POSTURE_START - 18);
+    expect(r.state.lives).toBe(ALTINHA_START_LIVES);
+  });
+
+  it('longe demais não alcança: erro + vida + postura, bola repete o lado', () => {
+    let state = createAltinhaGame();
+    for (let i = 0; i < 20; i += 1) state = applyTouch(state, 0, state.ballOffset).state;
+    const side = state.ballOffset;
+    expect(Math.abs(side)).toBeGreaterThan(0.55);
+    const r = applyTouch(state, 0, 0); // timing perfeito, posição errada
+    expect(r.grade).toBe('erro');
+    expect(r.lateral).toBe('fora');
+    expect(r.pointsEarned).toBe(0);
+    expect(r.state.combo).toBe(0);
+    expect(r.state.lives).toBe(ALTINHA_START_LIVES - 1);
+    expect(r.state.ballOffset).toBe(side);
+  });
+
+  it('postura zerada quebra o combo e volta à metade, sem roubar vida', () => {
+    let state = { ...createAltinhaGame(), posture: 10, combo: 7, ballOffset: 0.4, hits: 4 };
+    const r = applyTouch(state, 0, 0); // forçado: -18 zera a postura
+    expect(r.postureBroken).toBe(true);
+    expect(r.state.combo).toBe(0);
+    expect(r.state.multiplier).toBe(1);
+    expect(r.state.posture).toBe(ALTINHA_POSTURE_BROKEN_RESET);
+    expect(r.state.lives).toBe(ALTINHA_START_LIVES);
+    expect(r.pointsEarned).toBeGreaterThan(0);
+    state = r.state;
+    // Centrado perfeito recupera postura.
+    const rec = applyTouch({ ...state, ballOffset: 0 }, 0, 0);
+    expect(rec.state.posture).toBe(ALTINHA_POSTURE_BROKEN_RESET + 6);
+  });
+
+  it('erro de timing e timeout também cobram postura, sem mudar janela/período', () => {
+    const state = createAltinhaGame();
+    expect(applyTouch(state, 0.9, 0).state.posture).toBe(ALTINHA_POSTURE_START - 10);
+    expect(applyTimeout(state).posture).toBe(ALTINHA_POSTURE_START - 10);
+    expect(ALTINHA_PERFECT_WINDOW).toBe(0.10);
+    expect(ALTINHA_MIN_PERIOD_MS).toBe(460);
+  });
+});

@@ -169,6 +169,7 @@ export function OnlinePvPArena() {
     morale: number;
     boardConfidence: number;
     fanApproval: number;
+    trainingMessage: string;
   } | null>(null);
 
   // Dados do usuário
@@ -307,7 +308,7 @@ export function OnlinePvPArena() {
     const oppClubName = currentOpponent?.clubName || 'Clube Rival';
     const scoreStr = `${userGoals} x ${oppGoals}`;
 
-    const { eloChange, newElo, reward, morale, boardConfidence, fanApproval } = recordOnlineMatchResult(result, oppName, oppClubName, scoreStr, currentOpponent?.elo);
+    const { eloChange, newElo, reward, morale, boardConfidence, fanApproval, trainingMessage } = recordOnlineMatchResult(result, oppName, oppClubName, scoreStr, currentOpponent?.elo);
 
     if (result === 'win') {
       confetti({ particleCount: 120, spread: 80, origin: { y: 0.5 } });
@@ -326,6 +327,7 @@ export function OnlinePvPArena() {
       morale,
       boardConfidence,
       fanApproval,
+      trainingMessage,
     });
     setArenaState('match_result');
   };
@@ -657,7 +659,7 @@ export function OnlinePvPArena() {
               <span className="text-[10px] text-muted-foreground block">
                 {mode === 'manager'
                   ? `Confiança diretoria +${matchResultData.boardConfidence} · torcida +${matchResultData.fanApproval}${matchResultData.result === 'win' && matchResultData.reward === 0 ? ' · teto semanal de premiação atingido' : ''}`
-                  : `Moral: +${matchResultData.morale}${matchResultData.result === 'win' && matchResultData.reward === 0 ? ' · teto semanal de premiação atingido' : ''}`}
+                  : `Moral: +${matchResultData.morale}${matchResultData.result === 'win' && matchResultData.reward === 0 ? ' · teto semanal de premiação atingido' : ''}${matchResultData.trainingMessage ? ` · ${matchResultData.trainingMessage}` : ''}`}
               </span>
             </div>
           </div>

@@ -90,6 +90,7 @@ import { coachDevelopmentBonusChance, coachTrainingBonusChance } from '@/engine/
 import { resolveTeamRoles } from '@/engine/teamRoles';
 import { applyManagerTraining, boardObjectiveFor, emptyFinanceLedger, evaluateBoard, evaluateFans, nextManagerReputation, weeklyClubFinances } from '@/engine/managerEngine';
 import { arenaCareerReward, arenaDivisionForElo } from '@/engine/modosLoop';
+import { arenaCareerTraining, freestyleCareerReward } from '@/engine/desempenhoCarreira';
 import { achievementStatsFromProfiles, effectiveTrainingBonus, evaluateAchievements, getLegendCard, legacyPoints, unlockedLegendCards } from '@/engine/achievements';
 import { BRAZIL_NATIONAL_TEAM_ID, isUserNationalFixture, refreshNationalTeamStatus } from '@/engine/nationalTeam';
 import { nationalTeamRanking } from '@/engine/clubPowerRanking';
@@ -305,7 +306,7 @@ interface GameStoreActions {
   loadSaveFromSupabase: (saveId: string) => Promise<{ success: boolean; message: string }>;
 
   // Modo Online (PvP X1, Leaderboard Global & Pacotes da Comunidade)
-  recordOnlineMatchResult: (result: 'win' | 'loss' | 'draw', opponentName: string, opponentClub: string, score: string, opponentElo?: number) => { eloChange: number; newElo: number; reward: number; morale: number; boardConfidence: number; fanApproval: number };
+  recordOnlineMatchResult: (result: 'win' | 'loss' | 'draw', opponentName: string, opponentClub: string, score: string, opponentElo?: number) => { eloChange: number; newElo: number; reward: number; morale: number; boardConfidence: number; fanApproval: number; trainingMessage: string };
   syncCareerToLeaderboard: () => Promise<{ success: boolean; message: string; rank?: number; totalPoints?: number }>;
   fetchOnlineLeaderboard: (modeFilter?: 'player' | 'manager') => Promise<OnlineLeaderboardEntry[]>;
   applyCommunityPack: (packData: Record<string, Partial<Club>>) => { updatedCount: number };
@@ -1393,7 +1394,15 @@ export const useGameStore = create<GameStore>()(
         if (prev.lastSessionId === sessionId) return { success: true, message: 'Sessão de freestyle já registrada.' };
         const safeScore = Math.max(0, Math.min(20000, Math.floor(score || 0)));
         const safeChain = Math.max(0, Math.min(99, Math.floor(bestChain || 0)));
-        const eligible = safeScore >= freestyleRewardScoreForDivision(state.clubs[player.clubId]?.division) || safeChain >= FREESTYLE_REWARD_CHAIN;
+        const careerReward = freestyleCareerReward({
+          mode,
+          score: safeScore,
+          bestChain: safeChain,
+          won: Boolean(won || wonBattle),
+          rewardScore: freestyleRewardScoreForDivision(state.clubs[player.clubId]?.division),
+          rewardChain: FREESTYLE_REWARD_CHAIN,
+        });
+        const eligible = careerReward.eligible;
         const rewardedThisWeek = prev.lastRewardWeek === state.currentWeek && prev.lastRewardSeasonYear === state.seasonYear;
         const sameShellWeek = prev.shellsWeek === state.currentWeek && prev.shellsWeekSeasonYear === state.seasonYear;
         const shellsEarnedThisWeek = sameShellWeek ? (prev.shellsEarnedThisWeek || 0) : 0;
@@ -1433,8 +1442,16 @@ export const useGameStore = create<GameStore>()(
         });
         let message = `Freestyle: ${safeScore} pts, sequência x${safeChain}, +${shellGrant} concha(s)${shellGrant < Math.max(0, Math.floor(shells || 0)) ? ' (teto semanal de conchas)' : ''}. Recorde ${freestyle.bestScore}.`;
         if (eligible && !rewardedThisWeek) {
-          const train = get().applyMinigameResult({ goalsScored: 0, ratingBonus: 0, trainingSkill: 'dribbling' });
-          message += ` Reputação +1. ${train.message}`;
+          // Desempenho→carreira: atributo específico do modo pelo pool
+          // semanal de treino + reputação; excelente ainda dá moral extra.
+          const train = get().applyMinigameResult({ goalsScored: 0, ratingBonus: 0, trainingSkill: careerReward.trainingSkill });
+          if (careerReward.moraleExtra > 0) {
+            const current = get().playerProfile;
+            if (current) {
+              set({ playerProfile: { ...current, morale: Math.min(100, current.morale + careerReward.moraleExtra) } });
+            }
+          }
+          message += ` Desempenho ${careerReward.tier} (${careerReward.focusLabel}): reputação +1${careerReward.moraleExtra ? `, moral +${careerReward.moraleExtra}` : ''}. ${train.message}`;
         } else if (eligible) {
           message += ' Recompensa da semana já resgatada — recorde e conchas valem.';
         }
@@ -4967,6 +4984,27 @@ export const useGameStore = create<GameStore>()(
           });
         }
 
+        // Desempenho→carreira: vitória paga da Arena também treina Drible
+        // pelo pool semanal de treino (teto anti-farm compartilhado).
+        const arenaTraining = arenaCareerTraining({
+          result,
+          mode: state.mode === 'manager' ? 'manager' : 'player',
+          rewardsThisWeek,
+          winStreak,
+        });
+        let trainingMessage = '';
+        if (arenaTraining.trains) {
+          const train = get().applyMinigameResult({ goalsScored: 0, ratingBonus: 0, trainingSkill: arenaTraining.trainingSkill });
+          trainingMessage = train.message;
+          if (arenaTraining.moraleExtra > 0) {
+            const current = get().playerProfile;
+            if (current) {
+              set({ playerProfile: { ...current, morale: Math.min(100, current.morale + arenaTraining.moraleExtra) } });
+              trainingMessage += ` Sequência de ${winStreak} vitórias: moral +${arenaTraining.moraleExtra}.`;
+            }
+          }
+        }
+
         set({
           onlineStats: {
             elo: newElo,
@@ -4983,7 +5021,7 @@ export const useGameStore = create<GameStore>()(
           },
         });
 
-        return { eloChange, newElo, reward, morale: careerReward.morale, boardConfidence: careerReward.boardConfidence, fanApproval: careerReward.fanApproval };
+        return { eloChange, newElo, reward, morale: careerReward.morale, boardConfidence: careerReward.boardConfidence, fanApproval: careerReward.fanApproval, trainingMessage };
       },
 
       syncCareerToLeaderboard: async () => {

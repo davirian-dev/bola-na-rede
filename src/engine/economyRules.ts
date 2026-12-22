@@ -241,6 +241,10 @@ export const TRAINING_SKILL_TO_ATTRIBUTE: Record<string, string> = {
   dribbling: 'dribbling',
   pace: 'pace',
   physical: 'defending',
+  // Desempenho→carreira: altinha/embaixadinha treinam controle (drible);
+  // equilíbrio treina posicionamento/postura.
+  controle: 'dribbling',
+  equilibrio: 'positioning',
 };
 
 /** Teto de atributo alcançável só farmando minigame de treino. */

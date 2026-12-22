@@ -31,6 +31,7 @@ import { sound } from '@/lib/soundEffects';
 import { haptic, HAPTIC } from '@/lib/haptics';
 import { shareResultText } from '@/lib/shareResult';
 import { freestyleDailyObjective } from '@/engine/modosLoop';
+import { ALTINHA_POSTURE_START, ballOffsetForHits } from '@/engine/altinhaTiming';
 import { bufferInput, takeBuffered, fixedSteps, playerFsm, defenderFsm, hypeGain, hypeDecay, gamebreakerReady, gamebreakerShotBonus, BufferedInput } from '@/engine/arenaFsm';
 
 interface Props {
@@ -106,7 +107,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
     lastTrickId: null as string | null, time: 75, hits: 0, invulnUntil: 0,
     trickUntil: 0, message: '', finished: false, reported: false,
-    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(), hype: 0, telegraphUntil: 0, recoverUntil: 0, buffered: null as BufferedInput<{ dir: SkillDirection; fast: boolean }> | null, lastTackleAt: -99999, lastGoalAt: -99999, fsm: 'parado' as string, defenderState: 'perseguindo' as string,
+    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(), hype: 0, telegraphUntil: 0, recoverUntil: 0, buffered: null as BufferedInput<{ dir: SkillDirection; fast: boolean }> | null, lastTackleAt: -99999, lastGoalAt: -99999, fsm: 'parado' as string, defenderState: 'perseguindo' as string, ballX: 0, posture: ALTINHA_POSTURE_START,
   });
   const skillStart = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
   const joyStart = useRef<{ x: number; id: number } | null>(null);
@@ -132,9 +133,9 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
       lastTrickId: null, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, hits: 0,
       invulnUntil: 0, trickUntil: 0, message: '', finished: false, reported: false,
-      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(), hype: 0, telegraphUntil: 0, recoverUntil: 0, buffered: null, lastTackleAt: -99999, lastGoalAt: -99999, fsm: 'parado', defenderState: 'perseguindo',
+      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(), hype: 0, telegraphUntil: 0, recoverUntil: 0, buffered: null, lastTackleAt: -99999, lastGoalAt: -99999, fsm: 'parado', defenderState: 'perseguindo', ballX: 0, posture: ALTINHA_POSTURE_START,
     };
-    setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, progress: 0, message: nextMode === 'equilibrio' ? 'Equilíbrio da Bola: microajuste no MOVE pra manter no ponto verde. SKILL ↑ = pose arriscada (pontos x2,4, zona menor)!' : nextMode === 'altinha' ? 'Altinha na roda: pé ↑, cabeça ↓, peito ◀, coxa ▶, calcanhar ↓ rápido. Vento empurra — não deixa cair!' : nextMode === 'rua' ? 'Rua 4x4: dribla, toca bonito, enche a Barra de Estilo e ativa o ESPECIAL!' : nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
+    setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, progress: 0, message: nextMode === 'equilibrio' ? 'Equilíbrio da Bola: microajuste no MOVE pra manter no ponto verde. SKILL ↑ = pose arriscada (pontos x2,4, zona menor)!' : nextMode === 'altinha' ? 'Altinha na roda: pé ↑, cabeça ↓, peito ◀, coxa ▶, calcanhar ↓ rápido. A bola sai do eixo — busca com o MOVE antes de tocar; forçar de longe quebra a postura!' : nextMode === 'rua' ? 'Rua 4x4: dribla, toca bonito, enche a Barra de Estilo e ativa o ESPECIAL!' : nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
     void nextRun;
   }, []);
 
@@ -166,10 +167,12 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     }
     if (mode === 'altinha') {
       const touch = altinhaTouchForDirection(direction, fast);
-      const judgedAlt = altinhaJudge({ touchId: touch.id, lastTouchId: g.lastTrickId, chain: g.chain, timingError: Math.abs(g.ballY - 0.12) });
+      const judgedAlt = altinhaJudge({ touchId: touch.id, lastTouchId: g.lastTrickId, chain: g.chain, timingError: Math.abs(g.ballY - 0.12), ballOffset: g.ballX, playerOffset: g.x, posture: g.posture });
+      g.posture = judgedAlt.posture;
       if (judgedAlt.dropped) { g.chain = 0; g.ballY = 0.4; g.ballVy = 0; g.message = judgedAlt.label; g.lastTrickId = null; return; }
       g.ballVy = 1.55 + Math.min(0.7, judgedAlt.chain * 0.03);
-      g.x = Math.max(-1, Math.min(1, g.x + altinhaWind(seed, g.tricks) * 0.14));
+      // Próxima bola: sai do eixo conforme os toques + empurrão do vento.
+      g.ballX = Math.max(-0.8, Math.min(0.8, ballOffsetForHits(g.tricks + 1) + altinhaWind(seed, g.tricks) * 0.15));
       g.score += judgedAlt.points; g.chain = judgedAlt.chain; g.bestChain = Math.max(g.bestChain, g.chain);
       g.tricks += 1; g.distinct.add(touch.id); g.lastTrickId = touch.id;
       const partner = ALTINHA_PARTNERS[g.tricks % ALTINHA_PARTNERS.length];
@@ -301,6 +304,8 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
             g.z = Math.min(1, g.eq.distanceM / 300);
             if (g.eq.fallen) g.time = Math.min(g.time, 0);
           } else if (mode === 'embaixadinha' || mode === 'altinha') {
+            // Deslocamento lateral curto: MOVE busca a bola fora do eixo.
+            if (mode === 'altinha') g.x = Math.max(-1, Math.min(1, g.x + g.move * dt * 1.5));
             g.ballVy -= 2.6 * dt;
             g.ballY += g.ballVy * dt;
             if (g.ballY <= 0) { g.ballY = 0.4; g.ballVy = 0; g.chain = 0; g.message = 'A bola caiu — recomeça a sequência!'; }
@@ -941,7 +946,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
 
 function drawScene(
   ctx: CanvasRenderingContext2D, w: number, h: number,
-  g: { x: number; z: number; chain: number; trickUntil: number; ballY: number; defenderX?: number; defender2X?: number; gkX?: number },
+  g: { x: number; z: number; chain: number; trickUntil: number; ballY: number; defenderX?: number; defender2X?: number; gkX?: number; ballX?: number; posture?: number },
   track: ReturnType<typeof generateTrack>, mode: FreestyleMode,
   homeColor: string, initials: string, particles: number, now: number,
   celebration?: ReturnType<typeof celebrationById>, celebrateAt = 0, qualityId = 'equilibrado',
@@ -1198,7 +1203,7 @@ function drawScene(
   }
   const ballLift = (mode === 'embaixadinha' || mode === 'altinha' ? g.ballY * 90
     : ballLiftV3(now, { celebrating, tricking: tricking && !balancing, balancing }, speedFactor) * 110) * scenario.bounce;
-  const bx = spriteDrawn ? ballAnchor.x + 14 : px + 30;
+  const bx = (spriteDrawn ? ballAnchor.x + 14 : px + 30) + (mode === 'altinha' ? ((g.ballX ?? 0) - g.x) * 120 : 0);
   const by = (spriteDrawn ? ballAnchor.y : py + 30) - ballLift;
   ctx.fillStyle = `rgba(0,0,0,${Math.max(0.08, 0.3 - ballLift / 300)})`;
   ctx.beginPath(); ctx.ellipse(bx, py + 42, Math.max(6, 15 - ballLift / 9), 4, 0, 0, Math.PI * 2); ctx.fill();
@@ -1231,6 +1236,18 @@ function drawScene(
     ctx.fillStyle = '#fff'; ctx.fillRect(markerX - 2, barY - 6, 4, 24);
     ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fef3c7';
     ctx.fillText(`⚖️ ${Math.floor(eq.distanceM)}m • ${Math.floor(eq.touches)} toques${now < eq.poseUntil ? ' • POSE x2,4 🔥' : ''}`, w / 2, barY - 10);
+  }
+  if (mode === 'altinha') {
+    // Postura da altinha: barra leve (retângulos) em qualquer qualidade.
+    const posture = Math.max(0, Math.min(100, g.posture ?? ALTINHA_POSTURE_START));
+    const barW = Math.min(320, w - 80); const barX = (w - barW) / 2; const barY = h - 30;
+    ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.beginPath(); ctx.roundRect(barX - 8, barY - 22, barW + 16, 42, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.beginPath(); ctx.roundRect(barX, barY, barW, 10, 5); ctx.fill();
+    ctx.fillStyle = posture <= 25 ? '#f87171' : posture <= 50 ? '#fbbf24' : '#34d399';
+    if (posture > 0) { ctx.beginPath(); ctx.roundRect(barX, barY, barW * posture / 100, 10, 5); ctx.fill(); }
+    ctx.font = '900 12px sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = '#fef3c7';
+    const side = Math.abs(g.ballX ?? 0) >= 0.3 ? ((g.ballX ?? 0) > 0 ? ' • bola à direita, busca ▶' : ' • ◀ bola à esquerda, busca') : '';
+    ctx.fillText(`🧍 Postura ${Math.round(posture)}${side}`, w / 2, barY - 8);
   }
   if (g.chain >= 3) {
     ctx.fillStyle = '#f59e0b'; ctx.font = '900 20px sans-serif';

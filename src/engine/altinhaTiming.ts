@@ -23,6 +23,64 @@ export const ALTINHA_DAILY_REWARD = 100;
 
 export type AltinhaHitGrade = 'perfeito' | 'bom' | 'erro';
 
+// ---------------------------------------------------------------------------
+// Deslocamento lateral curto: depois dos primeiros toques a bola começa a
+// cair fora do eixo e o jogador precisa BUSCAR (tocar do lado dela).
+// Buscar mantém/sobe o combo e paga bônus; tocar forçado de longe cobra
+// postura e metade dos pontos sem subir o combo; longe demais não alcança.
+// Postura zerada quebra o combo (sem roubar vida/pontos já ganhos).
+// Timing (janelas/período) NÃO muda: lateral é camada por cima.
+// ---------------------------------------------------------------------------
+
+/** A partir deste nº de acertos a bola sai do eixo. */
+export const ALTINHA_LATERAL_START_HITS = 4;
+/** |bola| a partir daqui conta como fora do eixo (bônus ao buscar). */
+export const ALTINHA_OFF_AXIS = 0.30;
+/** Distância jogador↔bola até aqui = alcançou bem; acima, forçado. */
+export const ALTINHA_REACH_OK = 0.30;
+/** Acima daqui não alcança: erro mesmo com timing perfeito. */
+export const ALTINHA_REACH_MAX = 0.55;
+export const ALTINHA_LATERAL_BONUS = 1.25;
+export const ALTINHA_FORCED_FACTOR = 0.5;
+export const ALTINHA_POSTURE_START = 100;
+export const ALTINHA_POSTURE_FORCED_COST = 18;
+export const ALTINHA_POSTURE_MISS_COST = 10;
+export const ALTINHA_POSTURE_UNREACHED_COST = 25;
+export const ALTINHA_POSTURE_SEARCH_COST = 4;
+export const ALTINHA_POSTURE_RECOVER_PERFECT = 6;
+export const ALTINHA_POSTURE_RECOVER_GOOD = 3;
+/** Postura ao quebrar: volta pra metade, combo recomeça. */
+export const ALTINHA_POSTURE_BROKEN_RESET = 50;
+
+export type AltinhaLateralGrade = 'centrado' | 'buscou' | 'forcado' | 'fora';
+
+/**
+ * Onde a próxima bola cai (-1 esquerda … 1 direita), determinístico pelos
+ * acertos: 4 primeiros no eixo, depois sai de lado crescendo até 0,65 —
+ * deslocamento curto, alcançável com um passo, nunca teleporte.
+ */
+export function ballOffsetForHits(hits: number): number {
+  const safe = Math.max(0, Math.floor(hits) || 0);
+  if (safe < ALTINHA_LATERAL_START_HITS) return 0;
+  const magnitude = Math.min(0.65, 0.32 + Math.floor((safe - ALTINHA_LATERAL_START_HITS) / 4) * 0.08);
+  const sign = [1, -1, -1, 1][safe % 4];
+  return Math.round(sign * magnitude * 100) / 100;
+}
+
+function clampOffset(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.max(-1, Math.min(1, value));
+}
+
+/** Avalia o deslocamento: posição do jogador vs onde a bola caiu. */
+export function evaluateLateral(ballOffset: number, playerOffset: number): AltinhaLateralGrade {
+  const ball = clampOffset(ballOffset);
+  const diff = Math.abs(clampOffset(playerOffset) - ball);
+  if (!Number.isFinite(playerOffset) || diff > ALTINHA_REACH_MAX) return 'fora';
+  if (diff > ALTINHA_REACH_OK) return 'forcado';
+  return Math.abs(ball) >= ALTINHA_OFF_AXIS ? 'buscou' : 'centrado';
+}
+
 export interface AltinhaTimingState {
   score: number;
   combo: number;
@@ -35,6 +93,14 @@ export interface AltinhaTimingState {
   goods: number;
   misses: number;
   over: boolean;
+  /** Postura 0–100: forçar de longe cobra; tocar centrado recupera. */
+  posture: number;
+  /** Onde a bola atual cai (-1…1); 0 = no eixo. */
+  ballOffset: number;
+  /** Bolas fora do eixo buscadas com sucesso. */
+  lateralSaves: number;
+  /** Toques forçados de longe (metade dos pontos, combo parado). */
+  forcedHits: number;
 }
 
 export function createAltinhaGame(): AltinhaTimingState {
@@ -49,6 +115,10 @@ export function createAltinhaGame(): AltinhaTimingState {
     goods: 0,
     misses: 0,
     over: false,
+    posture: ALTINHA_POSTURE_START,
+    ballOffset: ballOffsetForHits(0),
+    lateralSaves: 0,
+    forcedHits: 0,
   };
 }
 
@@ -80,10 +150,15 @@ export interface AltinhaTouchResult {
   state: AltinhaTimingState;
   grade: AltinhaHitGrade;
   pointsEarned: number;
+  /** Como foi o deslocamento lateral neste toque. */
+  lateral: AltinhaLateralGrade;
+  /** Postura zerou neste toque: combo quebrou e postura voltou à metade. */
+  postureBroken: boolean;
 }
 
-function applyMissTo(state: AltinhaTimingState): AltinhaTimingState {
+function applyMissTo(state: AltinhaTimingState, postureCost = ALTINHA_POSTURE_MISS_COST): AltinhaTimingState {
   const lives = Math.max(0, state.lives - 1);
+  // Errou: a próxima bola cai no mesmo lugar (dá pra aprender o lado).
   return {
     ...state,
     combo: 0,
@@ -91,35 +166,82 @@ function applyMissTo(state: AltinhaTimingState): AltinhaTimingState {
     lives,
     misses: state.misses + 1,
     over: lives <= 0,
+    posture: Math.max(0, (state.posture ?? ALTINHA_POSTURE_START) - postureCost),
   };
 }
 
 /**
  * Aplica um toque na distância dada. Perfeito/bom somam pontos ×
  * multiplicador do combo novo; erro zera o combo e custa 1 vida.
+ * `playerOffset` (onde o jogador tocou, -1…1) liga a camada lateral:
+ * omitido = comportamento clássico centrado, pontos idênticos ao de antes.
  * Jogo encerrado ignora toques (sem farm depois do fim).
  */
-export function applyTouch(state: AltinhaTimingState, distance: number): AltinhaTouchResult {
-  if (state.over) return { state, grade: 'erro', pointsEarned: 0 };
+export function applyTouch(
+  state: AltinhaTimingState,
+  distance: number,
+  playerOffset?: number,
+): AltinhaTouchResult {
+  const ballOffset = state.ballOffset ?? ballOffsetForHits(state.hits);
+  const lateral: AltinhaLateralGrade = playerOffset === undefined
+    ? 'centrado'
+    : evaluateLateral(ballOffset, playerOffset);
+  if (state.over) return { state, grade: 'erro', pointsEarned: 0, lateral, postureBroken: false };
   const grade = evaluateTouch(distance);
-  if (grade === 'erro') return { state: applyMissTo(state), grade, pointsEarned: 0 };
+  if (grade === 'erro') {
+    return { state: applyMissTo(state), grade, pointsEarned: 0, lateral, postureBroken: false };
+  }
+  // Timing certo mas longe demais da bola: não alcançou.
+  if (lateral === 'fora') {
+    return {
+      state: applyMissTo(state, ALTINHA_POSTURE_UNREACHED_COST),
+      grade: 'erro',
+      pointsEarned: 0,
+      lateral,
+      postureBroken: false,
+    };
+  }
 
-  const combo = state.combo + 1;
+  const forced = lateral === 'forcado';
+  // Forçado mantém a bola viva mas o combo não sobe (ritmo quebrado).
+  const combo = forced ? state.combo : state.combo + 1;
   const multiplier = comboMultiplier(combo);
   const base = grade === 'perfeito' ? ALTINHA_PERFECT_POINTS : ALTINHA_GOOD_POINTS;
-  const pointsEarned = base * multiplier;
+  const factor = lateral === 'buscou'
+    ? ALTINHA_LATERAL_BONUS
+    : forced ? ALTINHA_FORCED_FACTOR : 1;
+  const pointsEarned = Math.round(base * multiplier * factor);
+
+  let posture = state.posture ?? ALTINHA_POSTURE_START;
+  if (forced) posture -= ALTINHA_POSTURE_FORCED_COST;
+  else if (lateral === 'buscou') posture -= ALTINHA_POSTURE_SEARCH_COST;
+  else posture += grade === 'perfeito'
+    ? ALTINHA_POSTURE_RECOVER_PERFECT
+    : ALTINHA_POSTURE_RECOVER_GOOD;
+  posture = Math.min(ALTINHA_POSTURE_START, posture);
+
+  // Postura zerada: combo quebra, postura volta à metade — sem perder
+  // vida nem os pontos deste toque.
+  const postureBroken = posture <= 0;
+  const hits = state.hits + 1;
   return {
     grade,
     pointsEarned,
+    lateral,
+    postureBroken,
     state: {
       ...state,
       score: state.score + pointsEarned,
-      combo,
+      combo: postureBroken ? 0 : combo,
       bestCombo: Math.max(state.bestCombo, combo),
-      multiplier,
-      hits: state.hits + 1,
+      multiplier: postureBroken ? 1 : multiplier,
+      hits,
       perfects: state.perfects + (grade === 'perfeito' ? 1 : 0),
       goods: state.goods + (grade === 'bom' ? 1 : 0),
+      posture: postureBroken ? ALTINHA_POSTURE_BROKEN_RESET : posture,
+      ballOffset: ballOffsetForHits(hits),
+      lateralSaves: (state.lateralSaves ?? 0) + (lateral === 'buscou' ? 1 : 0),
+      forcedHits: (state.forcedHits ?? 0) + (forced ? 1 : 0),
     },
   };
 }
