@@ -83,6 +83,7 @@ export function QuickStartClient() {
   const [hasCareer, setHasCareer] = useState(false);
   const [summaryLabel, setSummaryLabel] = useState('');
   const [error, setError] = useState('');
+  const [saveCorrupt, setSaveCorrupt] = useState(false);
   const confirmRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<GameModules | null>(null);
 
@@ -93,7 +94,8 @@ export function QuickStartClient() {
 
   const refresh = useCallback((mods: GameModules) => {
     const { useGameStore } = mods.store;
-    const { flushPersistStorage, listSlotMetas, readActiveSlot, snapshotCurrentToSlot, summarizeSave } = mods.save;
+    const { flushPersistStorage, inspectMainSave, listSlotMetas, readActiveSlot, snapshotCurrentToSlot, summarizeSave } = mods.save;
+    setSaveCorrupt(inspectMainSave(localStorage).status === 'corrupt');
     const state = useGameStore.getState();
     const career = Boolean(state.playerProfile || state.managerProfile);
     setHasCareer(career);
@@ -160,6 +162,8 @@ export function QuickStartClient() {
   };
 
   const startNew = async (slot: number, mode: 'player' | 'manager') => {
+    // Save corrompido nunca é sobrescrito em silêncio: recuperação primeiro.
+    if (saveCorrupt && slot === activeSlot) { router.push('/dashboard'); return; }
     if (slot !== activeSlot && !await snapshotActive()) return;
     const { prepareEmptySlot } = (gameRef.current ?? await loadGameModules()).save;
     if (!prepareEmptySlot(localStorage, slot)) {
@@ -171,6 +175,7 @@ export function QuickStartClient() {
 
   // Primeiro minuto: 1 toque cria a carreira rápida e cai direto no lance.
   const playNow = async () => {
+    if (saveCorrupt) { router.push('/dashboard'); return; }
     const mods = gameRef.current ?? await loadGameModules();
     const state = mods.store.useGameStore.getState();
     const decision = decideQuickStart(state);
@@ -182,6 +187,7 @@ export function QuickStartClient() {
   };
 
   const quickFreestyle = async () => {
+    if (saveCorrupt && !hasCareer) { router.push('/dashboard'); return; }
     if (!hasCareer) {
       const mods = gameRef.current ?? await loadGameModules();
       const state = mods.store.useGameStore.getState();
@@ -244,6 +250,15 @@ export function QuickStartClient() {
 
         {error && (
           <div role="alert" className="rounded-2xl border border-red-500/60 bg-card p-3 text-xs font-bold">{error}</div>
+        )}
+        {saveCorrupt && (
+          <div role="alert" className="rounded-2xl border-2 border-rose-500/60 bg-card p-3 text-xs font-bold space-y-2">
+            <p>⚠️ O save principal deste aparelho está corrompido. Nada foi apagado.</p>
+            <button type="button" onClick={() => router.push('/dashboard')}
+              className="px-3 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-black cursor-pointer min-h-[44px]">
+              Recuperar carreira
+            </button>
+          </div>
         )}
         {notice && (
           <div role="status" aria-live="polite" className="rounded-2xl border border-emerald-500/50 bg-card p-3 text-xs font-bold">{notice}</div>

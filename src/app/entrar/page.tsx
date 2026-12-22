@@ -168,7 +168,7 @@ export default function LandingAuthPage() {
         options: {
           data: {
             username: username.trim(),
-            plan: 'free',
+            // plan nasce 'free' pelo default; cliente não tem grant na coluna.
           },
         },
       });
@@ -180,7 +180,7 @@ export default function LandingAuthPage() {
         await supabase.from('profiles').upsert({
           id: data.user.id,
           username: username.trim(),
-          plan: 'free',
+          // plan nasce 'free' pelo default; cliente não tem grant na coluna.
           theme_pref: 'dark',
         });
         await syncPlanFromServer(supabase, data.user.id);
@@ -491,8 +491,8 @@ export default function LandingAuthPage() {
           </div>
           <div className="p-3 rounded-xl bg-card/60 border border-border backdrop-blur">
             <ShieldCheck className="w-5 h-5 text-sky-400 mx-auto mb-1" />
-            <span className="text-xs font-bold block text-foreground">Editor Livre</span>
-            <span className="text-[10px] text-muted-foreground">Patches Comunitários</span>
+            <span className="text-xs font-bold block text-foreground">Editor PRO</span>
+            <span className="text-[10px] text-muted-foreground">Clubes, elencos e patches</span>
           </div>
         </div>
 
@@ -607,10 +607,10 @@ export default function LandingAuthPage() {
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-3 font-semibold text-foreground">Editor Comunitário de Pacotes</td>
-                  <td className="py-3 px-3 text-center text-muted-foreground">Básico</td>
+                  <td className="py-3 px-3 font-semibold text-foreground">Editor de Clubes e Elencos + Patches</td>
+                  <td className="py-3 px-3 text-center text-muted-foreground">—</td>
                   <td className="py-3 px-3 text-center text-amber-400 font-black bg-amber-500/5">
-                    Downloads em 1 Clique + Ilimitado
+                    Incluso: editar, importar e exportar
                   </td>
                 </tr>
                 <tr>

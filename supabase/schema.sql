@@ -56,9 +56,13 @@ alter table public.community_packs enable row level security;
 
 -- Políticas de Acesso
 create policy "Perfis públicos para leitura" on public.profiles for select using (true);
-create policy "Usuário edita o próprio perfil" on public.profiles for update using (auth.uid() = id);
+create policy "Usuário edita o próprio perfil" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
 create policy "Usuário cria o próprio perfil" on public.profiles for insert with check (auth.uid() = id and plan = 'free');
-revoke update (plan) on public.profiles from authenticated, anon;
+-- plan fora do alcance do cliente: grant por COLUNA (revoke de coluna não
+-- vence grant de tabela). Ver migrations/20261221_03_profiles_plan_lock.sql.
+revoke insert, update on public.profiles from anon, authenticated;
+grant insert (id, username, theme_pref) on public.profiles to authenticated;
+grant update (username, theme_pref) on public.profiles to authenticated;
 
 create policy "Usuário acessa apenas seus saves" on public.saves for all using (auth.uid() = user_id);
 

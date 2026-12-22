@@ -158,6 +158,7 @@ describe('auditoria 21/12/2026 — regressões', () => {
   });
 
   it('(9) pacote comunitário não injeta budget/cor inválida nem id perigoso', () => {
+    useGameStore.setState({ planTier: 'pro' }); // Editor é PRO (P0 21/12)
     const res = useGameStore.getState().importCommunityPack({
       id: 'x', title: 't', author: 'a', description: 'd', version: '1', updatedAt: '',
       clubs: [{
@@ -173,6 +174,27 @@ describe('auditoria 21/12/2026 — regressões', () => {
     expect(s.clubs.novo.primaryColor).toBe('#10b981');
     expect(s.clubs.novo.roster[0].overall).toBe(99);
     expect(Object.prototype).not.toHaveProperty('polluted');
+  });
+
+  it('(P0-6) Editor free não edita, importa nem exporta; PRO sim', () => {
+    const store = useGameStore.getState(); // beforeEach: planTier free
+    store.updateClub('agu', { name: 'Hackeado' });
+    store.updatePlayer('agu', 'agu-1', false, { name: 'Hackeado' });
+    expect(useGameStore.getState().clubs.agu.name).toBe('agu');
+    expect(useGameStore.getState().clubs.agu.roster[0].name).toBe('agu-1');
+    expect(store.exportCommunityPack('t', 'a', 'd')).toBeNull();
+    const imp = store.importCommunityPack({
+      id: 'x', title: 't', author: 'a', description: 'd', version: '1', updatedAt: '',
+      clubs: [club('novo2', 'D')],
+    } as never);
+    expect(imp.success).toBe(false);
+    expect(useGameStore.getState().clubs.novo2).toBeUndefined();
+
+    useGameStore.setState({ planTier: 'pro' });
+    const pro = useGameStore.getState();
+    pro.updateClub('agu', { name: 'Águia Editada' });
+    expect(useGameStore.getState().clubs.agu.name).toBe('Águia Editada');
+    expect(pro.exportCommunityPack('t', 'a', 'd')?.clubs.length).toBeGreaterThan(0);
   });
 
   it('(11) rótulo de dificuldade bate com a chance estimada', () => {

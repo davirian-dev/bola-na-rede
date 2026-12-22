@@ -10,7 +10,7 @@ import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
 import { HelpTip } from '@/components/layout/HelpTip';
 import { OnlinePvPArena } from '@/components/online/OnlinePvPArena';
-import { salesContactUrl } from '@/lib/whatsappSales';
+import { salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
 import { Club, OnlineLeaderboardEntry } from '@/types/game';
 import { isSupabaseConfigured } from '@/lib/supabase/client';
 import { 
@@ -72,7 +72,7 @@ export default function OnlineModePage() {
   // Estados da Aba de Doação
   const [copiedPixKey, setCopiedPixKey] = useState(false);
   const [donationAmount, setDonationAmount] = useState<number>(10);
-  const PIX_KEY = process.env.NEXT_PUBLIC_PIX_KEY || 'elisantos157h@gmail.com';
+  const PIX_KEY = salesPixEmail();
 
   const hasCareer = mode === 'player' ? Boolean(playerProfile) : Boolean(managerProfile);
   const userActorName = mode === 'player'

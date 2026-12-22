@@ -250,7 +250,7 @@ interface GameStoreActions {
   updateClub: (clubId: string, clubData: Partial<Club>) => void;
   updatePlayer: (clubId: string, playerId: string, isYouth: boolean, playerData: Partial<Player>) => void;
   importCommunityPack: (pack: CommunityPack) => { success: boolean; message: string };
-  exportCommunityPack: (title: string, author: string, description: string) => CommunityPack;
+  exportCommunityPack: (title: string, author: string, description: string) => CommunityPack | null;
 
   // Progressão
   advanceWeek: (customUserMatchResult?: CustomUserMatchResult, options?: { silent?: boolean; decisionSim?: boolean }) => void;
@@ -2729,6 +2729,9 @@ export const useGameStore = create<GameStore>()(
       },
 
       updateClub: (clubId, clubData) => {
+        // P0 21/12: Editor é benefício PRO vendido assim — gate na store,
+        // não só na rota (free exportava patch e editava elenco).
+        if (get().planTier !== 'pro') return;
         const state = get();
         const currentClub = state.clubs[clubId];
         if (!currentClub) return;
@@ -2746,6 +2749,7 @@ export const useGameStore = create<GameStore>()(
       },
 
       updatePlayer: (clubId, playerId, isYouth, playerData) => {
+        if (get().planTier !== 'pro') return;
         const state = get();
         const club = state.clubs[clubId];
         if (!club) return;
@@ -3134,6 +3138,9 @@ export const useGameStore = create<GameStore>()(
       },
 
       importCommunityPack: (pack) => {
+        if (get().planTier !== 'pro') {
+          return { success: false, message: 'Editor de clubes e elencos é benefício PRO. Ative o PRO para importar patches.' };
+        }
         if (!pack || !pack.clubs || !Array.isArray(pack.clubs)) {
           return { success: false, message: 'Arquivo JSON inválido: nenhum clube encontrado.' };
         }
@@ -3222,6 +3229,7 @@ export const useGameStore = create<GameStore>()(
       },
 
       exportCommunityPack: (title, author, description) => {
+        if (get().planTier !== 'pro') return null;
         const state = get();
         return {
           id: `pack-${Date.now()}`,

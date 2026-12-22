@@ -40,6 +40,13 @@ precisa criar nenhuma). Custo: **R$ 0** no plano atual do Supabase.
 3. Só depois do teste: colar `supabase/migrations/20261221_02_fechar_escrita_direta.sql`
    → **Run**. A partir daí ninguém grava no ranking direto pela API, só
    pela RPC. Rollback está comentado no fim do arquivo.
+4. Colar `supabase/migrations/20261221_03_profiles_plan_lock.sql` → **Run**
+   (correção P0 21/12: o `revoke update (plan)` da fase 1 não segurava —
+   grant de tabela vence revoke de coluna e a policy não tinha WITH CHECK,
+   então conta logada conseguia se promover a PRO pela API). A fase 3 troca
+   por grant só nas colunas `username`/`theme_pref` + WITH CHECK. Rodar só
+   com o cliente novo no ar (ele não manda mais `plan` no cadastro).
+   Conferência no fim do arquivo lista os grants esperados.
 
 Ativação de comprador daqui pra frente: conferir Pix → Table Editor →
 `profiles` → achar o username → `plan = pro`. O comprador sai e entra (ou

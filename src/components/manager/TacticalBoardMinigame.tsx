@@ -3,6 +3,7 @@
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useGameStore } from '@/store/gameStore';
 import { X, Play, RotateCcw, CheckCircle2, AlertTriangle } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -228,6 +229,16 @@ export const TacticalBoardMinigame: React.FC<TacticalBoardMinigameProps> = ({
     }
   };
 
+  // Reabrir (intervalo de outra partida) começa do zero, não na tela final.
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      setCurrentStep(0); setScore(0); setRoundStatus('idle');
+      setFeedbackText(''); setSelectedNodeId(null); setIsCompleted(false);
+    }
+    wasOpenRef.current = isOpen;
+  }, [isOpen]);
+
   const handleReset = () => {
     setCurrentStep(0);
     setScore(0);
@@ -238,8 +249,11 @@ export const TacticalBoardMinigame: React.FC<TacticalBoardMinigameProps> = ({
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+  // Portal: dentro do LiveMatchModal (backdrop-blur + overflow-hidden) o
+  // fixed era posicionado/clipado pelo ancestral — prancheta "morta" e
+  // toques caindo nos botões de baixo (P0 playtest 21/12).
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
       <div className="relative w-full max-w-2xl bg-zinc-950 border-2 border-emerald-500/50 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh]">
         {/* Top Header */}
         <div className="p-4 sm:p-5 border-b border-zinc-800 bg-gradient-to-r from-emerald-950/60 to-zinc-900 flex items-center justify-between">
@@ -496,5 +510,7 @@ export const TacticalBoardMinigame: React.FC<TacticalBoardMinigameProps> = ({
         </div>
       </div>
     </div>
+  ,
+    document.body,
   );
 };

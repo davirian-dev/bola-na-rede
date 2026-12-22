@@ -180,8 +180,13 @@ export function cpuLevelForShells(shells: number): number {
 }
 
 export function cpuBattleScore(seed: string, level = 1): number {
+  // P0 21/12 (playtest S23+): nível 5 pedia 14,5–17,5 mil — acima de uma
+  // sessão excelente (12–14 mil), ou seja, impossível. Recalibrado p/
+  // nível 1 ≈ 5,4–7,0 mil e nível 5 ≈ 10,2–11,8 mil: sessão excelente
+  // vence o topo, sessão comum não.
   const rng = seededRng(`freestyle-cpu-${seed}-${level}`);
-  return Math.round(7000 + level * 1500 + rng() * 3000);
+  const lvl = Math.max(1, Math.min(5, level));
+  return Math.round(4200 + lvl * 1200 + rng() * 1600);
 }
 
 export interface FreestyleResult {
@@ -224,7 +229,7 @@ export function finishFreestyle(params: {
 export function styleRanking(playerScore: number, seed: string): { name: string; score: number; you?: boolean }[] {
   const rng = seededRng(`freestyle-ranking-${seed}`);
   const rivals = ['Rei da Areia (CPU)', 'Moleque do Calçadão (CPU)', 'Rainha da Lambreta (CPU)', 'Capitão da Pelada (CPU)']
-    .map((name) => ({ name, score: Math.round(4000 + rng() * 12000) }));
+    .map((name) => ({ name, score: Math.round(3500 + rng() * 8000) }));
   return [...rivals, { name: 'Você', score: playerScore, you: true }].sort((a, b) => b.score - a.score);
 }
 
@@ -435,7 +440,10 @@ export function tournamentOpponent(seed: string, round: number): TournamentOppon
   const name = TOURNAMENT_RIVALS[Math.floor(rng() * TOURNAMENT_RIVALS.length)];
   return {
     name: `${name} (CPU)`, round: r, roundLabel: TOURNAMENT_ROUNDS[r],
-    targetScore: Math.round(6000 + r * 3500 + rng() * 2000),
+    // P0 21/12: final pedia 16,5–18,5 mil (impossível). Agora oitavas
+    // ≈ 4,5–5,7 mil e FINAL ≈ 10,8–12,0 mil — vencível com sessão
+    // excelente de 12–14 mil, sem virar passeio.
+    targetScore: Math.round(4500 + r * 2100 + rng() * 1200),
     scenarioId: SCENARIOS[Math.floor(rng() * SCENARIOS.length)].id,
     style: ['variedade total', 'truque pesado', 'ritmo e embaixadinha', 'caneta e lambreta'][r],
   };

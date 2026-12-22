@@ -116,7 +116,11 @@ export function LiveMatchModal({
   awayClub,
   onFinishMatch,
 }: LiveMatchModalProps) {
-  useModalDismiss(isOpen, onClose);
+  // P0 21/12: voltar do Android no FIM fechava sem contabilizar a partida
+  // (softlock/perda de progresso). No apito final, voltar = concluir.
+  // Durante a partida, fechar retoma do snapshot anti-reroll.
+  const dismissRef = useRef<() => void>(() => onClose());
+  useModalDismiss(isOpen, () => dismissRef.current());
   const mode = useGameStore((s) => s.mode);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);
@@ -1313,6 +1317,13 @@ export function LiveMatchModal({
     onClose();
   };
 
+  useEffect(() => {
+    dismissRef.current = () => {
+      if (isFinished) handleFinishMatchClick();
+      else onClose();
+    };
+  });
+
   if (!isOpen) return null;
 
   return (
@@ -1348,6 +1359,9 @@ export function LiveMatchModal({
                       const simulating = pref === 'simulate';
                       setSimRest(simulating);
                       simRestRef.current = simulating;
+                      // Simular no meio de um lance decisivo pula o lance
+                      // (antes o relógio ficava preso na decisão).
+                      if (simulating) setActiveMoment('none');
                       setSimSpeed(pref === 'full' ? 350 : pref === 'moments' ? 160 : 35);
                       setIsPlaying(true);
                       setComments((c) => [{ minute, text: pref === 'full' ? '▶️ Partida inteira, lance a lance.' : pref === 'moments' ? '⚡ Só momentos decisivos: relógio rápido, pausa nos lances.' : '⏩ Simulando o restante (sem lances decisivos)…', type: 'normal' as const }, ...c]);
@@ -1454,7 +1468,8 @@ export function LiveMatchModal({
           </div>
         </div>
 
-        {/* Faixa de Configurações da Partida: Esforço & Uniforme */}
+        {/* Faixa de Configurações da Partida: Esforço & Uniforme (some no FIM) */}
+        {!isFinished && (
         <div className="mb-3 px-3 py-2 rounded-xl bg-zinc-900/60 border border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           {/* Seletor de Esforço do Atleta */}
           {mode === 'player' ? (
@@ -1532,11 +1547,32 @@ export function LiveMatchModal({
             </button>
           </div>
         </div>
+        )}
 
-        {/* Banner de Revisão do VAR (Impedimento) */}
-        {varReviewBanner && (
-          <div className="mb-3 p-2.5 rounded-xl bg-amber-500/20 border-2 border-amber-500/50 text-amber-300 text-xs font-black flex items-center justify-center gap-2 animate-pulse shadow-lg">
-            <span>{varReviewBanner}</span>
+        {/* INTERVALO DO TREINADOR no topo (P0: pausa ficava abaixo da dobra,
+            sem aviso; botões desencontrados pelo overlay da prancheta) */}
+        {mode === 'manager' && minute === 45 && !isPlaying && !isFinished && (
+          <div className="mb-3 p-3.5 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 space-y-2.5" role="alert">
+            <h4 className="text-xs font-black text-amber-300">⏸️ INTERVALO: vestiário aberto!</h4>
+            <p className="text-[11px] text-zinc-300">
+              {halfTimeActionDone
+                ? 'Ajuste aplicado! Time pronto pro 2º tempo.'
+                : 'Preleção ou ajuste na prancheta antes do recomeço — ou inicia o 2º tempo direto.'}
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => setIsHalfTimeSpeechOpen(true)}
+                className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase cursor-pointer min-h-[44px]">
+                🎙️ Preleção de Intervalo
+              </button>
+              <button type="button" onClick={() => setIsHalfTimeBoardOpen(true)}
+                className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase cursor-pointer min-h-[44px]">
+                📋 Ajuste na Prancheta
+              </button>
+              <button type="button" onClick={() => setIsPlaying(true)}
+                className="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase cursor-pointer min-h-[44px] ml-auto">
+                ▶️ Iniciar 2º Tempo
+              </button>
+            </div>
           </div>
         )}
 
@@ -1871,7 +1907,7 @@ export function LiveMatchModal({
                 />
               </div>
             ) : activeMoment === 'moment_play' || activeMoment === 'continuity_play' || activeMoment === 'swipe_play' ? (
-              <div className="flex-1 min-h-0 flex flex-col justify-start overflow-y-auto py-1">
+              <div className="flex-1 min-h-0 overflow-y-auto py-1">
                 <MomentPlayMinigame
                   mode="match_clutch"
                   initialPlayMode={activeMoment === 'continuity_play' ? 'continuity' : activeMoment === 'swipe_play' ? 'swipe' : 'moment'}
@@ -2225,52 +2261,6 @@ export function LiveMatchModal({
                   </div>
                 </div>
 
-                {/* AÇÕES DE INTERVALO DO TREINADOR (PRELEÇÃO & PRANCHETA) */}
-                {mode === 'manager' && minute === 45 && !isFinished && (
-                  <div className="p-3.5 rounded-2xl bg-amber-500/15 border-2 border-amber-500/40 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl">⏸️</span>
-                        <div>
-                          <h4 className="text-xs font-black text-amber-300">
-                            INTERVALO DE JOGO: Vestiário Aberto!
-                          </h4>
-                          <p className="text-[11px] text-zinc-300">
-                            {halfTimeActionDone 
-                              ? 'Ajuste tático aplicado! Seus atletas estão prontos para o 2º tempo.'
-                              : 'Realize uma preleção motivacional ou ajuste as jogadas na prancheta antes do recomeço!'}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setIsHalfTimeSpeechOpen(true)}
-                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-black text-xs uppercase flex items-center gap-1.5 transition cursor-pointer"
-                      >
-                        🎙️ Preleção de Intervalo
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setIsHalfTimeBoardOpen(true)}
-                        className="px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-black text-xs uppercase flex items-center gap-1.5 transition cursor-pointer"
-                      >
-                        📋 Ajuste na Prancheta
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setIsPlaying(true)}
-                        className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase flex items-center gap-1.5 transition cursor-pointer ml-auto"
-                      >
-                        ▶️ Iniciar 2º Tempo
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -2372,14 +2362,6 @@ export function LiveMatchModal({
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleFinishMatchClick}
-                  className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-transform active:scale-95 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  Concluir e Ver Súmula da Rodada
-                </button>
               </div>
             ) : (
               <div className="pt-2 border-t border-border mt-2 flex items-center justify-between text-[11px] text-muted-foreground">
@@ -2400,6 +2382,21 @@ export function LiveMatchModal({
             )}
           </div>
         </div>
+
+        {/* P0 21/12: concluir SEMPRE visível no FIM (antes ficava abaixo da
+            dobra na coluna do feed = softlock no aparelho). */}
+        {isFinished && (
+          <div className="pt-3 mt-1 border-t border-border shrink-0">
+            <button
+              type="button"
+              onClick={handleFinishMatchClick}
+              className="w-full py-3.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-transform active:scale-95 cursor-pointer min-h-[52px]"
+            >
+              <CheckCircle2 className="w-5 h-5" />
+              Concluir e Ver Súmula da Rodada
+            </button>
+          </div>
+        )}
 
         {/* Banner de Revisão do VAR (Impedimento) */}
         {varReviewBanner && (

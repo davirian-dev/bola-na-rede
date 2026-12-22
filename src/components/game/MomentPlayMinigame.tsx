@@ -854,7 +854,7 @@ export function MomentPlayMinigame({
     }`;
 
   return (
-    <section aria-label="Lance decisivo com física" className="w-full max-w-[580px] mx-auto space-y-3">
+    <section aria-label="Lance decisivo com física" className="w-full max-w-[580px] mx-auto space-y-3 shrink-0">
       <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Modo do lance">
         {(
           [
@@ -921,25 +921,43 @@ export function MomentPlayMinigame({
         </div>
       )}
 
-      <canvas
-        ref={canvasRef}
-        width={W}
-        height={H}
-        tabIndex={0}
-        role="img"
-        aria-label={
-          playMode === 'swipe'
-            ? 'Campo do deslize contínuo: desenhe o caminho da bola pelos companheiros até o gol, ou use os botões de seta.'
-            : `Cena do lance: ${def.label}. Arraste para mirar e solte para executar, ou use as setas do teclado e espaço.`
-        }
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerCancel}
-        onKeyDown={onKeyDown}
-        className="w-full h-auto rounded-2xl border border-emerald-900 touch-none select-none focus:outline-none focus:ring-2 focus:ring-emerald-400"
-        style={{ aspectRatio: `${W}/${H}` }}
-      />
+      {/* P0 21/12: canvas solto em pai flex era esmagado em faixa de ~8px
+          no aparelho. Wrapper com aspect-ratio + shrink-0 e canvas absoluto
+          garantem a cena inteira em qualquer altura de modal. */}
+      <div className="relative w-full shrink-0 overflow-hidden rounded-2xl border border-emerald-900 bg-zinc-950" style={{ aspectRatio: `${W}/${H}` }}>
+        <canvas
+          ref={canvasRef}
+          width={W}
+          height={H}
+          tabIndex={0}
+          role="img"
+          aria-label={
+            playMode === 'swipe'
+              ? 'Campo do deslize contínuo: desenhe o caminho da bola pelos companheiros até o gol, ou use os botões de seta.'
+              : `Cena do lance: ${def.label}. Arraste para mirar e solte para executar, ou use as setas do teclado e espaço.`
+          }
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerCancel}
+          onKeyDown={onKeyDown}
+          className="absolute inset-0 block h-full w-full touch-none select-none focus:outline-none focus:ring-2 focus:ring-emerald-400"
+        />
+        {phase !== 'idle' && (
+          <div
+            aria-live="polite"
+            className={`pointer-events-none absolute inset-x-2 bottom-2 rounded-xl px-3 py-2 text-center text-sm font-black shadow-lg ${
+              phase === 'animating'
+                ? 'bg-zinc-950/85 text-zinc-100'
+                : lastResult?.success || swipeResult?.success
+                  ? 'bg-emerald-500 text-zinc-950'
+                  : 'bg-rose-600 text-white'
+            }`}
+          >
+            {phase === 'animating' ? '⚽ Bola a caminho…' : feedback}
+          </div>
+        )}
+      </div>
 
       <p aria-live="polite" className={`text-sm font-bold min-h-[44px] rounded-xl px-3 py-2 border ${phase === 'result' && lastResult ? (lastResult.success ? 'bg-emerald-500/15 border-emerald-500/50 text-emerald-300' : 'bg-rose-500/15 border-rose-500/50 text-rose-300') : 'border-transparent text-zinc-100'}`}>
         {phase === 'result' && lastResult ? (lastResult.kind === 'pass' ? (lastResult.success ? '✅ Passe certo! ' : '❌ Passe errado. ') : (lastResult.success ? '✅ ' : '❌ ')) : ''}{feedback}
@@ -977,14 +995,14 @@ export function MomentPlayMinigame({
       {playMode !== 'swipe' ? (
         <div className="grid grid-cols-1 min-[560px]:grid-cols-3 gap-2" aria-label="Controles alternativos ao gesto">
           <div className="flex gap-1 [&>button]:flex-1" role="group" aria-label="Mira lateral">
-            <button type="button" className={chipClass(aimX < -0.3)} onClick={() => setAimX(-0.72)}>◀ Esq.</button>
-            <button type="button" className={chipClass(Math.abs(aimX) <= 0.3)} onClick={() => setAimX(0)}>Centro</button>
-            <button type="button" className={chipClass(aimX > 0.3)} onClick={() => setAimX(0.72)}>Dir. ▶</button>
+            <button type="button" className={chipClass(aimX < -0.3)} onClick={() => { setAimX(-0.72); setFeedback('Mira: esquerda. Agora escolhe a altura e executa!'); }}>◀ Esq.</button>
+            <button type="button" className={chipClass(Math.abs(aimX) <= 0.3)} onClick={() => { setAimX(0); setFeedback('Mira: centro. Agora escolhe a altura e executa!'); }}>Centro</button>
+            <button type="button" className={chipClass(aimX > 0.3)} onClick={() => { setAimX(0.72); setFeedback('Mira: direita. Agora escolhe a altura e executa!'); }}>Dir. ▶</button>
           </div>
           <div className="flex gap-1 justify-center [&>button]:flex-1" role="group" aria-label="Altura da mira">
-            <button type="button" className={chipClass(aimY < 0.35)} onClick={() => setAimY(0.18)}>Baixo</button>
-            <button type="button" className={chipClass(aimY >= 0.35 && aimY < 0.7)} onClick={() => setAimY(0.55)}>Médio</button>
-            <button type="button" className={chipClass(aimY >= 0.7)} onClick={() => setAimY(0.85)}>Alto</button>
+            <button type="button" className={chipClass(aimY < 0.35)} onClick={() => { setAimY(0.18); setFeedback('Altura: baixa, rasteira. Executa quando quiser!'); }}>Baixo</button>
+            <button type="button" className={chipClass(aimY >= 0.35 && aimY < 0.7)} onClick={() => { setAimY(0.55); setFeedback('Altura: média. Executa quando quiser!'); }}>Médio</button>
+            <button type="button" className={chipClass(aimY >= 0.7)} onClick={() => { setAimY(0.85); setFeedback('Altura: alta, no ângulo. Executa quando quiser!'); }}>Alto</button>
           </div>
           <label className="flex items-center gap-2 text-[11px] font-bold text-zinc-300">
             Potência {Math.round(power * 100)}%

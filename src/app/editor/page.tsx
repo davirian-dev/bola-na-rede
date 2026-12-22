@@ -11,6 +11,8 @@ import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
 import { CommunityKitHub } from '@/components/editor/CommunityKitHub';
+import { ProModal } from '@/components/game/ProModal';
+import { Crown, Lock } from 'lucide-react';
 import { 
   Database, 
   Download, 
@@ -25,6 +27,8 @@ import {
 } from 'lucide-react';
 
 export default function EditorPage() {
+  const planTier = useGameStore((s) => s.planTier);
+  const [isProModalOpen, setIsProModalOpen] = useState(false);
   const clubs = useGameStore((s) => s.clubs);
   const updateClub = useGameStore((s) => s.updateClub);
   const updatePlayer = useGameStore((s) => s.updatePlayer);
@@ -54,6 +58,11 @@ export default function EditorPage() {
       'Comunidade Bola na Rede',
       'Clubes e jogadores atualizados'
     );
+    if (!pack) {
+      setStatusMessage({ type: 'error', text: 'Editor é benefício PRO. Ative o PRO para exportar patches.' });
+      setIsProModalOpen(true);
+      return;
+    }
     const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(pack, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute('href', dataStr);
@@ -90,6 +99,48 @@ export default function EditorPage() {
     };
     reader.readAsText(file);
   };
+
+  // P0 21/12: Editor é benefício PRO (vendido assim no modal/landing).
+  // Free via rota direta editava elenco e exportava patch — gate aqui e
+  // na store (updateClub/updatePlayer/import/export).
+  if (planTier !== 'pro') {
+    return (
+      <div className="min-h-screen w-full max-w-full overflow-x-clip bg-background text-foreground flex flex-col">
+        <GuestBanner />
+        <AppHeader />
+        <div className="flex-1 flex min-w-0 w-full max-w-full">
+          <DesktopSidebar />
+          <main className="flex-1 min-w-0 px-4 lg:px-8 py-10 pb-24 md:pb-8 max-w-2xl mx-auto w-full">
+            <div className="rounded-3xl border-2 border-amber-500/40 bg-card p-6 sm:p-8 text-center space-y-4">
+              <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center">
+                <Lock className="w-7 h-7 text-amber-400" />
+              </div>
+              <h1 className="font-display text-2xl font-black">Editor de Clubes e Elencos é PRO</h1>
+              <p className="text-sm text-muted-foreground">
+                Editar clubes, escudos, orçamentos e jogadores, importar e exportar
+                patches da comunidade faz parte do PRO. No plano grátis tua carreira
+                segue completa na Série D — nada do que já jogaste é apagado.
+              </p>
+              <button
+                type="button"
+                onClick={() => setIsProModalOpen(true)}
+                className="w-full sm:w-auto px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-sm uppercase tracking-wide inline-flex items-center justify-center gap-2 cursor-pointer min-h-[48px]"
+              >
+                <Crown className="w-4 h-4" /> Conhecer o PRO
+              </button>
+              <div>
+                <Link href="/dashboard" className="text-xs font-bold text-emerald-400 hover:underline">
+                  Voltar pra carreira
+                </Link>
+              </div>
+            </div>
+          </main>
+        </div>
+        <MobileBottomNav />
+        <ProModal isOpen={isProModalOpen} onClose={() => setIsProModalOpen(false)} />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-background text-foreground flex flex-col">

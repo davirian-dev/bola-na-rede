@@ -1,5 +1,5 @@
 'use client';
-import { salesContactUrl } from '@/lib/whatsappSales';
+import { salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
 import { PRO_MONTHLY_LABEL, PRO_LIFETIME_LABEL, MANUAL_DELIVERY_DEADLINE } from '@/lib/pricing';
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
@@ -61,6 +61,11 @@ const PRO_FEATURES = [
     desc: 'Padrão do gramado (xadrez europeu, várzea, neon) e clima da partida (chuva, neve, vento) no radar ao vivo.',
   },
   {
+    icon: <Sparkles className="w-4 h-4 text-emerald-400" />,
+    title: 'Editor de Clubes e Elencos',
+    desc: 'Edite clubes, escudos, orçamentos e jogadores, importe e exporte patches da comunidade.',
+  },
+  {
     icon: <Star className="w-4 h-4 text-emerald-400" />,
     title: 'Selo VIP no Perfil',
     desc: 'Coroa VIP no teu perfil e no ranking da comunidade.',
@@ -79,7 +84,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const mounted = useIsMounted();
 
-  const PIX_KEY = process.env.NEXT_PUBLIC_PIX_KEY || 'elisantos157h@gmail.com';
+  const PIX_KEY = salesPixEmail();
 
   useEffect(() => {
     let resetTimer: ReturnType<typeof setTimeout> | null = null;

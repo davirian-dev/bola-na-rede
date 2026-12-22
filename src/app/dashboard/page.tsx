@@ -61,6 +61,8 @@ const ManagerDeepModal = lazyComponent(() => import('@/components/manager/Manage
 const TacticalBoardMinigame = lazyComponent(() => import('@/components/manager/TacticalBoardMinigame').then((m) => ({ default: m.TacticalBoardMinigame })), 'prancheta');
 const ManagerSpeechMinigame = lazyComponent(() => import('@/components/manager/ManagerSpeechMinigame').then((m) => ({ default: m.ManagerSpeechMinigame })), 'preleção');
 import { SaveBackupPanel } from '@/components/game/SaveBackupPanel';
+import { CorruptSaveRecovery } from '@/components/game/CorruptSaveRecovery';
+import { inspectMainSave } from '@/store/saveFile';
 import { SimulateSeasonButton, SimulateUntilDecisionButton, YearSummaryModal } from '@/components/game/SeasonSkip';
 import { CareerStoryPanel, InterviewModal } from '@/components/game/CareerStoryPanel';
 import { AvatarDisplay } from '@/components/game/AvatarDisplay';
@@ -324,9 +326,10 @@ export default function DashboardPage() {
     const hasStoredSave = typeof window !== 'undefined'
       && Boolean(localStorage.getItem('bola-na-rede-storage'));
 
+    const saveCorrupt = hasStoredSave && inspectMainSave(localStorage).status === 'corrupt';
     if (!playerProfile && !managerProfile && !hasStoredSave) {
       router.push('/jogar');
-    } else if (!initRanRef.current) {
+    } else if (!saveCorrupt && !initRanRef.current) {
       // initDatabaseIfEmpty varre 466 elencos (~0,6s): uma vez por visita,
       // não a cada troca de perfil.
       initRanRef.current = true;
@@ -390,6 +393,10 @@ export default function DashboardPage() {
   }, [promotionModalOpen]);
 
   if (!mounted || (!playerProfile && !managerProfile)) {
+    // P0 21/12: save corrompido = tela de recuperação, não carregando infinito.
+    if (mounted && inspectMainSave(localStorage).status === 'corrupt') {
+      return <CorruptSaveRecovery />;
+    }
     return (
       <div className="min-h-screen flex items-center justify-center bg-background text-foreground">
         <div className="text-center space-y-3">

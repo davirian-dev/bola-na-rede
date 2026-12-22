@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { salesContactUrl } from '@/lib/whatsappSales';
+import { salesChannel, salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
 import { PRICING, PRO_MONTHLY_LABEL, PRO_LIFETIME_LABEL, formatBRL, MANUAL_DELIVERY_DEADLINE } from '@/lib/pricing';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -72,6 +72,13 @@ function whatsappOrderUrl(pkg: ShopPackage): string {
   );
 }
 
+// Sem número de WhatsApp de vendas configurado, o canal real é o e-mail
+// da chave Pix (mesmo destino do modal PRO) — o texto não pode prometer
+// WhatsApp que não existe (P0 auditoria 21/12).
+const CHANNEL = salesChannel();
+const CHANNEL_LABEL = CHANNEL === 'whatsapp' ? 'WhatsApp' : 'e-mail';
+const ORDER_LABEL = CHANNEL === 'whatsapp' ? 'Pedir no WhatsApp' : 'Pedir por e-mail (Pix)';
+
 export default function LojaPixPage() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-zinc-950 text-zinc-100 flex flex-col font-sans">
@@ -90,7 +97,7 @@ export default function LojaPixPage() {
                 <h1 className="text-xl md:text-2xl font-black">Loja de Itens & Passe VIP</h1>
               </div>
               <p className="text-xs md:text-sm text-zinc-400 mt-1">
-                Pagamento automático em breve. Por enquanto a compra é manual pelo WhatsApp,
+                Pagamento automático em breve. Por enquanto a compra é manual pelo {CHANNEL_LABEL},
                 com entrega {MANUAL_DELIVERY_DEADLINE}.
               </p>
             </div>
@@ -105,9 +112,9 @@ export default function LojaPixPage() {
           <div className="flex items-start gap-2.5 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs md:text-sm text-amber-200">
             <Info className="w-4 h-4 mt-0.5 shrink-0 text-amber-400" />
             <p>
-              <strong>Pagamento em breve, entrega manual no WhatsApp:</strong> esta página não
-              gera código Pix nem libera itens automaticamente. Toque em um pacote para chamar
-              no WhatsApp, combine a chave Pix, envie o comprovante e aguarde a entrega manual
+              <strong>Pagamento em breve, entrega manual pelo {CHANNEL_LABEL}:</strong> esta página não
+              gera código Pix nem libera itens automaticamente. Toque em um pacote para pedir pelo {CHANNEL_LABEL}
+              ({salesPixEmail()}), combine a chave Pix, envie o comprovante e aguarde a entrega manual
               após a confirmação — prazo: {MANUAL_DELIVERY_DEADLINE}. Arrependimento em até 7 dias: ver Termos.
             </p>
           </div>
@@ -154,7 +161,7 @@ export default function LojaPixPage() {
                   className="mt-5 w-full py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba5a] text-zinc-950 font-bold text-xs shadow-md transition active:scale-98 flex items-center justify-center gap-1.5"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  Pedir no WhatsApp
+                  {ORDER_LABEL}
                 </a>
               </div>
             ))}
@@ -172,15 +179,15 @@ export default function LojaPixPage() {
             <ol className="space-y-2.5 text-xs md:text-sm text-zinc-300">
               <li className="flex items-start gap-2.5">
                 <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-black flex items-center justify-center shrink-0 text-[11px]">1</span>
-                <span>Toque em <strong>Pedir no WhatsApp</strong> no pacote escolhido — a mensagem já vai pronta.</span>
+                <span>Toque em <strong>{ORDER_LABEL}</strong> no pacote escolhido — a mensagem já vai pronta.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-black flex items-center justify-center shrink-0 text-[11px]">2</span>
-                <span>Na conversa, você recebe a chave Pix, paga no seu banco e envia o comprovante.</span>
+                <span>Na resposta, você recebe a chave Pix, paga no seu banco e envia o comprovante pelo mesmo canal.</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 font-black flex items-center justify-center shrink-0 text-[11px]">3</span>
-                <span>Após a confirmação do pagamento, a entrega é feita manualmente {MANUAL_DELIVERY_DEADLINE}, na mesma conversa. Não é instantânea.</span>
+                <span>Após a confirmação do pagamento, a entrega é feita manualmente {MANUAL_DELIVERY_DEADLINE}, pelo mesmo canal. Não é instantânea.</span>
               </li>
             </ol>
           </div>

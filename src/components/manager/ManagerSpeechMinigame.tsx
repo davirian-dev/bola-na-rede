@@ -3,6 +3,7 @@
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useGameStore } from '@/store/gameStore';
 import { X, Mic, Volume2, Sparkles, RotateCcw } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -165,6 +166,19 @@ export const ManagerSpeechMinigame: React.FC<ManagerSpeechMinigameProps> = ({
     }
   };
 
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) {
+      posRef.current = 50; directionRef.current = 1;
+      speedRef.current = 1.7 * balance.powerBarSpeedMult;
+      isHandledRef.current = false;
+      setCurrentRound(0); setSliderPos(50); setHits([]);
+      setIsLocked(false); setRoundFeedback(''); setIsFinished(false);
+    }
+    wasOpenRef.current = isOpen;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+
   const handleRestart = () => {
     posRef.current = 50;
     directionRef.current = 1;
@@ -182,8 +196,10 @@ export const ManagerSpeechMinigame: React.FC<ManagerSpeechMinigameProps> = ({
 
   const currentSpeech = SPEECH_ROUNDS[currentRound] || SPEECH_ROUNDS[0];
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
+  // Portal pelo mesmo motivo da prancheta: fixed dentro do modal da
+  // partida (backdrop-blur/overflow) quebrava posição e toque.
+  return createPortal(
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-md">
       <div className="relative w-full max-w-xl bg-zinc-950 border-2 border-amber-500/50 rounded-3xl shadow-2xl overflow-hidden flex flex-col">
         <div className="p-4 sm:p-5 border-b border-zinc-800 bg-gradient-to-r from-amber-950/60 to-zinc-900 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
@@ -349,5 +365,7 @@ export const ManagerSpeechMinigame: React.FC<ManagerSpeechMinigameProps> = ({
         </div>
       </div>
     </div>
+  ,
+    document.body,
   );
 };

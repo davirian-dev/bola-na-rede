@@ -1,5 +1,5 @@
 'use client';
-import { salesContactUrl } from '@/lib/whatsappSales';
+import { salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
 import { PRO_LIFETIME_LABEL } from '@/lib/pricing';
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
@@ -36,7 +36,7 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
   const [selectedAmount, setSelectedAmount] = useState<number>(10);
   const mounted = useIsMounted();
 
-  const PIX_KEY = process.env.NEXT_PUBLIC_PIX_KEY || 'elisantos157h@gmail.com';
+  const PIX_KEY = salesPixEmail();
 
   useEffect(() => {
     if (isOpen) {

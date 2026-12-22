@@ -138,6 +138,30 @@ export function migratePersistedState(persistedState: unknown, version: number):
   if (typeof version === 'number' && version > SAVE_VERSION) {
     return migrated;
   }
+  // P0 21/12: siglas duplicadas no Brasil A–D (DGX x DGX na Série D e
+  // pares que colidiam após acesso/rebaixamento). Save antigo guarda a
+  // sigla velha no clube; corrige por id só se ainda for a sigla duplicada
+  // (sigla editada no Editor PRO fica como a pessoa deixou).
+  if (isPlainRecord(migrated.clubs)) {
+    const SIGLA_CORRIGIDA: Record<string, [string, string]> = {
+      decisao_goiana: ['DGX', 'DGO'], democrata_gv: ['DGX', 'DGV'],
+      laguna: ['LAG', 'LGN'], manauara: ['MAN', 'MNA'],
+      maracana_ce: ['MAR', 'MCE'], marica: ['MAR', 'MRC'], maringa: ['MAR', 'MGA'],
+      porto_ba: ['POR', 'PBA'], port_rj: ['POR', 'PRJ'],
+      sampaio_correa: ['SCX', 'SAM'], sampaio_correa_rj: ['SCX', 'SRJ'],
+      santa_catarina: ['SCX', 'SCA'], sanfe: ['SCX', 'SCZ'],
+      sao_jose_rs: ['SJX', 'SJR'], sao_joseense: ['SJX', 'SJS'],
+      trem_ap: ['TRE', 'TRM'], america_rj: ['AME', 'ARJ'],
+      botafogo_pb: ['BOT', 'BPB'], capital_df: ['CAP', 'CDF'],
+      ferroviario: ['FER', 'FCE'], fluminense_pi: ['FLU', 'FPI'],
+      goiatuba: ['GOI', 'GTB'], guapore: ['GUA', 'GPO'],
+      operario_ms: ['OPE', 'OMS'], vitoria_es: ['VIT', 'VES'],
+    };
+    for (const [clubId, [antiga, nova]] of Object.entries(SIGLA_CORRIGIDA)) {
+      const club = migrated.clubs[clubId];
+      if (isPlainRecord(club) && club.shortName === antiga) club.shortName = nova;
+    }
+  }
   // Onda A: qualidade gráfica — save antigo (qualquer versão) ganha 'auto'
   // sem tocar em nenhum outro campo da carreira.
   if (!['auto', 'basico', 'equilibrado', 'alto', 'ultra'].includes(String(migrated.graphicsQuality))) {
@@ -352,30 +376,62 @@ export function requestPersistentStorageOnce(): void {
   } catch { /* sem suporte: segue o jogo */ }
 }
 
+/**
+ * O bruto gravado é um save legível? LZ truncado/adulterado descomprime
+ * para lixo (o LZ não detecta corrupção) e JSON puro inválido também é
+ * corrupção — antes o segundo caso passava direto e o dashboard ficava
+ * em "Carregando carreira..." infinito (P0 auditoria 21/12).
+ */
+export function isCorruptRawSave(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const json = raw.startsWith('LZ:') ? LZString.decompressFromUTF16(raw.slice(3)) : raw;
+    if (!json || !json.trimStart().startsWith('{')) return true;
+    const parsed: unknown = JSON.parse(json);
+    return !isPlainRecord(parsed);
+  } catch {
+    return true;
+  }
+}
+
+let lastCorruptCheckRaw: string | null = null;
+let lastCorruptCheckResult = false;
+function isCorruptRawSaveCached(raw: string | null): boolean {
+  if (raw === lastCorruptCheckRaw) return lastCorruptCheckResult;
+  lastCorruptCheckRaw = raw;
+  lastCorruptCheckResult = isCorruptRawSave(raw);
+  return lastCorruptCheckResult;
+}
+
 export function createCompressedStorage(getStorage: () => StorageLike) {
   return {
     getItem: (name: string): string | null => {
       const storage = getStorage();
       const raw = storage.getItem(name);
       if (!raw) return null;
-      if (!raw.startsWith('LZ:')) return raw; // save antigo, sem compressão
-      const decompressed = LZString.decompressFromUTF16(raw.slice(3));
-      // O LZ não detecta corrupção: texto truncado/adulterado descomprime
-      // para lixo em vez de null. O payload do persist é sempre um objeto
-      // JSON, então qualquer outra coisa é save corrompido.
-      if (decompressed && decompressed.trimStart().startsWith('{')) return decompressed;
-      // Save corrompido: guarda o bruto para eventual resgate manual e
-      // devolve null para o jogo abrir limpo em vez de travar no boot.
-      try {
-        storage.setItem(`${name}:corrupt-backup`, raw);
-      } catch {
-        /* sem cota para o resgate; segue o jogo */
+      if (isCorruptRawSave(raw)) {
+        // Save corrompido: guarda o bruto p/ resgate e devolve null. A UI
+        // (dashboard) mostra a tela de recuperação — nunca some em silêncio
+        // nem trava no carregando: a chave principal fica intacta até a
+        // pessoa escolher recuperar/quarentenar (ver inspectMainSave).
+        try {
+          if (!storage.getItem(`${name}:corrupt-backup`)) {
+            storage.setItem(`${name}:corrupt-backup`, raw);
+          }
+        } catch {
+          /* sem cota para o resgate; a chave principal continua intacta */
+        }
+        return null;
       }
-      return null;
+      return raw.startsWith('LZ:') ? LZString.decompressFromUTF16(raw.slice(3)) : raw;
     },
     setItem: (name: string, value: string): void => {
       if (persistPaused) return;
       const storage = getStorage();
+      // Nunca sobrescrever save corrompido em silêncio: o persist do estado
+      // padrão (boot sem perfil) apagava a evidência e a carreira sumia.
+      // Só volta a gravar depois da quarentena/recuperação explícita.
+      if (name === SAVE_STORAGE_KEY && isCorruptRawSaveCached(storage.getItem(name))) return;
       try {
         storage.setItem(name, 'LZ:' + LZString.compressToUTF16(value));
         markPersistFailure(false);
@@ -902,4 +958,86 @@ export function deleteSlotWithBackup(
   }
   const result = deleteSlot(storage, slot);
   return result.ok ? { ...result, backupFileName } : result;
+}
+
+// ---------------------------------------------------------------------------
+// Save principal corrompido (P0 auditoria 21/12): mensagem + recuperação,
+// nunca tela infinita nem apagamento silencioso. Fontes de resgate: cópia
+// dos slots e backup pré-importação — só entra o que parseSaveFile valida.
+// ---------------------------------------------------------------------------
+export interface RecoverableSave {
+  source: 'slot' | 'backup';
+  slot?: number;
+  summary: SaveSummary;
+}
+
+export interface MainSaveInspection {
+  status: 'empty' | 'ok' | 'corrupt';
+  recoverable: RecoverableSave[];
+}
+
+export function inspectMainSave(storage: StorageLike): MainSaveInspection {
+  let raw: string | null = null;
+  try { raw = storage.getItem(SAVE_STORAGE_KEY); } catch { /* segue vazio */ }
+  if (!raw) return { status: 'empty', recoverable: [] };
+  if (!isCorruptRawSave(raw)) return { status: 'ok', recoverable: [] };
+
+  const recoverable: RecoverableSave[] = [];
+  for (let slot = 1; slot <= SAVE_SLOT_COUNT; slot++) {
+    try {
+      const slotRaw = storage.getItem(saveSlotKey(slot));
+      if (!slotRaw || slotRaw === raw) continue;
+      const parsed = parseSaveFile(slotRaw);
+      if (parsed.ok) recoverable.push({ source: 'slot', slot, summary: parsed.summary });
+    } catch { /* slot ilegível não entra na lista */ }
+  }
+  try {
+    const backupRaw = storage.getItem(SAVE_BACKUP_KEY);
+    if (backupRaw && backupRaw !== raw) {
+      const parsed = parseSaveFile(backupRaw);
+      if (parsed.ok) recoverable.push({ source: 'backup', summary: parsed.summary });
+    }
+  } catch { /* backup ilegível não entra na lista */ }
+  return { status: 'corrupt', recoverable };
+}
+
+/**
+ * Tira o save corrompido da chave principal SEM apagar: o bruto fica em
+ * `:corrupt-backup` p/ resgate manual/download. Só chamar por ação
+ * explícita da pessoa (recuperar ou começar de novo).
+ */
+export function quarantineCorruptMainSave(storage: StorageLike): boolean {
+  try {
+    const raw = storage.getItem(SAVE_STORAGE_KEY);
+    if (!raw) return true;
+    if (!isCorruptRawSave(raw)) return false;
+    const existing = storage.getItem(`${SAVE_STORAGE_KEY}:corrupt-backup`);
+    if (!existing) storage.setItem(`${SAVE_STORAGE_KEY}:corrupt-backup`, raw);
+    else if (existing !== raw) storage.setItem(`${SAVE_STORAGE_KEY}:corrupt-backup-2`, raw);
+    storage.removeItem(SAVE_STORAGE_KEY);
+    lastCorruptCheckRaw = null;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Recupera a carreira de um slot/backup validado p/ a chave principal. */
+export function recoverMainSave(
+  storage: StorageLike,
+  source: { source: 'slot'; slot: number } | { source: 'backup' },
+): boolean {
+  try {
+    const raw = source.source === 'slot'
+      ? (isValidSlot(source.slot) ? storage.getItem(saveSlotKey(source.slot)) : null)
+      : storage.getItem(SAVE_BACKUP_KEY);
+    if (!raw || !parseSaveFile(raw).ok) return false;
+    if (!quarantineCorruptMainSave(storage)) return false;
+    storage.setItem(SAVE_STORAGE_KEY, raw);
+    if (source.source === 'slot') storage.setItem(ACTIVE_SLOT_KEY, String(source.slot));
+    lastCorruptCheckRaw = null;
+    return true;
+  } catch {
+    return false;
+  }
 }
