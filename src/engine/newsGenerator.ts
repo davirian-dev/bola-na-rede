@@ -17,6 +17,32 @@ const AUTORES = ['Redação GE', 'André Rizek', 'Mauro Cezar', 'Ana Thaís Mato
 
 /** Quantas chaves de variante a memória guarda (1 por notícia gerada). */
 export const NEWS_TEMPLATE_MEMORY = 40;
+
+/** Esqueleto da manchete p/ comparar repetição percebida (números viram #). */
+export function headlineSkeleton(headline: string): string {
+  return headline.toLowerCase().replace(/\d+/g, '#').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Anti-repetição entre fontes: notícias que não vêm do baralho semanal
+ * (recorde, sequência, diretoria, convocação...) não podem repetir o
+ * esqueleto de manchete já no topo do feed nem entre si na mesma semana.
+ */
+export function dedupeNewsAgainstFeed<T extends { headline: string }>(
+  incoming: T[],
+  feed: readonly { headline: string }[],
+  window = 20,
+): T[] {
+  const seen = new Set(feed.slice(0, window).map((n) => headlineSkeleton(n.headline)));
+  const out: T[] = [];
+  for (const item of incoming) {
+    const key = headlineSkeleton(item.headline);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
 function randomElement<T>(arr: readonly T[]): T {
   return arr[Math.floor(Math.random() * arr.length)];
 }

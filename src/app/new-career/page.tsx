@@ -93,7 +93,10 @@ export default function NewCareerPage() {
   const setPlanTier = useGameStore((s) => s.setPlanTier);
 
   // Controle de Etapa e Modal Pro
-  const [step, setStep] = useState<1 | 2>(1);
+  // Deep link (?mode=manager|player) pula a escolha de modo e cai direto
+  // no formulário do modo pedido; sem parâmetro, escolha normal.
+  const [step, setStep] = useState<1 | 2>(() =>
+    typeof window !== 'undefined' && ['manager', 'player'].includes(new URLSearchParams(window.location.search).get('mode') || '') ? 2 : 1);
   const [playerSubStep, setPlayerSubStep] = useState<'profile' | 'playstyle_club'>('profile');
   const [chosenMode, setChosenMode] = useState<'player' | 'manager'>(() =>
     typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'manager' ? 'manager' : 'player');

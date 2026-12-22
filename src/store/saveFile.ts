@@ -24,6 +24,9 @@ const SAVE_APP_ID = 'bola-na-rede';
 const SAVE_KIND = 'career-save';
 /** Teto generoso: o mundo completo passa de 10 MB em JSON puro. */
 export const MAX_SAVE_FILE_BYTES = 64 * 1024 * 1024;
+/** Teto do JSON já descomprimido: save real tem poucos MB; acima disso é
+ *  bomba LZ (arquivo pequeno que explode na memória) e é recusado. */
+export const MAX_DECOMPRESSED_SAVE_CHARS = 32 * 1024 * 1024;
 
 /**
  * Flags de modal aberto: estado transitório de UI. Não fazem parte da
@@ -386,7 +389,8 @@ export function isCorruptRawSave(raw: string | null | undefined): boolean {
   if (!raw) return false;
   try {
     const json = raw.startsWith('LZ:') ? LZString.decompressFromUTF16(raw.slice(3)) : raw;
-    if (!json || !json.trimStart().startsWith('{')) return true;
+    if (!json || json.length > MAX_DECOMPRESSED_SAVE_CHARS) return true;
+    if (!json.trimStart().startsWith('{')) return true;
     const parsed: unknown = JSON.parse(json);
     return !isPlainRecord(parsed);
   } catch {
@@ -706,6 +710,9 @@ export function parseSaveFile(text: string): ParseSaveResult {
     const decompressed = LZString.decompressFromUTF16(jsonText.slice(3));
     if (!decompressed) {
       return { ok: false, error: 'Este backup está corrompido. Sua carreira atual não foi alterada.' };
+    }
+    if (decompressed.length > MAX_DECOMPRESSED_SAVE_CHARS) {
+      return { ok: false, error: 'Este arquivo descomprime grande demais para ser um save do Bola na Rede. Sua carreira atual não foi alterada.' };
     }
     jsonText = decompressed;
   }

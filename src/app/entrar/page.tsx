@@ -64,6 +64,8 @@ export default function LandingAuthPage() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
 
   useEffect(() => {
     initDatabaseIfEmpty();
@@ -136,6 +138,86 @@ export default function LandingAuthPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Esqueci minha senha: e-mail de recuperação do Supabase volta pra cá
+  // (?reset=1) e o evento PASSWORD_RECOVERY abre o formulário de nova senha.
+  useEffect(() => {
+    if (!isConfigured) return;
+    let unsub: (() => void) | undefined;
+    (async () => {
+      const supabase = await getSupabase();
+      if (!supabase) return;
+      const { data } = supabase.auth.onAuthStateChange((event) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setRecoveryMode(true);
+          setActiveTab('login');
+          setSuccessMessage('Link válido! Define a nova senha abaixo.');
+        }
+      });
+      unsub = () => data.subscription.unsubscribe();
+    })();
+    return () => unsub?.();
+  }, [isConfigured]);
+
+  const handleForgotPassword = async () => {
+    setErrorMessage(''); setSuccessMessage('');
+    if (!email.trim()) { setErrorMessage('Preenche o e-mail da conta pra receber o link de recuperação.'); return; }
+    if (!isConfigured) { setErrorMessage('Supabase ainda não configurado no servidor.'); return; }
+    const supabase = await getSupabase();
+    if (!supabase) { setErrorMessage('Erro ao inicializar conexão com o banco.'); return; }
+    try {
+      setLoading(true);
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: `${window.location.origin}/entrar?reset=1`,
+      });
+      if (error) throw error;
+      setSuccessMessage('Se esse e-mail tiver conta, o link de recuperação chega em instantes. Confere também o spam.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao enviar recuperação.');
+    } finally { setLoading(false); }
+  };
+
+  const handleSetNewPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(''); setSuccessMessage('');
+    const supabase = await getSupabase();
+    if (!supabase) { setErrorMessage('Erro ao inicializar conexão com o banco.'); return; }
+    try {
+      setLoading(true);
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      if (error) throw error;
+      setRecoveryMode(false);
+      setSuccessMessage('Senha trocada! Redirecionando...');
+      setTimeout(() => router.push(hasExistingSave ? '/dashboard' : '/new-career'), 800);
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao trocar a senha.');
+    } finally { setLoading(false); }
+  };
+
+  // Restaurar compra: PRO mora na conta (profiles.plan). Logado, relê o
+  // servidor; sem sessão, manda logar — nunca promete ativação local.
+  const handleRestorePurchase = async () => {
+    setErrorMessage(''); setSuccessMessage('');
+    if (!isConfigured) { setErrorMessage('Supabase ainda não configurado no servidor.'); return; }
+    const supabase = await getSupabase();
+    if (!supabase) { setErrorMessage('Erro ao inicializar conexão com o banco.'); return; }
+    try {
+      setLoading(true);
+      const { data } = await supabase.auth.getUser();
+      if (!data.user) {
+        setActiveTab('login');
+        setErrorMessage('Pra restaurar o PRO, entra com a conta que pagou — o plano fica ligado nela.');
+        return;
+      }
+      await syncPlanFromServer(supabase, data.user.id);
+      const tier = useGameStore.getState().planTier;
+      setSuccessMessage(tier === 'pro'
+        ? 'PRO restaurado nesta conta. Bom jogo!'
+        : 'Esta conta ainda está FREE no servidor. Se já pagaste, aguarda a ativação (até 24h úteis) ou fala com a gente pelo e-mail da loja.');
+    } catch (err: unknown) {
+      setErrorMessage(err instanceof Error ? err.message : 'Falha ao restaurar.');
+    } finally { setLoading(false); }
   };
 
   // Ação: Cadastro com Supabase
@@ -370,7 +452,19 @@ export default function LandingAuthPage() {
           )}
 
           {/* ABA 2: ENTRAR */}
-          {activeTab === 'login' && (
+          {activeTab === 'login' && recoveryMode && (
+            <form onSubmit={handleSetNewPassword} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-bold text-muted-foreground mb-1 uppercase tracking-wider">Nova senha (mín. 6 dígitos)</label>
+                <input type="password" required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="••••••••" className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-secondary text-foreground text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <button type="submit" disabled={loading} className="w-full py-3 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-sm tracking-wide cursor-pointer disabled:opacity-50">
+                {loading ? 'Salvando...' : 'Salvar nova senha'}
+              </button>
+            </form>
+          )}
+
+          {activeTab === 'login' && !recoveryMode && (
             <form onSubmit={handleLogin} className="space-y-3.5">
               <div>
                 <label className="block text-xs font-bold text-muted-foreground mb-1 uppercase tracking-wider">
@@ -412,6 +506,15 @@ export default function LandingAuthPage() {
                   </>
                 )}
               </button>
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <button type="button" onClick={handleForgotPassword} disabled={loading} className="min-h-11 text-xs font-bold text-emerald-400 underline underline-offset-2 cursor-pointer disabled:opacity-50">
+                  Esqueci minha senha
+                </button>
+                <button type="button" onClick={handleRestorePurchase} disabled={loading} className="min-h-11 text-xs font-bold text-amber-300 underline underline-offset-2 cursor-pointer disabled:opacity-50">
+                  Já paguei: restaurar PRO
+                </button>
+              </div>
             </form>
           )}
 

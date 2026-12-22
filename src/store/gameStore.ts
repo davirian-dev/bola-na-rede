@@ -107,7 +107,7 @@ import {
   weeklyRelationshipDelta,
 } from '@/engine/careerStory';
 import type { DecisionPause, DecisionSimResult } from '@/types/game';
-import { generateWeeklyNews } from '@/engine/newsGenerator';
+import { generateWeeklyNews, dedupeNewsAgainstFeed } from '@/engine/newsGenerator';
 import { checkRecordNews } from '@/engine/realRecords';
 import { processSeasonEnd } from '@/engine/seasonEnd';
 import { buildHeirInheritance, legacyManagerOffers } from '@/engine/heirLegacy';
@@ -4357,7 +4357,7 @@ export const useGameStore = create<GameStore>()(
           seasonRivalry: updatedRivalry,
           tieredAchievements: updatedAchs,
           unlockedLegendCardIds: nextLegendIds,
-          newsFeed: [...weeklyNews, ...state.newsFeed.slice(0, 30)],
+          newsFeed: [...dedupeNewsAgainstFeed(weeklyNews, state.newsFeed), ...state.newsFeed.slice(0, 30)],
           promotionModalOpen: silent ? false : promoted ? true : state.promotionModalOpen,
           lastRoundResult: {
             week: state.currentWeek,
