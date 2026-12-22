@@ -16,6 +16,7 @@ import {
   setPersistPaused,
   stripTransientState,
 } from './saveFile';
+import { decideCloudSync, readCloudBase, writeCloudBase } from './cloudSyncGuard';
 import {
   SEASON_LAST_WEEK,
   buildYearSummary,
@@ -4752,6 +4753,43 @@ export const useGameStore = create<GameStore>()(
         try {
           if (typeof localStorage !== 'undefined') activeSlot = readActiveSlot(localStorage);
         } catch { /* sem storage legível, slot 1 — nunca perde o save */ }
+
+        // Trava de conflito: se a nuvem deste slot mudou desde a última
+        // sincronização deste aparelho (outro aparelho jogou), não
+        // sobrescreve com o save local velho. O local fica intacto.
+        const existingQuery = supabase
+          .from('saves')
+          .select('updated_at')
+          .eq('user_id', user.id)
+          .eq('slot_number', activeSlot)
+          .maybeSingle();
+        let { data: existing, error: existingError } = await existingQuery;
+        if (existingError && isMissingSlotSchemaError(existingError)) {
+          ({ data: existing, error: existingError } = await supabase
+            .from('saves')
+            .select('updated_at')
+            .eq('user_id', user.id)
+            .maybeSingle());
+        }
+        if (!existingError) {
+          const baseUpdatedAt = typeof localStorage !== 'undefined'
+            ? readCloudBase(localStorage, user.id, activeSlot)
+            : null;
+          const decision = decideCloudSync({
+            cloudUpdatedAt: existing?.updated_at ?? null,
+            baseUpdatedAt,
+            localLastSavedAt: state.lastSavedAt ?? null,
+          });
+          if (decision === 'conflict') {
+            return {
+              success: false,
+              message: 'A nuvem tem um save mais novo deste slot (outro aparelho jogou). Nada foi sobrescrito: teu save local continua aqui.',
+            };
+          }
+        }
+        // Erro ao ler a nuvem não trava: segue pro upsert como antes,
+        // pra falha de rede não virar perda de sincronização.
+
         const payload = {
           user_id: user.id,
           slot_number: activeSlot,
@@ -4815,6 +4853,9 @@ export const useGameStore = create<GameStore>()(
           seasonYear: state.seasonYear,
         });
 
+        if (typeof localStorage !== 'undefined') {
+          writeCloudBase(localStorage, user.id, activeSlot, payload.updated_at);
+        }
         set({ lastSavedAt: new Date().toISOString() });
         return { success: true, message: 'Carreira salva na nuvem com sucesso!' };
       },
@@ -4827,7 +4868,7 @@ export const useGameStore = create<GameStore>()(
 
         const { data, error } = await supabase
           .from('saves')
-          .select('game_state')
+          .select('game_state, updated_at')
           .eq('id', saveId)
           .single();
 
@@ -4846,6 +4887,13 @@ export const useGameStore = create<GameStore>()(
           isGuest: false,
           lastSavedAt: new Date().toISOString(),
         });
+        // Carregou da nuvem: a base da trava passa a ser essa versão,
+        // pra próxima sincronização não acusar conflito consigo mesma.
+        if (user && data.updated_at && typeof localStorage !== 'undefined') {
+          let slot = 1;
+          try { slot = readActiveSlot(localStorage); } catch { /* slot 1 */ }
+          writeCloudBase(localStorage, user.id, slot, data.updated_at);
+        }
 
         return { success: true, message: 'Save carregado com sucesso da nuvem!' };
       },
