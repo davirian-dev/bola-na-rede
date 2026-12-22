@@ -31,6 +31,7 @@ import { sound } from '@/lib/soundEffects';
 import { haptic, HAPTIC } from '@/lib/haptics';
 import { shareResultText } from '@/lib/shareResult';
 import { freestyleDailyObjective } from '@/engine/modosLoop';
+import { bufferInput, takeBuffered, fixedSteps, playerFsm, defenderFsm, hypeGain, hypeDecay, gamebreakerReady, gamebreakerShotBonus, BufferedInput } from '@/engine/arenaFsm';
 
 interface Props {
   seed: string;
@@ -105,11 +106,12 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
     lastTrickId: null as string | null, time: 75, hits: 0, invulnUntil: 0,
     trickUntil: 0, message: '', finished: false, reported: false,
-    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(),
+    passed: new Set<number>(), ballY: 0.4, ballVy: 0, startedAt: 0, started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(), hype: 0, telegraphUntil: 0, recoverUntil: 0, buffered: null as BufferedInput<{ dir: SkillDirection; fast: boolean }> | null, lastTackleAt: -99999, lastGoalAt: -99999, fsm: 'parado' as string, defenderState: 'perseguindo' as string,
   });
   const skillStart = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
   const joyStart = useRef<{ x: number; id: number } | null>(null);
   const [joyKnob, setJoyKnob] = useState(0);
+  const [joyBase, setJoyBase] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => { if (qualitySetting !== 'basico' && qualitySetting !== 'equilibrado') { ensureV3Assets(); ensureEtapaBTextures(); } }, [qualitySetting]);
   // Chibi v4: pacote WebP só na qualidade que usa (Básico não baixa nada).
   useEffect(() => {
@@ -130,7 +132,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       x: 0, z: 0, move: 0, score: 0, chain: 0, bestChain: 0, tricks: 0,
       lastTrickId: null, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, hits: 0,
       invulnUntil: 0, trickUntil: 0, message: '', finished: false, reported: false,
-      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(),
+      passed: new Set(), ballY: 0.4, ballVy: 0, startedAt: performance.now(), started: false, goals: 0, cpuGoals: 0, defenderX: 0.3, defender2X: -0.4, gkX: 0, shots: 0, styleMeter: 0, specialUntil: 0, specialsUsed: 0, passes: 0, distinct: new Set<string>(), trickCounts: new Map<string, number>(), eq: newEquilibrio(), hype: 0, telegraphUntil: 0, recoverUntil: 0, buffered: null, lastTackleAt: -99999, lastGoalAt: -99999, fsm: 'parado', defenderState: 'perseguindo',
     };
     setHud({ score: 0, chain: 0, time: nextMode === 'embaixadinha' || nextMode === 'altinha' ? 60 : (nextMode === 'x1' || nextMode === 'x2' || nextMode === 'rua' || nextMode === 'panna' || nextMode === 'equilibrio') ? 90 : 75, progress: 0, message: nextMode === 'equilibrio' ? 'Equilíbrio da Bola: microajuste no MOVE pra manter no ponto verde. SKILL ↑ = pose arriscada (pontos x2,4, zona menor)!' : nextMode === 'altinha' ? 'Altinha na roda: pé ↑, cabeça ↓, peito ◀, coxa ▶, calcanhar ↓ rápido. Vento empurra — não deixa cair!' : nextMode === 'rua' ? 'Rua 4x4: dribla, toca bonito, enche a Barra de Estilo e ativa o ESPECIAL!' : nextMode === 'embaixadinha' ? 'Toque SKILL ↑ no ritmo pra manter a bola no ar!' : 'Conduza driblando até o gol!', finished: false, shells: 0, styleMeter: 0, special: false, goals: 0, cpuGoals: 0 });
     void nextRun;
@@ -141,8 +143,8 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     if (g.finished) return;
     g.started = true;
     const now = performance.now();
-    // Cooldown do truque: spam de botão não mantém invulnerabilidade eterna.
-    if (now < g.trickUntil) return;
+    // Cooldown do truque + buffer 120ms: input no fim do cooldown não se perde.
+    if (now < g.trickUntil) { g.buffered = bufferInput(g.buffered, { dir: direction, fast }, now); return; }
     const track = generateTrack(seed, 1);
     const nearDefender = track.some((o) => o.kind === 'boneco' && Math.abs(o.z - g.z) < 0.09 && Math.abs(o.x - g.x) < 0.45);
     if (mode === 'equilibrio') {
@@ -189,6 +191,10 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       const filled = addStyleMeter(g.styleMeter, styleMeterGain({ points: judged.points, repeated: judged.repeated, nearDefender, kind: 'trick' }));
       g.styleMeter = filled.meter;
       if (filled.ready) g.message = '🔥 BARRA DE ESTILO CHEIA! Aperta ESPECIAL (E) pro momento turbinado!';
+    }
+    if (mode === 'x1' || mode === 'x2' || mode === 'panna') {
+      g.hype = Math.min(100, g.hype + hypeGain({ repeated: judged.repeated, nearDefender, chain: g.chain }));
+      if (gamebreakerReady(g.hype)) g.message = '⚡ HYPE CHEIO — GAMEBREAKER no próximo chute!';
     }
     g.score += stylePoints + duelBonus;
     g.chain = judged.chain;
@@ -243,6 +249,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     let last = performance.now();
     let lastFrame = 0;
     let hudAt = 0;
+    let accS = 0;
     let drawnOnce = false;
     const track = generateTrack(seed, 1);
     const quality = resolveQuality(qualitySetting, {
@@ -272,10 +279,17 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       const interval = 1000 / (g.finished ? Math.min(quality.fpsCap, 15) : quality.fpsCap);
       if (now - lastFrame < interval - 1) return;
       lastFrame = now - ((now - lastFrame) % interval);
-      const dt = Math.min(0.05, (now - last) / 1000);
+      const frameDt = Math.min(0.05, (now - last) / 1000);
       last = now;
+      const fixed = fixedSteps(accS, frameDt); accS = fixed.accS;
+      const dt = fixed.dtS;
+      if (dt <= 0 && drawnOnce) return;
       if (canvas && ctx) {
         if (!g.finished && g.started) {
+          const buffered = now >= g.trickUntil ? takeBuffered(g.buffered, now) : null;
+          if (buffered) { g.buffered = null; doSkill(buffered.dir, buffered.fast); }
+          if (mode === 'x1' || mode === 'x2' || mode === 'panna') g.hype = hypeDecay(g.hype, dt, false);
+          g.fsm = playerFsm({ started: g.started, finished: g.finished, tricking: now < g.trickUntil, shooting: g.z > 0.9, tackledAgoMs: now - g.lastTackleAt, goalAgoMs: now - g.lastGoalAt, moving: g.move !== 0 });
           g.time -= dt;
           if (mode === 'rua') g.styleMeter = decayStyleMeter(g.styleMeter, dt, now < g.specialUntil);
           if (mode === 'equilibrio') {
@@ -299,9 +313,11 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
               g.defenderX += Math.max(-dt * 0.9, Math.min(dt * 0.9, g.x - g.defenderX));
               g.defender2X += Math.max(-dt * 0.7, Math.min(dt * 0.7, -g.x * 0.7 - g.defender2X));
               g.gkX += Math.max(-dt * 1.1, Math.min(dt * 1.1, g.x * 0.8 - g.gkX));
-              const tackled = g.z > 0.35 && g.z < 0.92 && Math.abs(g.defenderX - g.x) < 0.13 && now > g.invulnUntil;
-              if (tackled) {
-                g.cpuGoals += 1; g.chain = 0; g.z = 0.05; g.shots += 1; if (mode === 'rua') g.styleMeter = Math.max(0, g.styleMeter - 25);
+              const def = defenderFsm({ distX: g.defenderX - g.x, z: g.z, invulnerable: now <= g.invulnUntil, telegraphUntilMs: g.telegraphUntil, recoverUntilMs: g.recoverUntil, nowMs: now });
+              g.telegraphUntil = def.telegraphUntilMs; g.defenderState = def.state;
+              if (def.state === 'telegraph' && g.defenderState === 'telegraph') g.message = '⚠️ O defensor vai dar o bote — dribla AGORA (SKILL)!';
+              if (def.canTackle) {
+                g.cpuGoals += 1; g.chain = 0; g.z = 0.05; g.shots += 1; g.hype = Math.max(0, g.hype - 30); g.lastTackleAt = now; g.recoverUntil = now + 1200; g.telegraphUntil = 0; if (mode === 'rua') g.styleMeter = Math.max(0, g.styleMeter - 25);
                 g.message = `Desarmado! CPU ${g.cpuGoals} x ${g.goals} você. ${narrationLine('miss', seed, g.shots)}`;
                 g.invulnUntil = now + 1500;
               }
@@ -321,12 +337,13 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           const isDuel = mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna';
           if (isDuel && g.z >= 1 && !g.finished) {
             g.shots += 1;
-            const chance = mode === 'rua' ? ruaShotChance({ dribbling, chain: g.chain, specialActive: now < g.specialUntil, styleScore: g.score }) : duelShotChance({ dribbling, chain: g.chain, lastTrickId: g.lastTrickId, mode });
+            const chance = Math.min(0.97, (mode === 'rua' ? ruaShotChance({ dribbling, chain: g.chain, specialActive: now < g.specialUntil, styleScore: g.score }) : duelShotChance({ dribbling, chain: g.chain, lastTrickId: g.lastTrickId, mode })) + gamebreakerShotBonus(g.hype));
+            if (gamebreakerReady(g.hype)) { g.hype = 0; g.message = '⚡ GAMEBREAKER!'; }
             const roll = Math.random();
             if (roll < chance) {
               g.goals += 1; g.score += 500; sound.playGoal(); haptic(HAPTIC.goal);
               g.message = `${narrationLine('goal', seed, g.shots)} Você ${g.goals} x ${g.cpuGoals} CPU`;
-              celebrateAt.current = now;
+              celebrateAt.current = now; g.lastGoalAt = now;
             } else {
               g.message = narrationLine('miss', seed, g.shots);
             }
@@ -388,7 +405,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         drawnOnce = true;
         if (now - hudAt > 200 && !g.finished) {
           hudAt = now;
-          setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message || hud.message, finished: false, shells: 0, styleMeter: g.styleMeter, special: now < g.specialUntil, goals: g.goals, cpuGoals: g.cpuGoals });
+          setHud({ score: g.score, chain: g.chain, time: Math.max(0, g.time), progress: Math.min(1, g.z), message: g.message || hud.message, finished: false, shells: 0, styleMeter: (mode === 'x1' || mode === 'x2' || mode === 'panna') ? g.hype : g.styleMeter, special: now < g.specialUntil || gamebreakerReady(g.hype), goals: g.goals, cpuGoals: g.cpuGoals });
         }
       }
     };
@@ -552,6 +569,14 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           <p className="text-[10px] text-muted-foreground">Drible variado e passe bonito enchem a barra. Cheia, ativa 8s turbinados: pontos x2, mais velocidade e chute forte. Repetir truque e ser desarmado esfria.</p>
         </div>
       )}
+      {(mode === 'x1' || mode === 'x2' || mode === 'panna') && (
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-[11px] font-black"><span>{hud.special ? '⚡ GAMEBREAKER PRONTO!' : '🔥 Hype'}</span><span>{Math.round(hud.styleMeter)}%</span></div>
+          <div className="h-3 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={Math.round(hud.styleMeter)} aria-valuemin={0} aria-valuemax={100} aria-label="Barra de hype">
+            <div className={`h-full transition-all ${hud.special ? 'bg-amber-300' : 'bg-gradient-to-r from-fuchsia-500 to-amber-400'}`} style={{ width: `${hud.styleMeter}%` }} />
+          </div>
+        </div>
+      )}
       <p className="text-xs font-semibold text-amber-300 min-h-4" aria-live="polite">{hud.message}</p>
       {showTutorial && (
         <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-[11px] space-y-1.5">
@@ -569,11 +594,12 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         {/* MOVE: joystick esquerdo */}
         <div
           aria-label="Joystick mover"
-          className="absolute bottom-2 left-2 w-[4.5rem] h-[4.5rem] rounded-full bg-black/20 border border-white/30 backdrop-blur-[2px] touch-none flex items-center justify-center text-white text-[10px] font-black"
-          onPointerDown={(e) => { if (joyStart.current) return; joyStart.current = { x: e.clientX, id: e.pointerId }; (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
+          className="absolute w-[4.5rem] h-[4.5rem] rounded-full bg-black/20 border border-white/30 backdrop-blur-[2px] touch-none flex items-center justify-center text-white text-[10px] font-black"
+          style={joyBase ? { left: joyBase.x, top: joyBase.y } : { left: 8, bottom: 8 }}
+          onPointerDown={(e) => { if (joyStart.current) return; joyStart.current = { x: e.clientX, id: e.pointerId }; const box = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect(); setJoyBase({ x: Math.max(4, Math.min(box.width / 2 - 76, e.clientX - box.left - 36)), y: Math.max(4, Math.min(box.height - 76, e.clientY - box.top - 36)) }); (e.target as HTMLElement).setPointerCapture(e.pointerId); }}
           onPointerMove={(e) => { if (joyStart.current?.id !== e.pointerId) return; const raw = Math.max(-1, Math.min(1, (e.clientX - joyStart.current.x) / 36)); const v = Math.abs(raw) < 0.12 ? 0 : raw; gameRef.current.move = v; if (v !== 0) gameRef.current.started = true; setJoyKnob(v); }}
-          onPointerUp={(e) => { if (joyStart.current?.id !== e.pointerId) return; joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); }}
-          onPointerCancel={() => { joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); }}
+          onPointerUp={(e) => { if (joyStart.current?.id !== e.pointerId) return; joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); setJoyBase(null); }}
+          onPointerCancel={() => { joyStart.current = null; gameRef.current.move = 0; setJoyKnob(0); setJoyBase(null); }}
         ><span className="relative block w-10 h-10 rounded-full border border-white/50"><span className="absolute top-1/2 left-1/2 w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/85 text-zinc-900 flex items-center justify-center" style={{ transform: `translate(calc(-50% + ${joyKnob * 20}px), -50%)` }}>◀▶</span></span><span className="absolute bottom-1">MOVE</span></div>
         {/* SKILL: gesto à direita */}
         <div

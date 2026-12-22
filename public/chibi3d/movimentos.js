@@ -225,6 +225,109 @@
       K(0.50, {ThighL:[-24,0,-8],ShinL:[42,0,0],ThighR:[-24,0,8],ShinR:[42,0,0],
         UpperArmL:[-42,0,-10],ForearmL:[-10,0,0],UpperArmR:[-42,0,10],ForearmR:[-10,0,0],
         Chest:[30,4,2],Head:[44,-6,4]}, [0,-0.16,0,2])
+    ]},
+    // Lateral (throw-in Mixamo/Anderson como referencia; pose autoral):
+    // bola atras da cabeca com as duas maos, tronco arqueia e solta pra frente.
+    lateral: { label: "Lateral", dur: 1.4, loop: false, base: "Idle", ball: true, contact: 0.55, keys: [
+      K(0.00, {UpperArmL:[-30,0,-158],UpperArmR:[-30,0,158],ForearmL:[-40,0,0],ForearmR:[-40,0,0],
+        Chest:[-12,0,0],Head:[-18,0,0],ThighL:[-14,0,-6],ThighR:[10,0,6],ShinL:[24,0,0],ShinR:[18,0,0]}, [0,0.02,-0.06,0]),
+      K(0.32, {UpperArmL:[-44,0,-166],UpperArmR:[-44,0,166],ForearmL:[-52,0,0],ForearmR:[-52,0,0],
+        Chest:[-20,0,0],Head:[-24,0,0],ThighL:[-20,0,-6],ShinL:[34,0,0]}, [0,-0.04,-0.10,0]),
+      K(0.55, {UpperArmL:[-88,0,-52],UpperArmR:[-88,0,52],ForearmL:[-8,0,0],ForearmR:[-8,0,0],
+        Chest:[24,0,0],Head:[10,0,0],ThighL:[-30,0,-6],ThighR:[24,0,6],ShinL:[40,0,0],ShinR:[52,0,0]}, [0,0.10,0.12,0]),
+      K(0.78, {UpperArmL:[-52,0,-28],UpperArmR:[-52,0,28],Chest:[16,0,0],Head:[6,0,0],
+        ThighL:[-22,0,-6],ThighR:[8,0,6],ShinL:[32,0,0],ShinR:[28,0,0]}, [0,-0.02,0.20,0]),
+      K(1.00, {}, [0,0,0.22,0])
+    ]},
+    // Penalti (soccer penalty kick Mixamo/Anderson como referencia): corrida
+    // curta, parada, chute colocado e giro de comemoracao contida.
+    penalti: { label: "Pênalti", dur: 1.6, loop: false, base: "Idle", ball: true, contact: 0.62, keys: [
+      K(0.00, {ThighL:[-56,0,-5],ShinL:[64,0,0],ThighR:[34,0,5],ShinR:[70,0,0],
+        UpperArmL:[36,0,-16],UpperArmR:[-40,0,16],Chest:[14,-12,0],Head:[16,8,0]}, [0,0.05,-0.30,2]),
+      K(0.30, {ThighL:[28,0,-5],ShinL:[58,0,0],ThighR:[-48,0,5],ShinR:[36,0,0],
+        UpperArmL:[-38,0,-16],UpperArmR:[34,0,16],Chest:[12,12,0],Head:[18,-8,0]}, [0,0.03,-0.08,-2]),
+      K(0.48, {ThighR:[48,0,8],ShinR:[82,0,0],ThighL:[-18,0,-7],ShinL:[22,0,0],
+        UpperArmL:[-52,0,-24],UpperArmR:[44,0,24],Chest:[8,-24,4],Head:[20,14,0]}, [-0.06,-0.06,0.02,-4]),
+      K(0.62, {ThighR:[-92,0,-8],ShinR:[6,0,0],FootR:[-34,0,0],ThighL:[10,0,-7],ShinL:[14,0,0],
+        UpperArmL:[48,0,-30],UpperArmR:[-54,0,30],Chest:[14,28,-6],Head:[12,-14,0]}, [0.04,0.08,0.10,5]),
+      K(0.85, {ThighR:[-66,0,-18],ShinR:[44,0,0],UpperArmL:[-30,0,-120],UpperArmR:[-30,0,120],
+        Chest:[-6,18,0],Head:[-16,-10,0]}, [0.06,0.22,0.18,4]),
+      K(1.00, {}, [0.04,0,0.20,0])
+    ]},
+    // Dominio (receive soccerball Mixamo): pe sobe, amortece e bola cola no chao.
+    dominio: { label: "Domínio", dur: 1.2, loop: false, base: "Idle", ball: true, contact: 0.42, keys: [
+      K(0.00, {Chest:[8,0,0],Head:[-16,0,0],UpperArmL:[0,0,-30],UpperArmR:[0,0,30]}, [0,0,0,0]),
+      K(0.28, {ThighR:[-62,0,8],ShinR:[38,0,0],FootR:[-42,0,0],ThighL:[-12,0,-7],ShinL:[24,0,0],
+        Chest:[12,-10,3],Head:[4,8,0],UpperArmL:[-24,0,-42],UpperArmR:[16,0,38]}, [0,0.04,0.04,3]),
+      K(0.48, {ThighR:[-48,0,6],ShinR:[66,0,0],FootR:[18,0,0],ThighL:[-16,0,-7],ShinL:[30,0,0],
+        Chest:[16,-6,2],Head:[18,4,0],UpperArmL:[-16,0,-46],UpperArmR:[8,0,42]}, [0,-0.03,0.08,2]),
+      K(0.74, {ThighR:[-24,0,5],ShinR:[30,0,0],FootR:[-10,0,0],Chest:[14,0,0],Head:[24,0,0],
+        UpperArmL:[0,0,-34],UpperArmR:[0,0,34]}, [0,-0.05,0.12,0]),
+      K(1.00, {}, [0,0,0.14,0])
+    ]},
+    // Queda e levantar (soccer trip/fallen/standing up Mixamo): tropeca, cai
+    // sentado e levanta com apoio das maos.
+    queda: { label: "Queda", dur: 1.8, loop: false, base: "Idle", ball: false, keys: [
+      K(0.00, {ThighL:[-48,0,-5],ShinL:[40,0,0],ThighR:[26,0,5],ShinR:[56,0,0],Chest:[14,0,0],Head:[10,0,0]}, [0,0.03,0,0]),
+      K(0.26, {ThighL:[-70,0,-10],ShinL:[18,0,0],ThighR:[-30,0,14],ShinR:[74,0,0],
+        UpperArmL:[-120,0,-52],UpperArmR:[52,0,44],Chest:[30,-16,10],Head:[22,10,-8]}, [0.08,-0.10,0.14,12]),
+      K(0.50, {ThighL:[-82,0,-22],ShinL:[52,0,0],ThighR:[-76,0,24],ShinR:[58,0,0],
+        UpperArmL:[46,0,-58],UpperArmR:[46,0,58],ForearmL:[-18,0,0],ForearmR:[-18,0,0],
+        Chest:[-8,0,0],Head:[-14,0,0]}, [0,-0.42,0.30,0]),
+      K(0.76, {ThighL:[-64,0,-14],ShinL:[88,0,0],ThighR:[-40,0,12],ShinR:[96,0,0],
+        UpperArmL:[-44,0,-34],UpperArmR:[30,0,40],Chest:[34,10,0],Head:[24,-8,0]}, [0,-0.24,0.36,-4]),
+      K(1.00, {}, [0,0,0.40,0])
+    ]},
+    // Cartao (yellow/red card Anderson): braco erguido mostrando o cartao,
+    // outro apontando, postura firme de arbitro.
+    cartao: { label: "Cartão", dur: 1.6, loop: false, base: "Idle", ball: false, keys: [
+      K(0.00, {UpperArmR:[24,0,22],ForearmR:[-72,0,0],Chest:[4,-8,0],Head:[2,10,0]}, [0,0,0,0]),
+      K(0.30, {UpperArmR:[-24,0,168],ForearmR:[-6,0,0],UpperArmL:[-64,0,-30],ForearmL:[-8,0,0],
+        Chest:[-4,-14,0],Head:[-8,16,0],ThighL:[-12,0,-8],ThighR:[8,0,8],ShinL:[18,0,0],ShinR:[16,0,0]}, [0,0.04,0.04,-2]),
+      K(0.62, {UpperArmR:[-20,0,172],ForearmR:[-4,0,0],UpperArmL:[-72,0,-26],ForearmL:[-6,0,0],
+        Chest:[-2,-10,0],Head:[0,12,0]}, [0,0.02,0.06,0]),
+      K(0.84, {UpperArmR:[-28,0,148],ForearmR:[-28,0,0],UpperArmL:[-40,0,-28],Chest:[2,-6,0],Head:[2,8,0]}, [0,0,0.06,0]),
+      K(1.00, {}, [0,0,0.06,0])
+    ]},
+    // Pegada do goleiro (goalkeeper catch/scoop Mixamo): agacha, encaixa no
+    // peito e protege a bola.
+    pegada: { label: "Pegada", dur: 1.3, loop: false, base: "Idle", ball: true, contact: 0.45, keys: [
+      K(0.00, {ThighL:[-28,0,-13],ThighR:[-28,0,13],ShinL:[50,0,0],ShinR:[50,0,0],
+        UpperArmL:[-42,0,-18],UpperArmR:[-42,0,18],ForearmL:[-30,0,0],ForearmR:[-30,0,0],
+        Chest:[16,0,0],Head:[-6,0,0]}, [0,-0.13,0,0]),
+      K(0.30, {ThighL:[-36,0,-14],ThighR:[-36,0,14],ShinL:[62,0,0],ShinR:[62,0,0],
+        UpperArmL:[-78,0,-10],UpperArmR:[-78,0,10],ForearmL:[-18,0,0],ForearmR:[-18,0,0],
+        Chest:[22,0,0],Head:[2,0,0]}, [0,-0.18,0.06,0]),
+      K(0.52, {ThighL:[-30,0,-12],ThighR:[-30,0,12],ShinL:[52,0,0],ShinR:[52,0,0],
+        UpperArmL:[-58,0,-6],UpperArmR:[-58,0,6],ForearmL:[-96,0,0],ForearmR:[-96,0,0],
+        Chest:[26,0,0],Head:[16,0,0]}, [0,-0.10,0.10,0]),
+      K(0.80, {ThighL:[-18,0,-10],ThighR:[-18,0,10],ShinL:[30,0,0],ShinR:[30,0,0],
+        UpperArmL:[-50,0,-8],UpperArmR:[-50,0,8],ForearmL:[-104,0,0],ForearmR:[-104,0,0],
+        Chest:[14,0,0],Head:[6,0,0]}, [0,0,0.12,0]),
+      K(1.00, {}, [0,0,0.12,0])
+    ]},
+    // Lancamento do goleiro (goalkeeper overhand throw Mixamo): arma o braco
+    // atras e arremessa por cima.
+    lancamento: { label: "Lançamento", dur: 1.3, loop: false, base: "Idle", ball: true, contact: 0.55, keys: [
+      K(0.00, {UpperArmR:[-40,0,30],ForearmR:[-84,0,0],UpperArmL:[-30,0,-24],Chest:[6,14,0],Head:[-4,-10,0]}, [0,0,0,0]),
+      K(0.30, {UpperArmR:[-36,0,152],ForearmR:[-72,0,0],UpperArmL:[-58,0,-30],
+        Chest:[-10,28,-6],Head:[-12,-18,0],ThighL:[-24,0,-7],ThighR:[16,0,7],ShinL:[36,0,0],ShinR:[30,0,0]}, [-0.05,-0.05,-0.06,-4]),
+      K(0.55, {UpperArmR:[-92,0,58],ForearmR:[-10,0,0],UpperArmL:[34,0,-34],
+        Chest:[24,-26,8],Head:[8,16,0],ThighL:[-36,0,-7],ThighR:[28,0,7],ShinL:[44,0,0],ShinR:[64,0,0]}, [0.05,0.10,0.14,5]),
+      K(0.80, {UpperArmR:[-36,0,26],ForearmR:[-24,0,0],UpperArmL:[18,0,-30],Chest:[18,-14,4],Head:[6,8,0]}, [0.04,0,0.20,3]),
+      K(1.00, {}, [0.02,0,0.22,0])
+    ]},
+    // Chute forte (power kick Anderson / kick soccerball Mixamo): arco maior
+    // que o passe, tronco gira e perna atravessa.
+    chuteforte: { label: "Chute forte", dur: 1.2, loop: false, base: "Idle", ball: true, contact: 0.55, keys: [
+      K(0.00, {Chest:[10,-10,0],Head:[14,8,0]}, [0,0,-0.10,0]),
+      K(0.30, {ThighR:[62,0,10],ShinR:[104,0,0],ThighL:[-24,0,-7],ShinL:[30,0,0],
+        UpperArmL:[-66,0,-28],UpperArmR:[52,0,28],Chest:[6,-34,6],Head:[16,20,0]}, [-0.07,-0.08,0.02,-6]),
+      K(0.55, {ThighR:[-104,0,-6],ShinR:[4,0,0],FootR:[-38,0,0],ThighL:[16,0,-7],ShinL:[20,0,0],
+        UpperArmL:[62,0,-36],UpperArmR:[-68,0,36],Chest:[18,36,-8],Head:[8,-18,0]}, [0.05,0.14,0.16,7]),
+      K(0.80, {ThighR:[-78,0,-24],ShinR:[52,0,0],UpperArmL:[54,0,-42],UpperArmR:[-48,0,42],
+        Chest:[20,44,-6],Head:[6,-14,0]}, [0.08,0.06,0.30,6]),
+      K(1.00, {}, [0.05,0,0.34,0])
     ]}
   };
 
