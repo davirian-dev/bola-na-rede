@@ -488,13 +488,13 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
           ? '✅ Objetivo do dia cumprido — volta amanhã pra outro'
           : `🎯 Objetivo do dia: ${dailyObjective.targetScore.toLocaleString('pt-BR')} pts no ${dailyObjective.modeLabel} · garante ${dailyObjective.rewardShells} conchas na sessão (toca pra ir)`}
       </button>
-      <div className="bnr-scroll-row" aria-label="Modos freestyle (deslize para ver mais)">
+      <div className="flex flex-wrap gap-1.5" aria-label="Modos freestyle">
         {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1'], ['equilibrio', '⚖️ Equilíbrio']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}
             className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
       </div>
-      <div className="bnr-scroll-row" aria-label="Painéis e ajustes do freestyle">
+      <div className="flex flex-wrap gap-1.5" aria-label="Painéis e ajustes do freestyle">
         {([['torneio', `🏆 Torneio${tournamentTitles ? ` (${tournamentTitles} título${tournamentTitles > 1 ? 's' : ''})` : ''}`], ['personalizar', '🎨 Personalizar'], ['vida', '🏠 Vida do jogador'], ['jornada', '🌱 Jornada'], ['casa', '🏡 Casa dos sonhos']] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setPanel((v) => v === id ? 'none' : id)}
             className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${panel === id ? 'bg-emerald-500 text-emerald-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>

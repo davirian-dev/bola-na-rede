@@ -25,7 +25,9 @@ import {
   Globe,
   Heart,
   Crown,
-  Target
+  Target,
+  CircleDot,
+  LifeBuoy
 } from 'lucide-react';
 
 export function DesktopSidebar() {
@@ -59,6 +61,17 @@ export function DesktopSidebar() {
       href: '/arena-2d',
       icon: Target,
       badge: 'VARIEDADE',
+    },
+    {
+      label: 'Altinha 3D',
+      href: '/altinha-3d',
+      icon: CircleDot,
+      badge: 'NOVO',
+    },
+    {
+      label: 'Ranking da Comunidade',
+      href: '/online?aba=ranking',
+      icon: TrendingUp,
     },
     {
       label: 'Mercado da Bola',
@@ -115,6 +128,11 @@ export function DesktopSidebar() {
       label: 'Editor da Comunidade',
       href: '/editor',
       icon: Database,
+    },
+    {
+      label: 'Suporte',
+      href: '/suporte',
+      icon: LifeBuoy,
     },
     {
       label: 'Nova Carreira',

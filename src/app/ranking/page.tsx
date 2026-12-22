@@ -200,6 +200,9 @@ export default function RankingPage() {
           <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
             A consagração máxima do esporte: Melhor Jogador do Mundo, Melhor Treinador, Time do Ano, Ranking Oficial de Clubes e a Árvore de Habilidades Épicas desbloqueadas por glórias históricas.
           </p>
+          <Link href="/online?aba=ranking" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-amber-500/15 border border-amber-500/40 px-3 py-2 text-xs font-black text-amber-400">
+            🏆 Ranking da comunidade (jogadores reais) — ver agora
+          </Link>
         </div>
 
         <div className="flex items-center gap-3 w-full md:w-auto">

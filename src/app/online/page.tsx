@@ -61,6 +61,9 @@ export default function OnlineModePage() {
 
   type OnlineTab = 'arena' | 'ranking' | 'community_packs' | 'donation';
   const [activeTab, setActiveTab] = useState<OnlineTab>('arena');
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('aba') === 'ranking') setActiveTab('ranking');
+  }, []);
 
   // Estados de Leaderboard e Sincronização
   const [leaderboard, setLeaderboard] = useState<OnlineLeaderboardEntry[]>([]);

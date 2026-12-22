@@ -199,7 +199,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
               Desativar o PRO neste aparelho?
             </h4>
             <p className="text-[11px] text-zinc-300 leading-snug">
-              Isso desativa o PRO só neste aparelho. Se tua conta tem PRO ativo, ele volta ao sincronizar/entrar de novo. Pra cancelar assinatura ou reativar, chama no WhatsApp com o comprovante.
+              Isso desativa o PRO só neste aparelho. Se tua conta tem PRO ativo, ele volta ao sincronizar/entrar de novo. Pra cancelar assinatura ou reativar, chama no e-mail da Loja Pix com o comprovante.
             </p>
             <div className="flex items-center justify-center gap-2 pt-1">
               <button
@@ -340,7 +340,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
           <div className="space-y-2">
             <p className="text-[11px] text-zinc-400 text-center leading-relaxed">
               Pagamento automático ainda não existe: depois de fazer o Pix, envie o
-              comprovante no WhatsApp. A ativação do PRO é manual, após a conferência
+              comprovante por e-mail. A ativação do PRO é manual, após a conferência
               do pagamento — não é instantânea.
             </p>
 

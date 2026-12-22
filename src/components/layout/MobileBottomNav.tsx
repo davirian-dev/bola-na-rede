@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   LayoutDashboard, Trophy, Award, Newspaper, Swords, MoreHorizontal,
-  CalendarDays, ShoppingBag, ArrowLeftRight, PencilRuler, LifeBuoy, Crown, Target,
+  CalendarDays, ShoppingBag, ArrowLeftRight, PencilRuler, LifeBuoy, Crown, Target, CircleDot, Medal, BarChart3,
 } from 'lucide-react';
 
 export function MobileBottomNav() {
@@ -19,6 +19,10 @@ export function MobileBottomNav() {
     { label: 'Notícias', href: '/noticias', icon: Newspaper },
   ];
   const moreItems = [
+    { label: 'Altinha', href: '/altinha-3d', icon: CircleDot },
+    { label: 'Desafios', href: '/desafios', icon: Medal },
+    { label: 'Pontuação', href: '/pontuacao', icon: BarChart3 },
+    { label: 'Ranking comunidade', href: '/online?aba=ranking', icon: Award },
     { label: 'Lendas', href: '/lendas', icon: Crown },
     { label: 'Treino chute', href: '/arena-2d', icon: Target },
     { label: 'Calendário', href: '/calendario', icon: CalendarDays },

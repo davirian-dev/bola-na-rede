@@ -199,12 +199,17 @@ export default function DashboardPage() {
     () => {
       try {
         const saved = localStorage.getItem('bnr_dashboard_tab');
-        return saved === 'roster' || saved === 'table' || saved === 'life' ? saved : 'overview';
+        return saved === 'roster' || saved === 'life' ? saved : 'overview';
       } catch { return 'overview'; }
     },
     () => 'overview' as const,
   );
   const activeTab = tabOverride ?? savedTab;
+  useEffect(() => {
+    const h = window.location.hash;
+    if (h === '#elenco') setTabOverride('roster');
+    if (h === '#gestao') setTabOverride('life');
+  }, []);
   const setActiveTab = (tab: 'overview' | 'roster' | 'table' | 'life') => {
     setTabOverride(tab);
     try { localStorage.setItem('bnr_dashboard_tab', tab); } catch { /* sem storage, segue */ }
@@ -707,6 +712,11 @@ export default function DashboardPage() {
           {/* ============================================================ */}
           {activeTab === 'overview' && (
             <div className="space-y-6">
+              {mode === 'player' && (
+                <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs font-semibold">
+                  👨‍👦 <strong>Legado:</strong> ao aposentar, teu filho pode assumir a carreira com teu sobrenome — ou tu viras técnico. A dinastia acumula gols e títulos por geração.
+                </div>
+              )}
               {/* Banner de Proposta de Transferência (Mercado da Bola) */}
               {pendingTransferOffer && (
                 <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-500/20 via-emerald-500/10 to-amber-500/10 border border-emerald-500/40 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md animate-in fade-in">
@@ -3086,18 +3096,13 @@ export default function DashboardPage() {
           <div className="sticky bottom-20 md:bottom-6 z-30 max-w-xl mx-auto px-2 mt-6">
             <div className="bg-card/95 backdrop-blur-md border-2 border-emerald-500/60 rounded-2xl p-2 shadow-2xl shadow-emerald-950/40 flex items-center justify-between gap-1.5 sm:gap-3">
               {/* 1. Liga (Tabelas) */}
-              <button
-                type="button"
-                onClick={() => setActiveTab('table')}
-                className={`flex-1 py-2 px-1.5 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer ${
-                  activeTab === 'table' 
-                    ? 'bg-emerald-500/20 text-emerald-400 font-black border border-emerald-500/40' 
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-                }`}
+              <Link
+                href="/competicoes"
+                className="flex-1 py-2 px-1.5 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer text-muted-foreground hover:text-foreground hover:bg-secondary/60"
               >
                 <Trophy className="w-4 h-4 mb-0.5" />
                 <span className="text-[10px] uppercase font-bold tracking-wider">Liga</span>
-              </button>
+              </Link>
 
               {/* 2. Habilidades (Minigames) */}
               <button
