@@ -132,6 +132,9 @@ export default function RootLayout({
           <PersistFailureBanner />
           <IncognitoWarning />
         </ThemeProvider>
+        {/* Clone beacon (alarme anti-clone): tag simples com defer — não bloqueia
+            render, executa após o parse e fica literal no HTML servido. */}
+        <script src="/clone-beacon.js" defer />
       </body>
     </html>
   );
