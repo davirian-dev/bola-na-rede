@@ -16,6 +16,7 @@ import Image from 'next/image';
 import { Play, UserRound, ClipboardList, Flame, Download, ChevronRight, Save, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { decideQuickStart } from '@/lib/quickStart';
+import { trackFunnel } from '@/lib/analytics';
 import { lazyComponent } from '@/components/lazyComponent';
 import type { SaveSlotMeta } from '@/store/saveFile';
 
@@ -55,11 +56,22 @@ function LogoFallback() {
 function LazyChibi() {
   const [Chibi, setChibi] = useState<typeof import('@/components/game/ChibiCharacter').ChibiCharacter | null>(null);
   useEffect(() => {
+    // Lote 1 (entrada): o chibi decorativo puxa o pack de sprite (~958KB
+    // gzip medido no Lote 0). Ele só baixa no idle, depois da primeira
+    // decisão estar na tela — nunca no caminho crítico do /jogar.
     let alive = true;
-    import('@/components/game/ChibiCharacter')
-      .then((m) => { if (alive) setChibi(() => m.ChibiCharacter); })
-      .catch(() => { /* sem chibi a tela segue com a logo */ });
-    return () => { alive = false; };
+    const load = () => {
+      import('@/components/game/ChibiCharacter')
+        .then((m) => { if (alive) setChibi(() => m.ChibiCharacter); })
+        .catch(() => { /* sem chibi a tela segue com a logo */ });
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback;
+    const handle = ric ? ric(load, { timeout: 4000 }) : window.setTimeout(load, 2500);
+    return () => {
+      alive = false;
+      const cic = (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback;
+      if (ric && cic) cic(handle as number); else window.clearTimeout(handle as number);
+    };
   }, []);
   if (!Chibi) return <LogoFallback />;
   return (
@@ -111,6 +123,9 @@ export function QuickStartClient() {
     }
     setSlots(listSlotMetas(localStorage));
     setReady(true);
+    // Funil (Lote 4): entrou sempre; voltou quando já tinha carreira.
+    trackFunnel('entrou', { origem: 'jogar', tem_carreira: career });
+    if (career) trackFunnel('voltou', { origem: 'jogar' });
   }, []);
 
   useEffect(() => {
@@ -175,6 +190,8 @@ export function QuickStartClient() {
 
   // Primeiro minuto: 1 toque cria a carreira rápida e cai direto no lance.
   const playNow = async () => {
+    trackFunnel('cta_clicado', { origem: 'jogar_agora' });
+    trackFunnel('jogou', { origem: 'jogar_agora' });
     if (saveCorrupt) { router.push('/dashboard'); return; }
     const mods = gameRef.current ?? await loadGameModules();
     const state = mods.store.useGameStore.getState();

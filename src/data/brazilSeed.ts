@@ -38,6 +38,21 @@ const LAST_NAMES_EUROPA = [
   'Camavinga', 'Bastoni', 'Barella', 'Rodri', 'Davies', 'Gündogan', 'Rudiger', 'Koundé', 'Robertson', 'Alaba'
 ];
 
+// Lote 3A: NPCs femininas nos mesmos clubes (ela não é a única mulher do mundo).
+const FIRST_NAMES_FEM = [
+  'Ana', 'Maria', 'Júlia', 'Beatriz', 'Larissa', 'Camila', 'Fernanda', 'Amanda', 'Bruna', 'Carolina',
+  'Gabriela', 'Letícia', 'Mariana', 'Rafaela', 'Vitória', 'Yasmin', 'Isabela', 'Luana', 'Thais', 'Aline',
+  'Bianca', 'Débora', 'Eduarda', 'Fabiana', 'Giovana', 'Helena', 'Ingrid', 'Jéssica', 'Karina', 'Lorena',
+  'Milena', 'Natália', 'Patrícia', 'Renata', 'Sabrina', 'Tatiana', 'Vanessa', 'Alice', 'Clara', 'Manuela'
+];
+
+const FIRST_NAMES_FEM_EUROPA = [
+  'Aitana', 'Alexia', 'Sam', 'Ada', 'Caroline', 'Wendie', 'Lucy', 'Keira', 'Mapi', 'Patri',
+  'Lauren', 'Guro', 'Fridolina', 'Salma', 'Ewa', 'Lindsey', 'Melchie', 'Kadidiatou', 'Eugénie', 'Selma',
+  'Ellie', 'Vanessa', 'Millie', 'Nathalie', 'Niamh', 'Erin', 'Sjoeke', 'Alessia', 'Beth', 'Chloe',
+  'Georgia', 'Ella', 'Klara', 'Lina', 'Jule', 'Khadija', 'Marie', 'Sandy', 'Grace', 'Delphine'
+];
+
 const ROSTER_POSITIONS: Position[] = [
   'GOL', 'GOL',
   'ZAG', 'ZAG', 'ZAG', 'ZAG',
@@ -70,7 +85,11 @@ export function generatePlayer(
   const isEuroTop = ['EUROPA', 'PL', 'LALIGA', 'SERIE_A_ITA', 'BUNDESLIGA', 'LIGUE_1'].includes(division);
   const isEuroSecond = ['CHAMPIONSHIP', 'SEGUNDA_ESP', 'SERIE_B_ITA', 'BUNDESLIGA_2', 'LIGUE_2'].includes(division);
   const isEuropa = isEuroTop || isEuroSecond;
-  const firstNamesPool = isEuropa ? FIRST_NAMES_EUROPA : FIRST_NAMES;
+  // ~1/3 dos NPCs gerados são jogadoras (mesma seed determinística).
+  const isFemale = getRandomInt(0, 2, seed + 7) === 0;
+  const firstNamesPool = isFemale
+    ? (isEuropa ? FIRST_NAMES_FEM_EUROPA : FIRST_NAMES_FEM)
+    : (isEuropa ? FIRST_NAMES_EUROPA : FIRST_NAMES);
   const lastNamesPool = isEuropa ? LAST_NAMES_EUROPA : LAST_NAMES;
 
   const firstName = firstNamesPool[getRandomInt(0, firstNamesPool.length - 1, seed)];
@@ -137,6 +156,7 @@ export function generatePlayer(
   return {
     id: `${clubId}-${isYouth ? 'y' : 'p'}-${index}`,
     name,
+    gender: isFemale ? 'feminino' : 'masculino',
     nickname,
     age,
     position,

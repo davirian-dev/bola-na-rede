@@ -191,6 +191,7 @@ interface GameStoreActions {
     avatar?: CharacterAvatar;
     goldPlayStyle?: PlayStyleGoldId;
     legendArchetype?: LegendArchetypeId;
+    gender?: 'feminino' | 'masculino';
   }) => void;
 
   continueAsHeir: (childName?: string) => { success: boolean; message: string };
@@ -206,6 +207,7 @@ interface GameStoreActions {
     matchSimSystem?: MatchSimSystem;
     avatar?: CharacterAvatar;
     goldPlayStyle?: ManagerPlayStyleGoldId;
+    gender?: 'feminino' | 'masculino';
   }) => void;
   updateManagerTacticalFamiliarity: (delta: number) => void;
   updateManagerMorale: (delta: number) => void;
@@ -1973,7 +1975,8 @@ export const useGameStore = create<GameStore>()(
         preferredKit = 'home',
         avatar,
         goldPlayStyle = 'rapid_gold',
-        legendArchetype = 'neymar_joy'
+        legendArchetype = 'neymar_joy',
+        gender = 'masculino'
       }) => {
         const state = get();
         // Ambidestro é PRO: gate aqui, não só no botão (rebaixar depois
@@ -2217,6 +2220,7 @@ export const useGameStore = create<GameStore>()(
         const playerProfile: PlayerCareerProfile = {
           id: `player-user-${Date.now()}`,
           name,
+          gender,
           nickname: nickname || name.split(' ')[0],
           age,
           position,
@@ -2555,7 +2559,8 @@ export const useGameStore = create<GameStore>()(
         careerLength = 12,
         matchSimSystem = 'instant',
         avatar,
-        goldPlayStyle = 'mastermind_gold'
+        goldPlayStyle = 'mastermind_gold',
+        gender = 'masculino'
       }) => {
         const state = get();
         // Carreira nova = mundo novo: sem elenco/orçamento/divisão herdados
@@ -2597,6 +2602,7 @@ export const useGameStore = create<GameStore>()(
         const managerProfile: ManagerCareerProfile = {
           id: `mgr-user-${Date.now()}`,
           name,
+          gender,
           age,
           archetype,
           philosophy,

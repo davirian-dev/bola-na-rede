@@ -45,6 +45,7 @@ export function userRecordStats(state: GameState): Record<string, number> {
     seasonTackles: pos?.tackles || 0,
     seasonKeyPasses: pos?.keyPasses || 0,
     careerMatches: (career?.matchesPlayed || 0) + (season?.matchesPlayed || 0),
+    nationalGoals: p?.nationalTeam?.goals || 0,
   };
 }
 
@@ -88,6 +89,7 @@ export function checkRecordNews(
   if (!playerName) return { news, seenKeys };
 
   for (const c of compareRealRecords(state)) {
+    if (c.def.displayOnly) continue; // vitrine sem contador: nunca vira notícia
     if (c.status === 'quebrado') {
       const key = `recorde-quebrado-${c.def.id}`;
       if (seen.has(key)) continue;

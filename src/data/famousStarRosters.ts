@@ -16,6 +16,7 @@ export interface FamousStarDef {
   overall: number;
   potential: number;
   signatureTraits?: string[];
+  gender?: 'feminino' | 'masculino';
   attrs: {
     pace: number;
     dribbling: number;
@@ -1204,6 +1205,28 @@ export const FAMOUS_STAR_ROSTERS: Record<string, FamousStarDef[]> = {
 /**
  * Injeta os craques reais dentro do elenco de um clube
  */
+// Lote 3A: estrelas femininas nos clubes que já existem (jogando junto).
+const femStar = (name: string, nickname: string, age: number, position: Position, overall: number): FamousStarDef => ({
+  name, nickname, age, position, overall, potential: Math.min(97, overall + 2), gender: 'feminino',
+  attrs: {
+    pace: overall - 4, dribbling: overall - 2, tackling: position === 'ZAG' || position === 'VOL' ? overall - 2 : overall - 22,
+    defending: position === 'ZAG' || position === 'LE' || position === 'LD' ? overall - 1 : overall - 24,
+    attacking: overall - 3, finishing: position === 'ATA' || position === 'PE' || position === 'PD' ? overall - 1 : overall - 14,
+    passing: overall - 3, positioning: overall - 3, heading: overall - 10, crossing: overall - 6,
+    shooting: overall - 5, jumping: overall - 10, playmaker: overall - 4, elasticity: 45,
+  },
+});
+
+// Só Corinthians na carreira: empilhar estrela feminina sobre os astros
+// europeus derrubava o Brasil do top-8 de seleções (teste ovrFormacao).
+// Na Europa elas já aparecem como NPC gerada (1/3), carta e time especial.
+const FEMALE_STAR_ROSTERS: Record<string, FamousStarDef[]> = {
+  cor: [femStar('Gabi Zanotti', 'Zanotti 🎩', 40, 'MEI', 87), femStar('Tamires', 'Tamires 🏃‍♀️', 38, 'LE', 86)],
+};
+for (const [clubId, stars] of Object.entries(FEMALE_STAR_ROSTERS)) {
+  FAMOUS_STAR_ROSTERS[clubId] = [...(FAMOUS_STAR_ROSTERS[clubId] ?? []), ...stars];
+}
+
 export function injectFamousStars(clubId: string, currentRoster: Player[]): Player[] {
   const famousStars = FAMOUS_STAR_ROSTERS[clubId];
   if (!famousStars || famousStars.length === 0) return currentRoster;
@@ -1237,6 +1260,7 @@ export function injectFamousStars(clubId: string, currentRoster: Player[]): Play
         ...updatedRoster[targetIndex],
         id: `${clubId}-star-${index + 1}`,
         name: star.name,
+        gender: star.gender ?? 'masculino',
         nickname: star.nickname,
         age: star.age,
         position: star.position,

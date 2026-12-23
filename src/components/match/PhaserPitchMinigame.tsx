@@ -116,6 +116,15 @@ export default function PhaserPitchMinigame({
       if (!isMounted || !containerRef.current) return;
 
       const curBal = balanceRef.current;
+      // Resolução interna por qualidade (Lote 2): Ultra = DPR nativo do
+      // aparelho, sem teto; Básico leve. A física/coordenadas seguem no
+      // desenho 360x540 — só o canvas e o zoom da câmera escalam.
+      const quality = (() => { try { return localStorage.getItem('bnr_graphics_quality') || 'auto'; } catch { return 'auto'; } })();
+      const nativeDpr = window.devicePixelRatio || 1;
+      const RENDER_SCALE = quality === 'ultra' ? nativeDpr
+        : quality === 'alto' ? Math.min(nativeDpr, 2)
+        : quality === 'basico' ? 1
+        : Math.min(nativeDpr, 1.5);
       const WIDTH = 360;
       const HEIGHT = 540;
       const GOAL_WIDTH = Math.round(156 * Math.max(0.84, Math.min(1.16, curBal.sweetSpotScale)));
@@ -285,6 +294,10 @@ export default function PhaserPitchMinigame({
         }
 
         create() {
+          if (RENDER_SCALE !== 1) {
+            this.cameras.main.setZoom(RENDER_SCALE);
+            this.cameras.main.centerOn(WIDTH / 2, HEIGHT / 2);
+          }
           this.drawPitch();
           this.netGfx = this.add.graphics();
           this.drawGoalNet();
@@ -833,8 +846,9 @@ export default function PhaserPitchMinigame({
 
       game = new Phaser.Game({
         type: Phaser.AUTO,
-        width: WIDTH,
-        height: HEIGHT,
+        width: Math.round(WIDTH * RENDER_SCALE),
+        height: Math.round(HEIGHT * RENDER_SCALE),
+        render: { antialias: quality !== 'basico', roundPixels: false },
         parent: containerRef.current,
         backgroundColor: '#14532d',
         scale: {

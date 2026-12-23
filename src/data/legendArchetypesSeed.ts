@@ -167,6 +167,25 @@ export const LEGEND_ARCHETYPES: LegendArchetypeDef[] = [
     },
     interviewTone: 'Energético e resiliente: responde à pressão correndo e driblando ainda mais.',
   },
+  {
+    id: 'marta_queen',
+    name: 'A Rainha',
+    inspiration: 'Inspirada em Marta',
+    icon: '👑',
+    subtitle: 'Drible, Visão & Decisão em Jogo Grande',
+    description: 'A maior artilheira da história das Copas como inspiração: condução curta, passe que quebra linha e frieza pra decidir quando o jogo aperta. Referência pra quem chega e pra quem já está.',
+    personalityType: 'charismatic',
+    defaultTraitId: 'trait_king_of_dribble',
+    quote: '"Chorem no começo pra sorrir no fim."',
+    initialBoost: {
+      dribbling: 7,
+      playmaker: 6,
+      passing: 5,
+      finishing: 5,
+      pace: 4,
+    },
+    interviewTone: 'Direta e inspiradora: fala de abrir caminho pra próxima geração.',
+  },
 ];
 
 export function getLegendArchetype(id: LegendArchetypeId): LegendArchetypeDef {

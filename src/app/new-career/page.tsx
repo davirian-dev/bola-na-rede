@@ -121,6 +121,23 @@ export default function NewCareerPage() {
   // -------------------------------------------------------------
   // Nome começa vazio: quem joga coloca o próprio nome (nada pré-preenchido).
   const [playerName, setPlayerName] = useState('');
+  // Lote 3A: jogadora joga junto — mesmos clubes, carreira e modos.
+  const [gender, setGender] = useState<'feminino' | 'masculino'>('masculino');
+  const chooseGender = (g: 'feminino' | 'masculino') => {
+    setGender(g);
+    // Avatar padrão acompanha a escolha: ela entra de cabelo longo e sem barba;
+    // voltar pra ele restaura o padrão masculino. Cabelo já personalizado fora
+    // dos padrões não é sobrescrito.
+    setAvatar((a) => {
+      if (g === 'feminino') {
+        return { ...a, facialHair: 'none', hairStyle: a.hairStyle === 'dreads' ? 'longo' : a.hairStyle, chibiHair: 'cornrows' };
+      }
+      const feminineHair = ['longo', 'coque', 'tranca', 'franja'].includes(a.hairStyle);
+      return feminineHair
+        ? { ...a, hairStyle: 'dreads', facialHair: a.facialHair === 'none' ? 'mustache' : a.facialHair, chibiHair: 'cornrows' }
+        : a;
+    });
+  };
   const [playerNickname, setPlayerNickname] = useState('');
   const [playerAge, setPlayerAge] = useState<number>(17);
   const [playerPosition, setPlayerPosition] = useState<Position>('PE');
@@ -527,7 +544,7 @@ export default function NewCareerPage() {
         : jerseyNumber;
 
       startPlayerCareer({
-        name: playerName.trim() || 'Jogador',
+        name: playerName.trim() || (gender === 'feminino' ? 'Jogadora' : 'Jogador'),
         nickname: playerNickname.trim() || playerName.trim().split(' ')[0] || 'Craque',
         age: playerAge,
         position: playerPosition,
@@ -546,10 +563,11 @@ export default function NewCareerPage() {
         avatar,
         goldPlayStyle: selectedGoldPlayStyle,
         legendArchetype: selectedLegendArchetype,
+        gender,
       });
     } else {
       startManagerCareer({
-        name: managerName.trim() || 'Treinador',
+        name: managerName.trim() || (gender === 'feminino' ? 'Treinadora' : 'Treinador'),
         age: managerAge,
         archetype: managerArchetype,
         philosophy: managerPhilosophy,
@@ -562,6 +580,7 @@ export default function NewCareerPage() {
           ...avatar,
           clothingStyle: 'suit',
         },
+        gender,
       });
     }
 
@@ -841,13 +860,37 @@ export default function NewCareerPage() {
 
                     <div>
                       <label className="block text-xs font-bold text-muted-foreground mb-1 uppercase">
+                        Quem entra em campo?
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        {([
+                          { id: 'masculino', label: 'Jogador' },
+                          { id: 'feminino', label: 'Jogadora' },
+                        ] as const).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => chooseGender(opt.id)}
+                            className={`py-2.5 rounded-xl border text-sm font-black transition-all cursor-pointer ${gender === opt.id ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-400' : 'bg-secondary border-border text-foreground hover:bg-secondary/70'}`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[11px] text-muted-foreground mt-1.5">
+                        Mesmos clubes, mesma carreira, mesmos modos — ela joga junto.
+                      </p>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1 uppercase">
                         Nome Completo
                       </label>
                       <input
                         type="text"
                         value={playerName}
                         onChange={(e) => setPlayerName(e.target.value)}
-                        placeholder="Ex: Gabriel Silva"
+                        placeholder={gender === 'feminino' ? 'Ex: Gabriela Silva' : 'Ex: Gabriel Silva'}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     </div>
@@ -861,7 +904,7 @@ export default function NewCareerPage() {
                           type="text"
                           value={playerNickname}
                           onChange={(e) => setPlayerNickname(e.target.value)}
-                          placeholder="Ex: Biel"
+                          placeholder={gender === 'feminino' ? 'Ex: Gabi' : 'Ex: Biel'}
                           className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                         />
                       </div>
@@ -907,7 +950,9 @@ export default function NewCareerPage() {
                           Aparência Visual do Personagem
                         </h4>
                         <p className="text-[11px] text-muted-foreground mt-0.5">
-                          Personalize corte de cabelo, cor, barba e estilo de uniforme.
+                          {gender === 'feminino'
+                            ? 'Personalize corte de cabelo, cor e estilo de uniforme.'
+                            : 'Personalize corte de cabelo, cor, barba e estilo de uniforme.'}
                         </p>
                         <button
                           type="button"
@@ -1760,13 +1805,34 @@ export default function NewCareerPage() {
 
                     <div>
                       <label className="block text-xs font-bold text-muted-foreground mb-1 uppercase">
-                        Nome do Treinador
+                        Quem comanda?
+                      </label>
+                      <div className="grid grid-cols-2 gap-3">
+                        {([
+                          { id: 'masculino', label: 'Treinador' },
+                          { id: 'feminino', label: 'Treinadora' },
+                        ] as const).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => chooseGender(opt.id)}
+                            className={`py-2.5 rounded-xl border text-sm font-black transition-all cursor-pointer ${gender === opt.id ? 'bg-emerald-500/15 border-emerald-500/60 text-emerald-400' : 'bg-secondary border-border text-foreground hover:bg-secondary/70'}`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-muted-foreground mb-1 uppercase">
+                        {gender === 'feminino' ? 'Nome da Treinadora' : 'Nome do Treinador'}
                       </label>
                       <input
                         type="text"
                         value={managerName}
                         onChange={(e) => setManagerName(e.target.value)}
-                        placeholder="Ex: Professor Carlos"
+                        placeholder={gender === 'feminino' ? 'Ex: Professora Carla' : 'Ex: Professor Carlos'}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-border bg-secondary text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500"
                       />
                     </div>
@@ -1775,7 +1841,7 @@ export default function NewCareerPage() {
                       <div className="p-3.5 rounded-2xl bg-secondary/60 border border-border space-y-2">
                         <div className="flex items-center justify-between">
                           <label className="block text-xs font-bold text-muted-foreground uppercase">
-                            Idade do Treinador
+                            {gender === 'feminino' ? 'Idade da Treinadora' : 'Idade do Treinador'}
                           </label>
                           <span className="text-xs font-black text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md">
                             {managerAge} anos
@@ -2257,13 +2323,14 @@ export default function NewCareerPage() {
         isOpen={isAvatarModalOpen}
         onClose={() => setIsAvatarModalOpen(false)}
         initialAvatar={avatar}
+        gender={gender}
         onSave={(newAvatar) => {
           setAvatar(newAvatar);
           if (newAvatar.jerseyNumber) setJerseyNumber(newAvatar.jerseyNumber);
           const tone = SKIN_TONES.find((t) => t.color === newAvatar.skinTone);
           if (tone) setSkinTone(tone.id);
         }}
-        characterName={chosenMode === 'player' ? (playerNickname || playerName || 'Craque') : (managerName || 'Treinador')}
+        characterName={chosenMode === 'player' ? (playerNickname || playerName || 'Craque') : (managerName || (gender === 'feminino' ? 'Treinadora' : 'Treinador'))}
         clubName={selectedClub?.name || 'Clube Profissional'}
         clubPrimaryColor={selectedClub?.primaryColor}
         clubSecondaryColor={selectedClub?.secondaryColor}

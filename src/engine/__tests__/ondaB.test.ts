@@ -263,12 +263,12 @@ describe('conquistas e cartas de lenda (item 10)', () => {
     expect(hat?.unlocked).toBe(false);
   });
 
-  it('cartas: 176 lendas, sem preço, desbloqueio por legado crescente', () => {
-    expect(LEGEND_CARDS).toHaveLength(176);
+  it('cartas: 196 lendas, sem preço, desbloqueio por legado crescente', () => {
+    expect(LEGEND_CARDS).toHaveLength(196);
     expect(LEGEND_CARDS.every((c) => !('price' in c))).toBe(true);
     expect(LEGEND_CARDS[0].legacyPointsRequired).toBeLessThan(LEGEND_CARDS[163].legacyPointsRequired);
     expect(unlockedLegendCards(0)).toHaveLength(0);
-    expect(unlockedLegendCards(2700)).toHaveLength(176);
+    expect(unlockedLegendCards(2700)).toHaveLength(196);
     const points = legacyPoints({ ...baseStats, goals: 20, assists: 10, titles: 1, matchesPlayed: 60 });
     expect(points).toBeGreaterThan(300);
     expect(unlockedLegendCards(points).length).toBeGreaterThan(10);

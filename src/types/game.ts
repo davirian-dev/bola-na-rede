@@ -55,9 +55,13 @@ export interface PlayerAttributes {
   gkHandling?: number;
 }
 
+export type Gender = 'feminino' | 'masculino';
+
 export interface Player {
   id: string;
   name: string;
+  /** Lote 3A: NPC feminina joga junto nos mesmos clubes. Ausência = masculino (save antigo). */
+  gender?: Gender;
   nickname?: string;
   age: number;
   position: Position;
@@ -481,6 +485,8 @@ export interface FreestyleProgress {
 export interface PlayerCareerProfile {
   id: string;
   name: string;
+  /** Lote 3A: jogadora joga junto (mesmos clubes/modos). Ausência = masculino. */
+  gender?: Gender;
   nickname: string;
   age: number;
   position: Position;
@@ -636,7 +642,8 @@ export type LegendArchetypeId =
   | 'cr7_machine'     // A Máquina de Gols (estilo CR7)
   | 'neymar_joy'      // Ousadia & Alegria (estilo Neymar)
   | 'ibra_lion'       // O Leão Arrogante (estilo Ibrahimović)
-  | 'vini_lightning'; // O Raio Incansável (estilo Vini Jr.)
+  | 'vini_lightning'  // O Raio Incansável (estilo Vini Jr.)
+  | 'marta_queen';    // A Rainha (estilo Marta) — Lote 3A
 
 export type MatchWeatherType = 'sunny' | 'rainy' | 'snowy' | 'windy';
 export type PitchPatternType = 'striped' | 'checkered' | 'circles' | 'varzea' | 'futuristic';
@@ -670,7 +677,7 @@ export type ManagerTacticsPhilosophy =
 
 export interface CharacterAvatar {
   skinTone: string;        // Hex do tom de pele
-  hairStyle: 'short' | 'buzz' | 'afro' | 'dreads' | 'undercut' | 'bald';
+  hairStyle: 'short' | 'buzz' | 'afro' | 'dreads' | 'undercut' | 'bald' | 'longo' | 'coque' | 'tranca' | 'franja';
   hairColor: string;       // Hex da cor de cabelo
   facialHair: 'none' | 'stubble' | 'beard' | 'mustache';
   clothingStyle: 'jersey' | 'suit' | 'tracksuit';
@@ -686,6 +693,7 @@ export type TacticalFormation = '4-3-3' | '4-4-2' | '3-5-2' | '4-2-3-1' | '5-3-2
 export interface ManagerCareerProfile {
   id: string;
   name: string;
+  gender?: Gender;
   age: number;
   archetype: ManagerArchetype;
   philosophy: ManagerTacticsPhilosophy;
@@ -1599,7 +1607,7 @@ export interface TieredAchievement {
 export interface FamilyMember {
   id: string;
   name: string;
-  relationship: 'namorada' | 'esposa' | 'filho' | 'filha';
+  relationship: 'namorada' | 'esposa' | 'namorado' | 'marido' | 'filho' | 'filha';
   age: number;
   affinity: number; // 0 a 100
   profession?: string;

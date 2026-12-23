@@ -9,6 +9,7 @@
 
 import { TieredAchievement } from '@/types/game';
 import { REAL_LEGENDS } from '@/data/realWorldSeed';
+import { EXISTING_FEMALE_LEGENDS, FEMALE_LEGENDS } from '@/data/femaleLegends';
 
 export interface AchievementStats {
   mode: 'player' | 'manager';
@@ -112,6 +113,8 @@ export interface LegendCard {
   legacyPointsRequired: number;
   /** Bônus de treino ao equipar (+2% a +15% conforme o rating). */
   trainingBonus: number;
+  /** Lote 3A: carta feminina (filtro/vitrine). Ausência em save não importa. */
+  gender: 'feminino' | 'masculino';
 }
 
 function slugify(name: string): string {
@@ -125,7 +128,8 @@ function initialsOf(name: string): string {
 }
 
 /**
- * Catálogo das 176 lendas como cartas. Sem preço — só legado.
+ * Catálogo das lendas como cartas (176 originais + 20 jogadoras do
+ * Lote 3A = 196). Sem preço — só legado.
  * Curva por faixa de rating (auditoria 19/12/2026): a curva antiga por
  * índice liberava 26 cartas na 1ª temporada (~62 pts) e as 176 com
  * 1.400 pts, antes de aposentar. Agora a faixa manda: Bronze (87) sai
@@ -140,8 +144,15 @@ const LEGACY_BASE_BY_RATING: Record<number, number> = {
 };
 
 export const LEGEND_CARDS: LegendCard[] = (() => {
-  const sorted = [...REAL_LEGENDS]
-    .map(([name, era, position, rating]) => ({ name, era, position, rating }))
+  const sorted = [
+    ...REAL_LEGENDS.map(([name, era, position, rating]) => ({
+      name, era, position, rating,
+      gender: (EXISTING_FEMALE_LEGENDS.has(name) ? 'feminino' : 'masculino') as 'feminino' | 'masculino',
+    })),
+    ...FEMALE_LEGENDS.map(([name, era, position, rating]) => ({
+      name, era, position, rating, gender: 'feminino' as const,
+    })),
+  ]
     .sort((a, b) => a.rating - b.rating || a.name.localeCompare(b.name));
   const bandCount = new Map<number, number>();
   for (const l of sorted) bandCount.set(l.rating, (bandCount.get(l.rating) || 0) + 1);
@@ -163,6 +174,7 @@ export const LEGEND_CARDS: LegendCard[] = (() => {
       rarity: legendRarity(legend.rating),
       legacyPointsRequired: Math.round(base + spread),
       trainingBonus: Number(Math.min(0.15, Math.max(0.02, (legend.rating - 84) * 0.011)).toFixed(3)),
+      gender: legend.gender,
     };
   });
 })();

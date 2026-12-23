@@ -190,7 +190,7 @@ const OUTCOME_LABELS: Record<MomentOutcome, string> = {
   wall: 'Na barreira! Faltou altura ou curva pra passar.',
   out: 'Pra fora. Mira/potência passaram do ponto.',
   received: 'Chegou limpa, no pé do companheiro!',
-  received_hard: 'Chegou forte — ele dominou no esforço, mas a jogada segue.',
+  received_hard: 'Chegou forte — dominou no esforço, mas a jogada segue.',
   intercepted: 'Interceptado! O defensor leu a linha do passe.',
   missed_receiver: 'Longe do companheiro. O passe se perdeu.',
 };

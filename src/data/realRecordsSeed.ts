@@ -25,6 +25,8 @@ export interface RealRecordDef {
   statKey: string;
   /** Só faz sentido p/ goleiro? (ainda aparece p/ todos, marcado). */
   goalkeeperOnly?: boolean;
+  /** Lote 3A: marca real sem contador no jogo ainda (vitrine honesta). */
+  displayOnly?: boolean;
 }
 
 export const REAL_RECORDS: RealRecordDef[] = [
@@ -123,6 +125,37 @@ export const REAL_RECORDS: RealRecordDef[] = [
     target: 1000, unit: 'jogos', holder: 'Clube dos 1.000 jogos',
     context: 'Pouquíssimos jogadores na história passaram de 1.000 jogos oficiais.',
     statKey: 'careerMatches',
+  },
+  // ---- Lote 3A: recordes femininos (fontes FIFA/CBF conferidas 23/12/2026) ----
+  {
+    id: 'gols_selecao', icon: '🌎', label: 'Gols por seleção', scope: 'carreira',
+    target: 190, unit: 'gols', holder: 'Christine Sinclair',
+    context: '190 gols em 331 jogos pelo Canadá (2000-2023): maior marca de seleções entre mulheres e homens. Fonte: FIFA.',
+    statKey: 'nationalGoals',
+  },
+  {
+    id: 'gols_copas', icon: '🏆', label: 'Gols em Copas do Mundo', scope: 'carreira',
+    target: 17, unit: 'gols', holder: 'Marta',
+    context: '17 gols em 5 edições de Copa (jogou 6): recorde entre homens e mulheres, acima dos 16 de Klose. Fonte: FIFA.',
+    statKey: 'worldCupGoals', displayOnly: true,
+  },
+  {
+    id: 'copas_disputadas', icon: '🗓️', label: 'Copas do Mundo disputadas', scope: 'carreira',
+    target: 7, unit: 'Copas', holder: 'Formiga',
+    context: '7 Copas (1995-2019) e 7 Olimpíadas: recorde absoluto entre homens e mulheres. Fonte: FIFA.',
+    statKey: 'worldCupEditions', displayOnly: true,
+  },
+  {
+    id: 'gols_olimpicos', icon: '🥇', label: 'Gols olímpicos', scope: 'carreira',
+    target: 14, unit: 'gols', holder: 'Cristiane',
+    context: 'Maior artilheira do futebol olímpico entre mulheres e homens (5+5+2+2). Fonte: FIFA/CBF. Teu contador entra quando o jogo tiver Olimpíada.',
+    statKey: 'olympicGoals', displayOnly: true,
+  },
+  {
+    id: 'melhor_do_mundo', icon: '👑', label: 'Vezes melhor do mundo (FIFA)', scope: 'carreira',
+    target: 6, unit: 'vezes', holder: 'Marta',
+    context: '6x melhor do mundo pela FIFA: 2006-2010 seguidos + The Best 2018. Nenhuma outra jogadora passou de 3. Fonte: FIFA.',
+    statKey: 'bestPlayerAwards', displayOnly: true,
   },
 ];
 

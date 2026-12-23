@@ -40,7 +40,7 @@ describe('dados reais integrados', () => {
 
   it('título do ranking conta lendas/técnicos dos arrays, sem número fixo', () => {
     const page = readFileSync(new URL('../../app/ranking/page.tsx', import.meta.url), 'utf8');
-    expect(page).toContain('{REAL_LEGENDS.length} Lendas do Futebol');
+    expect(page).toContain('{REAL_LEGENDS.length + FEMALE_LEGENDS.length} Lendas do Futebol');
     expect(page).toContain('{REAL_COACHES.length + REAL_COACH_LEGENDS.length} Técnicos');
     expect(page).toContain('{REAL_COACHES.length} atuais');
     expect(page).toContain('{REAL_COACH_LEGENDS.length} lendas');

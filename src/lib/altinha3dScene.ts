@@ -20,7 +20,9 @@ function bufferFrom(b64: string): ArrayBuffer {
 }
 const buffer = (key: string) => bufferFrom(ETAPA_C_B64[key] ?? ETAPA_D_B64[key]);
 
-const DPR: Record<AltinhaQuality, number> = { basico: 1, equilibrado: 1.25, alto: 1.5, ultra: 2 };
+// Ultra = DPR nativo do aparelho (sem teto), pedido do Davi 23/12: puxar o máximo.
+const DPR: Record<AltinhaQuality, number> = { basico: 1, equilibrado: 1.25, alto: 1.5, ultra: Number.POSITIVE_INFINITY };
+const SHADOW: Record<AltinhaQuality, number> = { basico: 512, equilibrado: 1024, alto: 1024, ultra: 2048 };
 // Ângulos da roda (rad): jogador na frente-esquerda, parceiro frente-direita,
 // extras fechando o círculo atrás. Todos olhando pro centro.
 const RODA_ANGULOS = [Math.PI * 0.78, Math.PI * 0.22, -Math.PI * 0.18, -Math.PI * 0.5, -Math.PI * 0.82];
@@ -54,7 +56,7 @@ export async function createAltinhaScene(
   const sun = new THREE.DirectionalLight(0xfff2d9, 2.2);
   sun.position.set(5, 8, 4);
   sun.castShadow = quality !== 'basico';
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.shadow.mapSize.set(SHADOW[quality], SHADOW[quality]);
   sun.shadow.camera.left = -7; sun.shadow.camera.right = 7;
   sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -7;
   scene.add(sun);
@@ -453,6 +455,23 @@ export async function createAltinhaScene(
     },
     setQuality(next: AltinhaQuality) {
       quality = next;
+      const shadowSize = SHADOW[next];
+      if (sun.shadow.mapSize.x !== shadowSize) {
+        sun.shadow.mapSize.set(shadowSize, shadowSize);
+        if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+      }
+      sun.castShadow = next !== 'basico';
+      if (next === 'ultra') {
+        const maxAniso = renderer.capabilities.getMaxAnisotropy();
+        scene.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          const mats = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+          mats.forEach((m) => {
+            const map = (m as THREE.MeshStandardMaterial).map;
+            if (map && map.anisotropy !== maxAniso) { map.anisotropy = maxAniso; map.needsUpdate = true; }
+          });
+        });
+      }
       applyQualityVisibility();
       if (next === 'alto' || next === 'ultra') void loadEtapaE();
       resize();

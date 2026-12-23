@@ -27,8 +27,10 @@
   // ---------- renderer / cena ----------
   var app = document.getElementById("app");
   var renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1,
-    QUALITY === "ultra" ? 2 : QUALITY === "alto" ? 1.5 : 1));
+  // Ultra = DPR nativo do aparelho, sem teto (Davi, 23/12: puxar o máximo).
+  renderer.setPixelRatio(QUALITY === "ultra"
+    ? (window.devicePixelRatio || 1)
+    : Math.min(window.devicePixelRatio || 1, QUALITY === "alto" ? 1.5 : 1));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = QUALITY !== "equilibrado";
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -46,7 +48,7 @@
   var sun = new THREE.DirectionalLight(0xfff4e0, 0.62);
   sun.position.set(3.5, 6, 4);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(512, 512);
+  sun.shadow.mapSize.set(QUALITY === "ultra" ? 2048 : QUALITY === "alto" ? 1024 : 512, QUALITY === "ultra" ? 2048 : QUALITY === "alto" ? 1024 : 512);
   sun.shadow.camera.left = -3; sun.shadow.camera.right = 3;
   sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -1;
   scene.add(sun);
@@ -103,7 +105,7 @@
   function canvasTexture(canvas) {
     var t = new THREE.CanvasTexture(canvas);
     t.encoding = THREE.sRGBEncoding;
-    t.anisotropy = 4;
+    t.anisotropy = QUALITY === "ultra" ? renderer.capabilities.getMaxAnisotropy() : 4;
     return t;
   }
 

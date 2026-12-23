@@ -12,8 +12,8 @@ import {
 } from '@/engine/achievements';
 
 describe('cartas de lenda — curva, raridade e afinidade (19/12/2026)', () => {
-  it('176 cartas, requisito crescente e topo é o rating 98', () => {
-    expect(LEGEND_CARDS).toHaveLength(176);
+  it('196 cartas, requisito crescente e topo é o rating 98', () => {
+    expect(LEGEND_CARDS).toHaveLength(196);
     for (let i = 1; i < LEGEND_CARDS.length; i++) {
       expect(LEGEND_CARDS[i].legacyPointsRequired).toBeGreaterThanOrEqual(LEGEND_CARDS[i - 1].legacyPointsRequired);
     }
@@ -32,7 +32,7 @@ describe('cartas de lenda — curva, raridade e afinidade (19/12/2026)', () => {
     const late = unlockedLegendCards(2060);
     expect(late.length).toBeGreaterThan(160);
     expect(late).not.toContain('legend-lionel-messi');
-    expect(unlockedLegendCards(2700)).toHaveLength(176);
+    expect(unlockedLegendCards(2700)).toHaveLength(196);
     expect(unlockedLegendCards(0)).toHaveLength(0);
   });
 
@@ -48,7 +48,7 @@ describe('cartas de lenda — curva, raridade e afinidade (19/12/2026)', () => {
     expect(legendRarity(92)).toBe('ouro');
     expect(legendRarity(95)).toBe('lendaria');
     expect(legendRarity(98)).toBe('mitica');
-    expect(LEGEND_CARDS.filter((c) => c.rarity === 'mitica')).toHaveLength(8);
+    expect(LEGEND_CARDS.filter((c) => c.rarity === 'mitica')).toHaveLength(9);
   });
 
   it('afinidade: mesma posição rende cheio, fora rende metade, treinador cheio', () => {

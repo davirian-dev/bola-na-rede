@@ -81,7 +81,7 @@ export interface Chibi3dState {
 
 /** Corte 2D -> cabelo do boneco 3D: as duas seções do modal andam juntas. */
 export function chibiHairForHairStyle(hairStyle: string | undefined): 'cornrows' | 'fade' | 'moicano' | 'none' {
-  if (hairStyle === 'dreads' || hairStyle === 'afro') return 'cornrows';
+  if (hairStyle === 'dreads' || hairStyle === 'afro' || hairStyle === 'tranca') return 'cornrows';
   if (hairStyle === 'bald') return 'none';
   return 'fade';
 }

@@ -15,12 +15,14 @@ const anton = Anton({
   weight: '400',
   variable: '--font-display',
   display: 'swap',
+  preload: false, // Lote 1: landing usa system-ui; fonte não disputa banda com o JS
 });
 
 const inter = Inter({
   subsets: ['latin'],
   variable: '--font-inter',
   display: 'swap',
+  preload: false,
 });
 
 export const metadata: Metadata = {

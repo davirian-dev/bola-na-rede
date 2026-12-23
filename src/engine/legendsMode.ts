@@ -26,11 +26,16 @@ export interface LegendTeamDef {
   formation: TacticalFormation;
   /** 11 nomes do catálogo de cartas (ordem livre: o motor encaixa nas vagas). */
   playerNames: string[];
+  /** Lote 3A: jogadoras de clube que não são carta da coleção. Viram carta
+   * sintética só dentro da partida — não entram na coleção/desbloqueio. */
+  inlinePlayers?: { name: string; position: string; rating: number }[];
+  /** Grupo p/ sorteio do torneio garantir presença feminina/mista. */
+  group?: 'historico' | 'feminino' | 'lendas-fem-misto';
 }
 
 /**
  * Maiores times/seleções da história, montados só com nomes do catálogo de
- * 176 cartas (núcleo reconhecível de cada era + craques da mesma escola).
+ * cartas (núcleo reconhecível de cada era + craques da mesma escola).
  * Técnico e formação são os da era; o confronto usa a pedra-papel-tesoura
  * de formações que já existe no jogo.
  */
@@ -98,6 +103,61 @@ export const LEGEND_TEAMS: LegendTeamDef[] = [
     coach: { name: 'Jupp Heynckes', rating: 90, style: 'Pressão alta e transição perfeita' },
     formation: '4-3-3',
     playerNames: ['Manuel Neuer', 'Philipp Lahm', 'Franz Beckenbauer', 'Virgil van Dijk', 'Ashley Cole', 'Bastian Schweinsteiger', 'Toni Kroos', 'Jürgen Klinsmann', 'Lothar Matthäus', 'Robert Lewandowski', 'Gerd Müller'],
+  },
+  // ---- Lote 3A: melhores times femininos + lendas feminino/misto ----
+  {
+    id: 'corinthians-feminino', name: 'Corinthians Feminino', era: 'As Brabas, hegemonia brasileira',
+    coach: { name: 'Arthur Elias', rating: 90, style: 'Intensidade e bola no chão' }, formation: '4-3-3', group: 'feminino',
+    playerNames: ['Andressa Alves'],
+    inlinePlayers: [
+      { name: 'Lelê', position: 'GOL', rating: 87 }, { name: 'Leticia Santos', position: 'LD', rating: 87 },
+      { name: 'Érika', position: 'ZAG', rating: 88 }, { name: 'Tarciane', position: 'ZAG', rating: 88 },
+      { name: 'Tamires', position: 'LE', rating: 89 }, { name: 'Duda Sampaio', position: 'MC', rating: 89 },
+      { name: 'Gabi Zanotti', position: 'MEI', rating: 90 }, { name: 'Vic Albuquerque', position: 'MEI', rating: 88 },
+      { name: 'Gabi Portilho', position: 'PD', rating: 89 }, { name: 'Jheniffer', position: 'ATA', rating: 88 },
+    ],
+  },
+  {
+    id: 'barcelona-feminino', name: 'Barcelona Feminino', era: 'A máquina catalã das Champions',
+    coach: { name: 'Jonatan Giráldez', rating: 92, style: 'Posse e pressão sufocante' }, formation: '4-3-3', group: 'feminino',
+    playerNames: ['Mapi León', 'Patri Guijarro', 'Aitana Bonmatí', 'Alexia Putellas', 'Caroline Graham Hansen'],
+    inlinePlayers: [
+      { name: 'Cata Coll', position: 'GOL', rating: 90 }, { name: 'Ona Batlle', position: 'LD', rating: 90 },
+      { name: 'Irene Paredes', position: 'ZAG', rating: 90 }, { name: 'Fridolina Rolfö', position: 'LE', rating: 91 },
+      { name: 'Ewa Pajor', position: 'ATA', rating: 92 }, { name: 'Salma Paralluelo', position: 'PE', rating: 90 },
+    ],
+  },
+  {
+    id: 'lyon-feminino', name: 'Lyon Feminino', era: 'As rainhas da Europa',
+    coach: { name: 'Sonia Bompastor', rating: 91, style: 'Domínio físico e técnico' }, formation: '4-3-3', group: 'feminino',
+    playerNames: ['Wendie Renard', 'Dzsenifer Marozsán', 'Ada Hegerberg'],
+    inlinePlayers: [
+      { name: 'Christiane Endler', position: 'GOL', rating: 92 }, { name: 'Ellie Carpenter', position: 'LD', rating: 90 },
+      { name: 'Vanessa Gilles', position: 'ZAG', rating: 89 }, { name: 'Selma Bacha', position: 'LE', rating: 90 },
+      { name: 'Lindsey Horan', position: 'MC', rating: 91 }, { name: 'Melchie Dumornay', position: 'MEI', rating: 91 },
+      { name: 'Kadidiatou Diani', position: 'PD', rating: 91 }, { name: 'Eugénie Le Sommer', position: 'PE', rating: 90 },
+    ],
+  },
+  {
+    id: 'chelsea-feminino', name: 'Chelsea Feminino', era: 'A era Emma Hayes em Londres',
+    coach: { name: 'Emma Hayes', rating: 93, style: 'Gestão de elenco e jogo posicional' }, formation: '4-3-3', group: 'feminino',
+    playerNames: ['Lucy Bronze', 'Keira Walsh', 'Sam Kerr'],
+    inlinePlayers: [
+      { name: 'Hannah Hampton', position: 'GOL', rating: 90 }, { name: 'Millie Bright', position: 'ZAG', rating: 90 },
+      { name: 'Nathalie Björn', position: 'ZAG', rating: 89 }, { name: 'Niamh Charles', position: 'LE', rating: 88 },
+      { name: 'Erin Cuthbert', position: 'MC', rating: 89 }, { name: 'Sjoeke Nüsken', position: 'MC', rating: 88 },
+      { name: 'Lauren James', position: 'PD', rating: 92 }, { name: 'Guro Reiten', position: 'PE', rating: 90 },
+    ],
+  },
+  {
+    id: 'lendas-feminino', name: 'Lendas do Futebol Feminino', era: 'O XI histórico delas',
+    coach: { name: 'Sarina Wiegman', rating: 93, style: 'Organização e coragem' }, formation: '4-3-3', group: 'lendas-fem-misto',
+    playerNames: ['Hope Solo', 'Lucy Bronze', 'Wendie Renard', 'Mapi León', 'Sakina Karchaoui', 'Formiga', 'Aitana Bonmatí', 'Alexia Putellas', 'Caroline Graham Hansen', 'Sam Kerr', 'Marta'],
+  },
+  {
+    id: 'lendas-misto', name: 'Lendas Misto', era: 'Elas e eles no mesmo XI, estilo FIFA',
+    coach: { name: 'Sarina Wiegman', rating: 93, style: 'Organização e coragem' }, formation: '4-3-3', group: 'lendas-fem-misto',
+    playerNames: ['Manuel Neuer', 'Lucy Bronze', 'Franz Beckenbauer', 'Wendie Renard', 'Roberto Carlos', 'Formiga', 'Aitana Bonmatí', 'Lionel Messi', 'Sam Kerr', 'Pelé', 'Marta'],
   },
 ];
 
@@ -215,6 +275,17 @@ export function legendTeamSquad(def: LegendTeamDef): LegendSquad {
     .map((name) => cardByName(name))
     .filter((c): c is LegendCard => Boolean(c))
     .map((card) => ({ card, guest: false }));
+  for (const p of def.inlinePlayers ?? []) {
+    cards.push({
+      card: {
+        id: `inline-${p.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        name: p.name, era: def.era, position: p.position, rating: p.rating,
+        initials: p.name.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase(),
+        rarity: 'ouro', legacyPointsRequired: 0, trainingBonus: 0, gender: 'feminino',
+      },
+      guest: false,
+    });
+  }
   return squadFromCards(def, cards);
 }
 
@@ -452,7 +523,15 @@ export function createLegendTournament(
   dreamId: string,
   rng: () => number = Math.random,
 ): LegendTournament {
-  const rivals = [...LEGEND_TEAMS].sort(() => rng() - 0.5).slice(0, 7);
+  // Sorteio com presença garantida (Lote 3A): 4 históricos + 2 clubes
+  // femininos + 1 entre Lendas Feminino/Misto. Sem isso o conteúdo novo
+  // poderia não aparecer justamente pra quem foi ver ele.
+  const shuffle = (list: LegendTeamDef[]) => [...list].sort(() => rng() - 0.5);
+  const rivals = [
+    ...shuffle(LEGEND_TEAMS.filter((t) => !t.group)).slice(0, 4),
+    ...shuffle(LEGEND_TEAMS.filter((t) => t.group === 'feminino')).slice(0, 2),
+    ...shuffle(LEGEND_TEAMS.filter((t) => t.group === 'lendas-fem-misto')).slice(0, 1),
+  ].sort(() => rng() - 0.5);
   const ids = [dreamId, ...rivals.map((t) => t.id)];
   const matches: LegendTournamentMatch[] = [];
   for (let i = 0; i < 4; i++) {

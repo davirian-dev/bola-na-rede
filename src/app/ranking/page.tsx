@@ -9,6 +9,7 @@ import { EPIC_SKILLS_CATALOG } from '@/data/epicSkillsSeed';
 import { Division } from '@/types/game';
 import { DIVISION_TABS, DIVISION_LABEL, normalizeSearch } from '@/data/divisionTabs';
 import { REAL_LEGENDS, REAL_COACHES, REAL_COACH_LEGENDS } from '@/data/realWorldSeed';
+import { FEMALE_LEGENDS } from '@/data/femaleLegends';
 import { legendAttributes, legendSignatureLabel } from '@/engine/starPower';
 import { coachSignatureLabel } from '@/engine/coachImpact';
 import { clubPowerRows, sortClubRows, ClubRankSort } from '@/engine/clubPowerRanking';
@@ -804,10 +805,10 @@ export default function RankingPage() {
       {activeTab === 'lendas' && (
         <div className="space-y-6">
           <div className="p-5 rounded-3xl bg-card border border-border">
-            <h3 className="font-display text-lg font-black">⭐ {REAL_LEGENDS.length} Lendas do Futebol</h3>
+            <h3 className="font-display text-lg font-black">⭐ {REAL_LEGENDS.length + FEMALE_LEGENDS.length} Lendas do Futebol</h3>
             <p className="text-xs text-muted-foreground mb-4">Desbloqueáveis jogando — nome e era reais, sem foto nem carta paga de pessoa real.</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {REAL_LEGENDS.map(([name, era, pos, rating]) => (
+              {[...REAL_LEGENDS, ...FEMALE_LEGENDS].map(([name, era, pos, rating]) => (
                 <div key={name} className="flex items-center justify-between gap-2 p-3 rounded-2xl bg-secondary/60 border border-border">
                   <div><div className="text-sm font-bold">{name}</div><div className="text-[11px] text-muted-foreground">{era} · {pos}</div>
                   <div className="text-[11px] text-amber-300 font-semibold">✨ {legendSignatureLabel(name,pos as Position,rating)} · {Object.entries(legendAttributes(pos as Position,rating,name)).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`${k} ${v}`).join(' · ')}</div></div>

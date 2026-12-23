@@ -4,7 +4,7 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { CharacterAvatar } from '@/types/game';
+import { CharacterAvatar, Gender } from '@/types/game';
 import { AvatarDisplay } from './AvatarDisplay';
 import { Chibi3D } from './Chibi3D';
 import { CHIBI_AGE_PHASES, CHIBI_MOVES, chibiAgeLabel, chibiHairForHairStyle, type Chibi3dScene, type ChibiMove } from '@/engine/chibiAge';
@@ -22,6 +22,8 @@ interface AvatarCreatorModalProps {
   clubName?: string;
   clubPrimaryColor?: string;
   clubSecondaryColor?: string;
+  /** Gênero escolhido na criação; sem ele, cai no perfil salvo. */
+  gender?: Gender;
 }
 
 const SKIN_TONES = [
@@ -40,6 +42,10 @@ const HAIR_STYLES = [
   { id: 'afro', label: 'Black Power / Afro' },
   { id: 'dreads', label: 'Dreads / Tranças' },
   { id: 'bald', label: 'Careca' },
+  { id: 'longo', label: 'Longo Solto' },
+  { id: 'coque', label: 'Coque' },
+  { id: 'tranca', label: 'Trança Lateral' },
+  { id: 'franja', label: 'Franja' },
 ] as const;
 
 const HAIR_COLORS = [
@@ -69,6 +75,7 @@ export function AvatarCreatorModal({
   clubName,
   clubPrimaryColor,
   clubSecondaryColor,
+  gender,
 }: AvatarCreatorModalProps) {
   useModalDismiss(isOpen, onClose);
   const mode = useGameStore((s) => s.mode);
@@ -77,6 +84,9 @@ export function AvatarCreatorModal({
   const clubs = useGameStore((s) => s.clubs);
 
   const activeClubId = mode === 'player' ? playerProfile?.clubId : managerProfile?.clubId;
+  // Na criação o perfil salvo ainda não existe (ou é de outra carreira):
+  // quem manda é a escolha da ficha, passada por prop.
+  const effectiveGender = gender ?? (mode === 'player' ? playerProfile?.gender : managerProfile?.gender);
   const currentClub = activeClubId ? clubs[activeClubId] : null;
 
   const [avatar, setAvatar] = useState<CharacterAvatar>(
@@ -176,7 +186,9 @@ export function AvatarCreatorModal({
                 Personalização Visual do Personagem
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                Customize seu tom de pele, cabelo, barba e estilo de uniforme
+                {effectiveGender === 'feminino'
+                  ? 'Customize seu tom de pele, cabelo e estilo de uniforme'
+                  : 'Customize seu tom de pele, cabelo, barba e estilo de uniforme'}
               </p>
             </div>
           </div>
@@ -344,7 +356,8 @@ export function AvatarCreatorModal({
             </div>
           )}
 
-          {/* 4. Barba & Bigode */}
+          {/* 4. Barba & Bigode (some pra jogadora/treinadora) */}
+          {effectiveGender !== 'feminino' && (
           <div>
             <label className="text-xs font-black uppercase tracking-wider text-muted-foreground block mb-2">
               Barba & Bigode
@@ -366,6 +379,7 @@ export function AvatarCreatorModal({
               ))}
             </div>
           </div>
+          )}
 
           {/* 5. Estilo de Roupa */}
           <div>

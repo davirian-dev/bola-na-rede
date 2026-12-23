@@ -121,6 +121,19 @@ export function AvatarDisplay({
           </g>
         )}
 
+        {(hairStyle === 'longo' || hairStyle === 'franja') && (
+          <g fill={hairColor} stroke={hairBorderColor} strokeWidth="0.8">
+            <path d="M30 78 C26 50 28 30 38 22 C45 16 55 16 62 22 C72 30 74 50 70 78 C64 72 60 74 58 66 L42 66 C40 74 36 72 30 78 Z" />
+          </g>
+        )}
+        {hairStyle === 'tranca' && (
+          <g fill={hairColor} stroke={hairBorderColor} strokeWidth="0.8">
+            <circle cx="50" cy="32" r="18" />
+            <path d="M66 40 q8 18 2 38 l-7 -2 q4 -18 0 -32 Z" />
+            <rect x="61" y="72" width="7" height="3" rx="1" fill="#f59e0b" stroke="none" />
+          </g>
+        )}
+
         {/* ============================================================ */}
         {/* CAMADA 2: PESCOÇO E VESTIMENTA (Ombros, Camisa/Terno)        */}
         {/* ============================================================ */}
@@ -236,6 +249,20 @@ export function AvatarDisplay({
             <rect x="42" y="27" width="4" height="6" rx="1.5" />
             <rect x="48" y="26" width="4" height="7" rx="1.5" />
             <rect x="54" y="27" width="4" height="6" rx="1.5" />
+          </g>
+        )}
+
+        {(hairStyle === 'longo' || hairStyle === 'coque' || hairStyle === 'tranca') && (
+          <g fill={hairColor} stroke={hairBorderColor} strokeWidth="0.7">
+            <path d="M31 40 C30 22 39 15 50 15 C61 15 70 22 69 40 C65 32 58 29 50 29 C42 29 35 32 31 40 Z" />
+            {hairStyle === 'coque' && <circle cx="50" cy="12" r="7" />}
+            <path d="M40 20 Q50 16 60 20" stroke="rgba(255,255,255,0.25)" strokeWidth="1.2" fill="none" strokeLinecap="round" />
+          </g>
+        )}
+
+        {hairStyle === 'franja' && (
+          <g fill={hairColor} stroke={hairBorderColor} strokeWidth="0.7">
+            <path d="M31 38 C31 20 40 15 50 15 C60 15 69 20 69 38 L64 34 L59 38 L54 34 L50 38 L45 34 L40 38 L35 34 Z" />
           </g>
         )}
 

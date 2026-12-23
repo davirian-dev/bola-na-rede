@@ -1,7 +1,7 @@
 // ==============================================================================
 // BOLA NA REDE: analytics do funil de venda (src/lib/analytics.ts)
 // ==============================================================================
-// Funil: entrou -> CTA -> paywall -> checkout Pix -> pagou. Medir só visita
+// Funil: entrou -> jogou -> voltou -> compartilhou -> paywall -> checkout -> pagou. Medir só visita
 // no GA não diz onde a venda vaza; estes eventos dizem.
 //
 // Consent-gated de verdade (LGPD): só dispara com o aceite do banner
@@ -14,6 +14,9 @@ export const LGPD_CONSENT_KEY = 'bolanarede_lgpd_consent';
 
 export type FunnelEvent =
   | 'entrou'
+  | 'jogou'
+  | 'voltou'
+  | 'compartilhou'
   | 'cta_clicado'
   | 'paywall_abriu'
   | 'checkout_pix_clicado'

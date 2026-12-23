@@ -265,7 +265,7 @@ const HAT_TRICK_VARIANTS: readonly NewsVariant<HatTrickCtx>[] = [
   {
     key: 'tpl_hat_trick_5',
     headline: ({ name }) => `Imparável: ${name} castiga a defesa e sai de campo ovacionado`,
-    body: ({ count }) => `Com ${count} gols, ele resolveu sozinho o que o time inteiro tentava. Ovacionado na saída, com justiça.`,
+    body: ({ count }) => `Com ${count} gols, resolveu sozinho o que o time inteiro tentava. Ovacionado na saída, com justiça.`,
   },
   {
     key: 'tpl_hat_trick_6',

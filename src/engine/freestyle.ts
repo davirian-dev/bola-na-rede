@@ -337,7 +337,7 @@ export function scenarioById(id: string | undefined): Scenario {
 }
 /** Narração original de pelada (gírias genéricas, sem bordão protegido). */
 export const NARRATION_LINES: Record<'trick' | 'goal' | 'miss' | 'start', string[]> = {
-  trick: ['Olha o que ele fez, meu povo!', 'Quebrou a cintura do marcador!', 'Isso é futebol arte, rapaz!', 'A torcida foi à loucura!', 'Saiu jogando igual gente grande!'],
+  trick: ['Olha o que fez, meu povo!', 'Quebrou a cintura do marcador!', 'Isso é futebol arte, meu povo!', 'A torcida foi à loucura!', 'Saiu jogando igual gente grande!'],
   goal: ['É GOOOL! A rede balançou, Brasil!', 'Guardou! Pode comemorar com a galera!', 'Na gaveta! Que categoria!', 'É dele! A pelada inteira levantou!'],
   miss: ['Passou raspando, quase!', 'O goleiro voou e tirou!', 'A bola tirou tinta da trave!', 'Não foi dessa vez, mas a jogada foi linda!'],
   start: ['Apita o árbitro da resenha, bola rolando!', 'Começou a pelada, segura que lá vem arte!', 'Valendo concha e moral na comunidade!'],

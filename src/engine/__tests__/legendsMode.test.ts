@@ -19,8 +19,8 @@ function seededRng(seed: number) {
 }
 
 describe('modo lendas — times históricos e time dos sonhos', () => {
-  it('8 times lendários completos: 11 cartas reais, técnico e força de lenda', () => {
-    expect(LEGEND_TEAMS).toHaveLength(8);
+  it('14 times lendários completos: 11 cartas reais, técnico e força de lenda', () => {
+    expect(LEGEND_TEAMS).toHaveLength(14);
     const names = LEGEND_TEAMS.map((t) => t.name);
     expect(names).toContain('Brasil 1970');
     expect(names).toContain('Santos de Pelé');
