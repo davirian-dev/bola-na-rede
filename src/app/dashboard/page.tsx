@@ -11,6 +11,7 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
+import { PortasPresets } from '@/components/layout/PortasPresets';
 import { GuestBanner } from '@/components/layout/GuestBanner';
 import { ClubBadge } from '@/components/game/ClubBadge';
 import { OverallBadge } from '@/components/game/OverallBadge';
@@ -208,9 +209,15 @@ export default function DashboardPage() {
   );
   const activeTab = tabOverride ?? savedTab;
   useEffect(() => {
-    const h = window.location.hash;
-    if (h === '#elenco') setTabOverride('roster');
-    if (h === '#gestao') setTabOverride('life');
+    const aplicarHash = () => {
+      const h = window.location.hash;
+      if (h === '#elenco') setTabOverride('roster');
+      else if (h === '#gestao') setTabOverride('life');
+      else if (h === '' || h === '#') setTabOverride('overview');
+    };
+    aplicarHash();
+    window.addEventListener('hashchange', aplicarHash);
+    return () => window.removeEventListener('hashchange', aplicarHash);
   }, []);
   const setActiveTab = (tab: 'overview' | 'roster' | 'table' | 'life') => {
     setTabOverride(tab);
@@ -663,6 +670,9 @@ export default function DashboardPage() {
               Compartilhar carreira
             </button>
           </div>
+
+          {/* Essencial: 3 portas + presets por objetivo, sem apagar função */}
+          <PortasPresets />
 
           {/* Navegação Rápida de Abas do Dashboard */}
           <div className="bnr-scroll-row items-center border-b border-border text-[13px] font-bold max-w-full" aria-label="Abas do painel (deslize para ver mais)">

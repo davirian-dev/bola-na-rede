@@ -1149,6 +1149,8 @@ export interface GameState {
   graphicsQuality?: 'auto' | 'basico' | 'equilibrado' | 'alto' | 'ultra';
   /** Linguagem dos diálogos/resenha. Save antigo sem o campo = 'completa'. */
   languageMode?: 'completa' | 'sem-palavrao';
+  /** Preset de navegação por objetivo. Save antigo sem o campo = 'essencial'. */
+  navPreset?: 'essencial' | 'carreira' | 'rapido' | 'tecnico' | 'amigos' | 'completo';
   /** Como jogar a partida: inteira lance a lance, só momentos decisivos ou simular. */
   matchPlayPreference?: 'full' | 'moments' | 'simulate';
   freeProTrialUsed?: boolean;

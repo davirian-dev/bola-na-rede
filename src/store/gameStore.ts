@@ -220,6 +220,7 @@ interface GameStoreActions {
   setMatchSimSystem: (system: MatchSimSystem) => void;
   setGraphicsQuality: (quality: 'auto' | 'basico' | 'equilibrado' | 'alto' | 'ultra') => void;
   setLanguageMode: (mode: 'completa' | 'sem-palavrao') => void;
+  setNavPreset: (preset: 'essencial' | 'carreira' | 'rapido' | 'tecnico' | 'amigos' | 'completo') => void;
   setMatchPlayPreference: (pref: 'full' | 'moments' | 'simulate') => void;
 
   // Treinos e Modais
@@ -802,6 +803,7 @@ export const useGameStore = create<GameStore>()(
       planTier: 'free',
       graphicsQuality: 'auto',
       languageMode: 'completa',
+      navPreset: 'essencial',
       matchPlayPreference: 'full',
       isGuest: true,
       clubs: initialCombinedClubs,
@@ -1954,6 +1956,10 @@ export const useGameStore = create<GameStore>()(
       },
       setLanguageMode: (mode) => {
         set({ languageMode: mode === 'sem-palavrao' ? 'sem-palavrao' : 'completa' });
+      },
+      setNavPreset: (preset) => {
+        const ok = ['essencial', 'carreira', 'rapido', 'tecnico', 'amigos', 'completo'].includes(preset);
+        set({ navPreset: ok ? preset : 'essencial' });
       },
 
       startPlayerCareer: ({ 

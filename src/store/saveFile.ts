@@ -175,6 +175,10 @@ export function migratePersistedState(persistedState: unknown, version: number):
   if (!['completa', 'sem-palavrao'].includes(String(migrated.languageMode))) {
     migrated.languageMode = 'completa';
   }
+  // Essencial/presets: save antigo ganha 'essencial'; valor inválido saneia.
+  if (!['essencial', 'carreira', 'rapido', 'tecnico', 'amigos', 'completo'].includes(String(migrated.navPreset))) {
+    migrated.navPreset = 'essencial';
+  }
   // Onda B: cartas de lenda + acumulador de treino. Save antigo ganha os
   // padrões sem tocar na carreira; nota média acima de 10 (bug da estreia)
   // é saneada p/ o teto real.

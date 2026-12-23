@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { useGameStore } from '@/store/gameStore';
 import { ProModal } from '@/components/game/ProModal';
 import { DonationModal } from '@/components/game/DonationModal';
+import { PRESETS, itensDoPreset, resolveNavPreset } from '@/engine/presetsNavegacao';
 import { 
   LayoutDashboard, 
   Users, 
@@ -37,6 +38,8 @@ export function DesktopSidebar() {
   const [isDonationModalOpen, setIsDonationModalOpen] = useState(false);
   const mode = useGameStore((s) => s.mode);
   const planTier = useGameStore((s) => s.planTier);
+  const navPreset = useGameStore((s) => resolveNavPreset(s.navPreset));
+  const setNavPreset = useGameStore((s) => s.setNavPreset);
 
   const navItems = [
     {
@@ -156,9 +159,18 @@ export function DesktopSidebar() {
         {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
       </button>
 
-      {/* Navegação Principal */}
+      {!collapsed && (
+        <div className="p-3 pb-0">
+          <label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground" htmlFor="nav-preset">Objetivo</label>
+          <select id="nav-preset" value={navPreset} onChange={(e) => setNavPreset(e.target.value as typeof navPreset)}
+            className="mt-1 w-full min-h-11 rounded-xl bg-secondary px-2 text-sm font-bold cursor-pointer">
+            {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+          </select>
+        </div>
+      )}
+      {/* Navegação Principal: preset filtra, 'Tudo' mostra o menu completo */}
       <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
-        {navItems.map((item) => {
+        {navItems.filter((item) => navPreset === 'completo' || itensDoPreset(navPreset).some((i) => i.href === item.href)).map((item) => {
           const Icon = item.icon;
           const isActive = pathname === item.href;
 
