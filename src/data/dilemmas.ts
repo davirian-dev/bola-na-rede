@@ -4,6 +4,7 @@
 // ==============================================================================
 
 import { DilemmaEvent } from '@/types/game';
+import { RESENHA_DIALOGUES } from '@/data/resenhaDialogues';
 
 export const DILEMMAS_DATABASE: DilemmaEvent[] = [
   // ============================================================================
@@ -815,4 +816,5 @@ export const DILEMMAS_DATABASE: DilemmaEvent[] = [
       id: `opt_${i + 1}`, text, tone, impactPreview, consequences,
     })),
   })),
+  ...RESENHA_DIALOGUES,
 ];

@@ -186,6 +186,8 @@ export default function DashboardPage() {
   const switchMainPosition = useGameStore((s) => s.switchMainPosition);
   const matchPlayPreference = useGameStore((s) => s.matchPlayPreference ?? 'full');
   const setMatchPlayPreference = useGameStore((s) => s.setMatchPlayPreference);
+  const languageMode = useGameStore((s) => (s.languageMode === 'sem-palavrao' ? 'sem-palavrao' : 'completa'));
+  const setLanguageMode = useGameStore((s) => s.setLanguageMode);
   const trophies = useGameStore((s) => s.trophies);
 
   const mounted = useIsMounted();
@@ -605,6 +607,14 @@ export default function DashboardPage() {
               <p className="text-[11px] text-muted-foreground text-center">
                 {matchPlayPreference === 'full' ? 'Partida completa lance a lance, com lances decisivos da tua posição.' : matchPlayPreference === 'moments' ? 'Relógio rápido e pausa só nos momentos decisivos.' : 'Simula a partida e avança a semana.'} Dá pra trocar no meio do jogo.
               </p>
+              <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Linguagem dos diálogos">
+                {([['completa', 'Resenha completa'], ['sem-palavrao', 'Sem palavrão']] as const).map(([mode, label]) => (
+                  <button key={mode} type="button" aria-pressed={languageMode === mode} onClick={() => setLanguageMode(mode)}
+                    className={`min-h-11 py-2 rounded-xl text-xs font-bold cursor-pointer ${languageMode === mode ? 'bg-emerald-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground'}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
               </>
             )}
           </div>

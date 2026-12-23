@@ -78,6 +78,7 @@ function migratedLegacy(overrides: Record<string, unknown> = {}): Record<string,
   return {
     ...save,
     graphicsQuality: 'auto',
+    languageMode: 'completa',
     unlockedLegendCardIds: [],
     // Onda C: história da carreira derivada dos campos legados (padrões aqui).
     careerStory: {

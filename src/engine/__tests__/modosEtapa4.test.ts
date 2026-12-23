@@ -5,9 +5,9 @@ import { resolveMoment } from '../momentPhysics';
 import type { Club, Player } from '@/types/game';
 
 describe('etapa 4: treinador economia + jogador dilemas/sensação', () => {
-  it('dilemas: pool de 40, ids únicos, os dois modos cobertos, sem jornalista real', () => {
-    expect(DILEMMAS_DATABASE.length).toBe(40);
-    expect(new Set(DILEMMAS_DATABASE.map((d) => d.id)).size).toBe(40);
+  it('dilemas: pool de 57 (40 + 17 resenha), ids únicos, os dois modos cobertos, sem jornalista real', () => {
+    expect(DILEMMAS_DATABASE.length).toBe(57);
+    expect(new Set(DILEMMAS_DATABASE.map((d) => d.id)).size).toBe(DILEMMAS_DATABASE.length);
     expect(DILEMMAS_DATABASE.filter((d) => d.forMode === 'player').length).toBeGreaterThanOrEqual(20);
     expect(DILEMMAS_DATABASE.filter((d) => d.forMode === 'manager').length).toBeGreaterThanOrEqual(15);
     const speakers = DILEMMAS_DATABASE.map((d) => d.speaker).join(' ');

@@ -171,6 +171,10 @@ export function migratePersistedState(persistedState: unknown, version: number):
   if (!['auto', 'basico', 'equilibrado', 'alto', 'ultra'].includes(String(migrated.graphicsQuality))) {
     migrated.graphicsQuality = 'auto';
   }
+  // Resenha: save antigo ganha 'completa' (pedido do Davi); valor inválido saneia.
+  if (!['completa', 'sem-palavrao'].includes(String(migrated.languageMode))) {
+    migrated.languageMode = 'completa';
+  }
   // Onda B: cartas de lenda + acumulador de treino. Save antigo ganha os
   // padrões sem tocar na carreira; nota média acima de 10 (bug da estreia)
   // é saneada p/ o teto real.

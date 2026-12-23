@@ -5,6 +5,7 @@ import { useModalDismiss } from '@/hooks/useModalDismiss';
 import React, { useState } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { DilemmaEvent, DilemmaOption } from '@/types/game';
+import { applyLanguageToDilemma, interpretSituation, normalizeLanguageMode, filterProfanity, pickRegionalLine } from '@/engine/resenha';
 import { 
   MessageSquare, 
   Users, 
@@ -33,10 +34,25 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
 }) => {
   useModalDismiss(isOpen, onClose);
   const answerDilemma = useGameStore((s) => s.answerDilemma);
+  const languageMode = useGameStore((s) => normalizeLanguageMode(s.languageMode));
+  const setLanguageMode = useGameStore((s) => s.setLanguageMode);
+  const playerProfile = useGameStore((s) => s.playerProfile);
   const [selectedOption, setSelectedOption] = useState<DilemmaOption | null>(null);
   const [confirmed, setConfirmed] = useState(false);
 
   if (!isOpen || !dilemma) return null;
+  const shown = applyLanguageToDilemma(dilemma, languageMode, playerProfile?.age);
+  const minor = (playerProfile?.age ?? 99) < 18;
+  const seed = [...dilemma.id].reduce((a, c) => a + c.charCodeAt(0), 0);
+  const regionalLine = filterProfanity(
+    pickRegionalLine({ clubIdOrName: playerProfile?.clubId, rng: () => (seed % 97) / 97 }),
+    languageMode, { minorInScene: minor });
+  const readingRaw = interpretSituation({
+    morale: playerProfile?.morale, coachTrust: playerProfile?.coachTrust ?? playerProfile?.relationshipManager,
+    fanApproval: playerProfile?.fanApproval ?? playerProfile?.relationshipFans,
+    age: playerProfile?.age, division: playerProfile?.isYouthTeam ? 'base' : undefined,
+  });
+  const reading = { ...readingRaw, line: filterProfanity(readingRaw.line, languageMode, { minorInScene: minor }) };
 
   const handleSelect = (option: DilemmaOption) => {
     if (confirmed) return;
@@ -97,19 +113,31 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
         {/* Título & Interlocutor */}
         <div className="mb-4">
           <h2 className="text-xl sm:text-2xl font-black text-white font-display leading-tight mb-2">
-            {dilemma.title}
+            {shown.title}
           </h2>
           <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-zinc-800 text-sm text-zinc-300 leading-relaxed">
             <span className="font-bold text-emerald-400 mr-1.5">
-              {dilemma.speaker || 'Interlocutor'}:
+              {shown.speaker || 'Interlocutor'}:
             </span>
-            &ldquo;{dilemma.description || dilemma.situation}&rdquo;
+            &ldquo;{shown.description || shown.situation}&rdquo;
           </div>
+        </div>
+
+        <p className="text-[11px] text-zinc-400 mb-1"><span className="font-bold text-amber-400">{reading.label}:</span> {reading.line}</p>
+        <p className="text-[11px] text-zinc-500 mb-2">Torcida: “{regionalLine}”</p>
+        <div className="flex items-center gap-1.5 mb-2" role="group" aria-label="Linguagem dos diálogos">
+          <span className="text-[11px] font-bold text-zinc-400">Linguagem:</span>
+          {([['completa', 'Resenha completa'], ['sem-palavrao', 'Sem palavrão']] as const).map(([mode, label]) => (
+            <button key={mode} type="button" aria-pressed={languageMode === mode} onClick={() => setLanguageMode(mode)}
+              className={`min-h-11 px-3 rounded-xl text-[11px] font-bold cursor-pointer ${languageMode === mode ? 'bg-emerald-500 text-zinc-950' : 'bg-zinc-900 text-zinc-300 border border-zinc-800'}`}>
+              {label}
+            </button>
+          ))}
         </div>
 
         {/* Opções de Resposta */}
         <div className="space-y-2.5 overflow-y-auto pr-1 my-2 flex-1">
-          {dilemma.options.map((opt) => {
+          {shown.options.map((opt) => {
             const isSelected = selectedOption?.id === opt.id;
             const c = opt.consequences;
 
@@ -175,6 +203,30 @@ export const DilemmaModal: React.FC<DilemmaModalProps> = ({
                     <span className={`px-2 py-0.5 rounded-md ${c.mediaReputation >= 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
                       Imprensa {c.mediaReputation >= 0 ? `+${c.mediaReputation}` : c.mediaReputation}
                     </span>
+                  )}
+
+                  {c.morale !== undefined && c.morale !== 0 && (
+                    <span className={`px-2 py-0.5 rounded-md ${c.morale > 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                      Moral {c.morale > 0 ? `+${c.morale}` : c.morale}
+                    </span>
+                  )}
+                  {c.reputation !== undefined && c.reputation !== 0 && (
+                    <span className={`px-2 py-0.5 rounded-md ${c.reputation > 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                      Reputação {c.reputation > 0 ? `+${c.reputation}` : c.reputation}
+                    </span>
+                  )}
+                  {(c.money ?? c.moneyChange) !== undefined && (c.money ?? c.moneyChange) !== 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-yellow-500/20 text-yellow-400">
+                      {(c.money ?? c.moneyChange)! > 0 ? '+' : '-'}R$ {Math.abs((c.money ?? c.moneyChange)!).toLocaleString('pt-BR')}
+                    </span>
+                  )}
+                  {(c.energy ?? c.energyChange) !== undefined && (c.energy ?? c.energyChange) !== 0 && (
+                    <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-400">
+                      Energia {(c.energy ?? c.energyChange)! > 0 ? `+${c.energy ?? c.energyChange}` : c.energy ?? c.energyChange}%
+                    </span>
+                  )}
+                  {c.isBenched && (
+                    <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400">Vai pro banco</span>
                   )}
 
                   {/* Dinheiro & Energia */}

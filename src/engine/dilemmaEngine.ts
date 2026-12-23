@@ -5,6 +5,7 @@
 
 import { GameState, DilemmaEvent, DilemmaOption, NewsItem, PlayerCareerProfile, ManagerCareerProfile } from '@/types/game';
 import { DILEMMAS_DATABASE } from '@/data/dilemmas';
+import { filterProfanity, normalizeLanguageMode } from '@/engine/resenha';
 
 export interface DilemmaEvaluationContext {
   isDerby?: boolean;
@@ -44,6 +45,13 @@ export function evaluateDilemmaTrigger(
     if (id === 'p_press_goal_drought') return goalDroughtPlausible;
     if (id === 'p_press_red_card') return !!context?.playerRedCard;
     if (id === 'p_press_classic_win') return !!context?.isDerby && context?.matchResult === 'win';
+    // Diálogos de resenha com contexto: só no momento certo.
+    const resenha = DILEMMAS_DATABASE.find((d) => d.id === id);
+    if (id.startsWith('r_') && resenha) {
+      if (resenha.triggerMoment === 'post_match') return !!context?.matchResult;
+      if (resenha.triggerMoment === 'pre_derby') return !!context?.isDerby;
+      if (resenha.triggerMoment === 'slump') return context?.matchResult === 'loss' || (context?.consecutiveLosses ?? 0) >= 2 || goalDroughtPlausible;
+    }
     return true;
   };
   let available = DILEMMAS_DATABASE.filter((d) => {
@@ -194,8 +202,8 @@ export function applyDilemmaResolution(
       week: currentWeek,
       seasonYear,
       category: 'drama',
-      headline: consequences.newsHeadline,
-      body: consequences.newsBody || 'O clima ferveu após a entrevista exclusiva repercutir em rede nacional.',
+      headline: filterProfanity(consequences.newsHeadline, normalizeLanguageMode(state.languageMode), { minorInScene: (state.playerProfile?.age ?? 99) < 18 }),
+      body: filterProfanity(consequences.newsBody || 'O clima ferveu após a entrevista exclusiva repercutir em rede nacional.', normalizeLanguageMode(state.languageMode), { minorInScene: (state.playerProfile?.age ?? 99) < 18 }),
       portalName: 'GE Globo Esporte',
       authorName: dilemma.speaker,
       likesCount: Math.floor(Math.random() * 4000) + 1200,

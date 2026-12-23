@@ -357,7 +357,7 @@ export interface BallItem {
 }
 
 export type DilemmaCategory = 'press' | 'locker' | 'personal' | 'sponsor' | 'board';
-export type DilemmaTone = 'humble' | 'cocky' | 'aggressive' | 'rational' | 'calm' | 'firm';
+export type DilemmaTone = 'humble' | 'cocky' | 'aggressive' | 'rational' | 'calm' | 'firm' | 'professional';
 
 export interface DilemmaConsequence {
   // Modo Jogador
@@ -1139,6 +1139,8 @@ export interface GameState {
   soundMuted?: boolean;
   /** Qualidade gráfica dos lances (Onda A). Save antigo sem o campo = 'auto'. */
   graphicsQuality?: 'auto' | 'basico' | 'equilibrado' | 'alto' | 'ultra';
+  /** Linguagem dos diálogos/resenha. Save antigo sem o campo = 'completa'. */
+  languageMode?: 'completa' | 'sem-palavrao';
   /** Como jogar a partida: inteira lance a lance, só momentos decisivos ou simular. */
   matchPlayPreference?: 'full' | 'moments' | 'simulate';
   freeProTrialUsed?: boolean;
