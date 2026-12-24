@@ -74,6 +74,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const [haptics, setHaptics] = useState(true);
   const [showTutorial, setShowTutorial] = useState(() => typeof window === 'undefined' || !window.localStorage.getItem('bnr_freestyle_tutorial_seen'));
   const [showBook, setShowBook] = useState(false);
+  const [finishedDismissedFor, setFinishedDismissedFor] = useState('');
   const [showCelebrations, setShowCelebrations] = useState(false);
   const [panel, setPanel] = useState<'none' | 'torneio' | 'personalizar' | 'vida' | 'jornada' | 'casa'>('none');
   const [tournamentRound, setTournamentRound] = useState(0);
@@ -124,6 +125,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
     const pack = chibiPackForQuality(q.id);
     if (pack) ensureChibiAssets(pack, chibiFacingForFreestyle(mode));
   }, [qualitySetting, visualStyle, mode]);
+  const showFinished = finishedDismissedFor !== `${mode}-${run}`;
   const paused = showTutorial || panel !== 'none' || showBook || showCelebrations;
   const pausedRef = useRef(paused);
   useEffect(() => { pausedRef.current = paused; }, [paused]);
@@ -500,48 +502,53 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
   const unlocked = unlockedTricks(shells);
 
   return (
-    <div className="space-y-3">
+    <div className="relative flex flex-col gap-2.5 lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:gap-4 lg:h-full">
+      {/* Coluna de escolhas (desktop) — no celular vira fluxo reordenado via order */}
+      <div className="contents lg:flex lg:flex-col lg:gap-2.5 lg:min-h-0">
       <button
         type="button"
         onClick={() => { const id = dailyObjective.mode as FreestyleMode; setMode(id); reset(id, run); }}
-        className="w-full min-h-[44px] rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-left text-xs font-bold cursor-pointer"
+        className="order-1 lg:order-none w-full min-h-[44px] lg:min-h-[40px] rounded-2xl border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-left text-[11px] leading-snug font-bold cursor-pointer"
       >
         {dailyDone
           ? '✅ Objetivo do dia cumprido — volta amanhã pra outro'
           : `🎯 Objetivo do dia: ${dailyObjective.targetScore.toLocaleString('pt-BR')} pts no ${dailyObjective.modeLabel} · garante ${dailyObjective.rewardShells} conchas na sessão (toca pra ir)`}
       </button>
-      <button type="button" onClick={() => { setMode('circuito'); reset('circuito', run); setHud((h)=>({...h,time:shortLevel(seed).seconds,message:shortLevel(seed).label+' — sessão rápida, bate a meta!'})); }} className="w-full min-h-[44px] rounded-2xl border border-sky-500/40 bg-sky-500/10 px-3 py-2 text-left text-xs font-bold cursor-pointer">⏱️ {shortLevel(seed).label} (toca pra jogar)</button>
-      <div className="flex flex-wrap gap-1.5" aria-label="Modos freestyle">
+      <button type="button" onClick={() => { setMode('circuito'); reset('circuito', run); setHud((h)=>({...h,time:shortLevel(seed).seconds,message:shortLevel(seed).label+' — sessão rápida, bate a meta!'})); }} className="order-2 lg:order-none w-full min-h-[44px] lg:min-h-[40px] rounded-2xl border border-sky-500/40 bg-sky-500/10 px-3 py-1.5 text-left text-[11px] leading-snug font-bold cursor-pointer">⏱️ {shortLevel(seed).label} (toca pra jogar)</button>
+      <div className="order-3 lg:order-none grid grid-cols-4 lg:flex lg:flex-wrap gap-1.5" aria-label="Modos freestyle">
         {([['circuito', '🏖️ Circuito'], ['embaixadinha', '⚽ Embaixadinha'], ['batalha', '🥊 Batalha CPU'], ['x1', '⚔️ X1'], ['x2', '👥 X2'], ['rua', '🏙️ Rua 4x4 Style'], ['torneio', '🏆 Campeonato'], ['altinha', '🏖️ Altinha'], ['panna', '😱 Panna 1x1'], ['equilibrio', '⚖️ Equilíbrio']] as [FreestyleMode, string][]).map(([id, label]) => (
           <button key={id} type="button" onClick={() => { setMode(id); reset(id, run); }}
-            className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
+            className={`px-1 py-2 min-h-[44px] lg:min-h-[36px] lg:px-2 lg:py-1.5 rounded-xl text-[10px] sm:text-[11px] leading-tight font-bold cursor-pointer ${mode === id ? 'bg-amber-400 text-zinc-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
       </div>
-      <div className="flex flex-wrap gap-1.5" aria-label="Painéis e ajustes do freestyle">
+      <div className="order-10 lg:order-none grid grid-cols-2 lg:flex lg:flex-wrap gap-1.5" aria-label="Painéis e ajustes do freestyle">
         {([['torneio', `🏆 Torneio${tournamentTitles ? ` (${tournamentTitles} título${tournamentTitles > 1 ? 's' : ''})` : ''}`], ['personalizar', '🎨 Personalizar'], ['vida', '🏠 Vida do jogador'], ['jornada', '🌱 Jornada'], ['casa', '🏡 Casa dos sonhos']] as const).map(([id, label]) => (
           <button key={id} type="button" onClick={() => setPanel((v) => v === id ? 'none' : id)}
-            className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${panel === id ? 'bg-emerald-500 text-emerald-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
+            className={`px-2 py-2 min-h-[44px] lg:min-h-[36px] lg:py-1.5 rounded-xl text-[11px] leading-tight font-bold cursor-pointer ${panel === id ? 'bg-emerald-500 text-emerald-950' : 'bg-secondary text-muted-foreground'}`}>{label}</button>
         ))}
-        <button type="button" onClick={() => setShowBook((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-pointer">
+        <button type="button" onClick={() => setShowBook((v) => !v)} className="px-2 py-2 min-h-[44px] lg:min-h-[36px] lg:py-1.5 rounded-xl text-[11px] leading-tight font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 cursor-pointer">
           📖 Livro de Dribles ({unlocked.length}/{FREESTYLE_TRICKS.length})
         </button>
-        <button type="button" onClick={() => setShowCelebrations((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 cursor-pointer">
+        <button type="button" onClick={() => setShowCelebrations((v) => !v)} className="px-2 py-2 min-h-[44px] lg:min-h-[36px] lg:py-1.5 rounded-xl text-[11px] leading-tight font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 cursor-pointer">
           🎉 Comemoração: {celebrationById(celebrationId, shells).icon} {celebrationById(celebrationId, shells).name}
         </button>
         <select aria-label="Cenário" value={scenarioId} onChange={(e) => setScenarioId(e.target.value as ScenarioId)}
-          className="bg-emerald-500/15 text-emerald-200 border border-emerald-500/30 rounded-xl px-2 py-2.5 min-h-[44px] text-[11px] font-bold">
+          className="bg-emerald-500/15 text-emerald-200 border border-emerald-500/30 rounded-xl px-2 py-2 min-h-[44px] lg:min-h-[36px] lg:py-1.5 text-[11px] font-bold w-full lg:w-auto">
           {SCENARIOS.map((c) => <option key={c.id} value={c.id}>{c.icon} {c.name}</option>)}
         </select>
-        <button type="button" onClick={() => setPercussion((v) => !v)} className="px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold bg-secondary cursor-pointer">{percussion ? '🥁 Percussão ON' : '🥁 Percussão'}</button>
-        <button type="button" aria-label="Estilo do personagem: chibi 3D, cartoon, v3 limpo ou boneco 3D Ultra" onClick={() => { const next = visualStyle === 'chibi' ? 'cartoon' : visualStyle === 'cartoon' ? 'v3' : visualStyle === 'v3' ? '3d' : 'chibi'; setVisualStyle(next); try { window.localStorage.setItem('bnr_visual_style', next); } catch { /* segue */ } }} className={`px-3 py-2.5 min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${visualStyle !== 'v3' ? 'bg-amber-400 text-zinc-950' : 'bg-secondary'}`}>{visualStyle === 'chibi' ? '🧒 Chibi 3D ON' : visualStyle === 'cartoon' ? '🎨 Cartoon ON' : visualStyle === '3d' ? '🧊 Boneco 3D ON' : '🎨 Estilo: v3 limpo'}</button>
+        <button type="button" onClick={() => setPercussion((v) => !v)} className="px-2 py-2 min-h-[44px] lg:min-h-[36px] lg:py-1.5 rounded-xl text-[11px] leading-tight font-bold bg-secondary cursor-pointer">{percussion ? '🥁 Percussão ON' : '🥁 Percussão'}</button>
+        <button type="button" aria-label="Estilo do personagem: chibi 3D, cartoon, v3 limpo ou boneco 3D Ultra" onClick={() => { const next = visualStyle === 'chibi' ? 'cartoon' : visualStyle === 'cartoon' ? 'v3' : visualStyle === 'v3' ? '3d' : 'chibi'; setVisualStyle(next); try { window.localStorage.setItem('bnr_visual_style', next); } catch { /* segue */ } }} className={`px-2 py-2 min-h-[44px] lg:min-h-[36px] lg:py-1.5 rounded-xl text-[11px] leading-tight font-bold cursor-pointer ${visualStyle !== 'v3' ? 'bg-amber-400 text-zinc-950' : 'bg-secondary'}`}>{visualStyle === 'chibi' ? '🧒 Chibi 3D ON' : visualStyle === 'cartoon' ? '🎨 Cartoon ON' : visualStyle === '3d' ? '🧊 Boneco 3D ON' : '🎨 Estilo: v3 limpo'}</button>
         <a href="/altinha-3d" className="px-3 py-2.5 min-h-[44px] flex items-center rounded-xl text-[11px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">⚽ Altinha 3D</a>
         <select aria-label="Qualidade gráfica" value={qualitySetting} onChange={(e) => setGraphicsQuality(e.target.value as typeof qualitySetting)}
-          className="ml-auto bg-secondary rounded-xl px-2 py-2.5 min-h-[44px] text-[11px] font-bold">
+          className="lg:ml-auto bg-secondary rounded-xl px-2 py-2 min-h-[44px] lg:min-h-[36px] lg:py-1.5 text-[11px] font-bold w-full lg:w-auto">
           {QUALITY_OPTIONS.map((q) => <option key={q.id} value={q.id}>{q.label}</option>)}
         </select>
       </div>
+      </div>
 
-      <div className="flex flex-wrap gap-1.5 text-xs font-bold">
+      {/* Coluna do jogo: HUD, tutorial, pista e truques */}
+      <div className="contents lg:flex lg:flex-col lg:gap-2 lg:min-w-0">
+      <div className="order-4 lg:order-none flex flex-wrap gap-1.5 text-[11px] font-bold">
         <span className="bnr-chip">🏆 {playerName}: {hud.score} pts</span>
         <span className="bnr-chip">🔥 Sequência {hud.chain} (x{chainMultiplier(hud.chain).toFixed(2).replace('.', ',')})</span>
         <span className="bnr-chip">⏱️ {Math.ceil(hud.time)}s</span>
@@ -550,14 +557,14 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         {(mode === 'x1' || mode === 'x2' || mode === 'panna') && <span>⚽ Você {hud.goals} x {hud.cpuGoals} CPU (primeiro a 3)</span>}
         {mode === 'rua' && <span>🏙️ Rua 4x4: você {hud.goals} x {hud.cpuGoals} CPU • 90s</span>}
         {mode === 'equilibrio' && <span>⚖️ {gearForShells(shells).icon} {gearForShells(shells).name} • ponto verde = combo • pose x2,4</span>}
-        <span>{scenarioById(scenarioId).icon} {scenarioById(scenarioId).description}</span>
+        <span className="hidden sm:inline">{scenarioById(scenarioId).icon} {scenarioById(scenarioId).description}</span>
         {bestScore > 0 && <span>Recorde: {bestScore}</span>}
       </div>
-      <div className="h-2 rounded-full bg-secondary overflow-hidden" aria-label="Progresso da pista">
+      <div className="order-5 lg:order-none h-1.5 rounded-full bg-secondary overflow-hidden" aria-label="Progresso da pista">
         <div className="h-full bg-amber-400 transition-all" style={{ width: `${Math.round(hud.progress * 100)}%` }} />
       </div>
       {mode === 'rua' && (
-        <div className="space-y-1">
+        <div className="order-5 lg:order-none space-y-1">
           <div className="flex items-center gap-2 text-[11px] font-black">
             <span>{hud.special ? '⚡ MOMENTO ESPECIAL!' : '🔥 Barra de Estilo'}</span>
             <span>{Math.round(hud.styleMeter)}%</span>
@@ -576,26 +583,26 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         </div>
       )}
       {(mode === 'x1' || mode === 'x2' || mode === 'panna') && (
-        <div className="space-y-1">
+        <div className="order-5 lg:order-none space-y-1">
           <div className="flex items-center gap-2 text-[11px] font-black"><span>{hud.special ? '⚡ GAMEBREAKER PRONTO!' : '🔥 Hype'}</span><span>{Math.round(hud.styleMeter)}%</span></div>
           <div className="h-3 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-valuenow={Math.round(hud.styleMeter)} aria-valuemin={0} aria-valuemax={100} aria-label="Barra de hype">
             <div className={`h-full transition-all ${hud.special ? 'bg-amber-300' : 'bg-gradient-to-r from-fuchsia-500 to-amber-400'}`} style={{ width: `${hud.styleMeter}%` }} />
           </div>
         </div>
       )}
-      <p className="text-xs font-semibold text-amber-300 min-h-4" aria-live="polite">{hud.message}</p>
+      <p className="order-5 lg:order-none text-[11px] font-semibold text-amber-300 min-h-4 leading-tight" aria-live="polite">{hud.message}</p>
       {showTutorial && (
-        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-[11px] space-y-1.5">
-          <p className="font-black">🎓 Tutorial rápido (10s)</p>
-          <p>⏸️ O tempo só corre depois do tutorial. ◀ MOVE conduz • ✨ SKILL desliza truque • varia o truque pra subir combo • na Rua, enche a barra e aperta ESPECIAL • Altinha: toca no ritmo sem deixar cair. Equilíbrio: microajuste curto no MOVE, pose no SKILL ↑.</p>
+        <div className="order-6 lg:order-none flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-2.5 text-[11px] leading-snug">
+          <p className="font-black mr-auto">🎓 Tutorial rápido (10s)</p>
+          <p className="hidden sm:block w-full order-3">⏸️ O tempo só corre depois do tutorial. ◀ MOVE conduz • ✨ SKILL desliza truque • varia o truque pra subir combo • na Rua, enche a barra e aperta ESPECIAL • Altinha: toca no ritmo sem deixar cair. Equilíbrio: microajuste curto no MOVE, pose no SKILL ↑.</p>
           <div className="flex gap-1.5">
-            <button type="button" onClick={() => { setShowTutorial(false); try { window.localStorage.setItem('bnr_freestyle_tutorial_seen', '1'); } catch { /* segue */ } }} className="px-3 py-2.5 min-h-[44px] rounded-xl bg-emerald-500 text-emerald-950 font-black cursor-pointer">Entendi, bora jogar</button>
+            <button type="button" onClick={() => { setShowTutorial(false); try { window.localStorage.setItem('bnr_freestyle_tutorial_seen', '1'); } catch { /* segue */ } }} className="px-3 py-2 min-h-[44px] lg:min-h-[36px] rounded-xl bg-emerald-500 text-emerald-950 font-black cursor-pointer">Entendi, bora jogar</button>
             <button type="button" onClick={() => setHaptics((v) => !v)} className="px-3 py-2 rounded-xl bg-secondary font-black cursor-pointer">{haptics ? '📳 Vibração ON' : '📴 Vibração OFF'}</button>
           </div>
         </div>
       )}
 
-      <div className="relative select-none">
+      <div className="order-7 lg:order-none relative select-none mx-auto w-full max-w-[min(560px,calc((100dvh-390px)*1.4))]">
         <canvas ref={canvasRef} width={560} height={400} role="img" style={{ aspectRatio: '560/400' }} className="w-full h-auto rounded-3xl border border-amber-400/40 shadow-[0_18px_50px_rgba(0,0,0,.35)] touch-none" aria-label="Pista freestyle com cones e bonecos" />
         {/* MOVE: joystick esquerdo */}
         <div
@@ -624,18 +631,24 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         >✨ SKILL</div>
       </div>
 
-      <div className="grid grid-cols-4 gap-1.5" aria-label="Truques por botão (alternativa ao gesto)">
+      <div className="order-8 lg:order-none sticky bottom-0 z-10 lg:static grid grid-cols-4 gap-1.5 bg-card/95 lg:bg-transparent backdrop-blur py-1.5 lg:py-0" aria-label="Truques por botão (alternativa ao gesto)">
         {((mode === 'equilibrio'
           ? [['left', '◀ Inclinar'], ['up', '▲ Pose 🔥'], ['down', '▼ Pose 🔥'], ['right', '▶ Inclinar']]
           : mode === 'altinha'
           ? [['left', '◀ Peito'], ['up', '▲ Pé'], ['down', '▼ Cabeça/Calcanhar'], ['right', '▶ Coxa']]
           : [['left', '◀ Pedalada'], ['up', '▲ Chapéu'], ['down', mode === 'x2' ? '▼ Tabela c/ parceiro' : '▼ Lambreta'], ['right', '▶ Corte']]) as [SkillDirection, string][]).map(([dir, label]) => (
-          <button key={dir} type="button" onClick={() => doSkill(dir, true)} className="min-h-12 py-2.5 px-1 rounded-2xl bg-secondary text-xs font-bold cursor-pointer active:bg-amber-400 active:text-zinc-950">{label}</button>
+          <button key={dir} type="button" onClick={() => doSkill(dir, true)} className="min-h-12 lg:min-h-10 py-2 px-1 rounded-2xl bg-secondary text-xs font-bold cursor-pointer active:bg-amber-400 active:text-zinc-950">{label}</button>
         ))}
       </div>
-      <p className="text-[10px] text-muted-foreground">Esquerda conduz, direita faz o truque. Variar o truque sobe a Sequência da Resenha; repetir esfria. Teclado: setas movem, A/W/S/D fazem truque.</p>
+      <p className="order-9 lg:order-none hidden sm:block text-[10px] leading-tight text-muted-foreground">Esquerda conduz, direita faz o truque. Variar o truque sobe a Sequência da Resenha; repetir esfria. Teclado: setas movem, A/W/S/D fazem truque.</p>
 
-      {hud.finished && (
+      {(panel !== 'none' || showBook || showCelebrations || (hud.finished && showFinished)) && (
+      <div className="absolute inset-0 lg:inset-y-0 lg:left-0 lg:right-auto lg:w-[450px] z-30 overflow-y-auto rounded-2xl border border-emerald-500/40 bg-card p-3 shadow-2xl space-y-3">
+        <div className="sticky -top-3 z-10 -mx-3 -mt-3 px-3 py-2 bg-card/95 backdrop-blur flex items-center justify-between border-b border-border">
+          <span className="text-[11px] font-black uppercase tracking-wide text-emerald-300">Freestyle</span>
+          <button type="button" onClick={() => { setPanel('none'); setShowBook(false); setShowCelebrations(false); if (hud.finished) setFinishedDismissedFor(`${mode}-${run}`); }} className="min-h-[40px] px-3 rounded-xl bg-secondary text-[11px] font-black cursor-pointer">✕ Fechar</button>
+        </div>
+      {hud.finished && showFinished && (
         <div className="rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 space-y-2">
           <p className="text-sm font-black">Fim: {hud.score} pts • +{hud.shells} concha(s) 🐚</p>
           {mode === 'torneio' && <p className="text-xs font-bold">{tournamentMsg}</p>}
@@ -894,7 +907,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       )}
 
       {showBook && (
-        <div className="rounded-2xl border border-cyan-500/30 p-3 space-y-2 max-h-80 overflow-y-auto">
+        <div className="rounded-2xl border border-cyan-500/30 p-3 space-y-2">
           <p className="text-xs font-black">📖 Livro de Dribles — desbloqueia com conchas jogando 🐚</p>
           <p className="text-[11px] font-bold">Categorias: {TRICK_CATEGORIES.map((c) => `${c.icon} ${c.name} (${c.examples})`).join(' • ')}</p>
           <p className="text-[11px]">Formatos: {BATTLE_FORMATS.map((b) => b.name).join(' • ')} • Cenários: {FREESTYLE_SCENES.join(', ')} • Flow: câmera lenta x{FLOW_SPECIAL.slowMotion} + pontos x{FLOW_SPECIAL.pointsMultiplier} por {FLOW_SPECIAL.seconds}s</p>
@@ -919,7 +932,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       )}
 
       {showCelebrations && (
-        <div className="rounded-2xl border border-pink-500/30 p-3 space-y-1.5 max-h-80 overflow-y-auto">
+        <div className="rounded-2xl border border-pink-500/30 p-3 space-y-1.5">
           <p className="text-xs font-black">🎉 Comemorações de gol — escolha a sua, desbloqueia com conchas 🐚</p>
           {CELEBRATIONS.map((c) => {
             const open = shells >= c.unlockShells;
@@ -940,7 +953,10 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
         </div>
       )}
 
-      <button type="button" onClick={onClose} className="text-[11px] font-bold text-muted-foreground cursor-pointer">Fechar freestyle</button>
+      </div>
+      )}
+      <button type="button" onClick={onClose} className="order-12 lg:hidden min-h-[44px] self-start text-[11px] font-bold text-muted-foreground cursor-pointer">Fechar freestyle</button>
+      </div>
     </div>
   );
 }

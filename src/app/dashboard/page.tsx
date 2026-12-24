@@ -3308,17 +3308,21 @@ export default function DashboardPage() {
       {/* MODAL 5: MINIGAMES LIVRES DE TREINO (NSS) */}
       {/* ============================================================ */}
       {isTrainingModalOpen && (
-        <div className="fixed inset-0 z-50 flex overflow-y-auto p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-          <div className="m-auto bg-card border border-emerald-500/40 rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative space-y-4">
-            <div className="flex flex-col gap-3 border-b border-border pb-3">
+        <div className={`fixed inset-0 z-50 flex p-2 sm:p-3 bg-black/85 backdrop-blur-md animate-in fade-in duration-200 ${trainingType === 'freestyle' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+          <div className={trainingType === 'freestyle'
+            ? 'm-auto bg-card border border-emerald-500/40 rounded-3xl w-full max-w-7xl h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-1.5rem)] lg:h-auto lg:max-h-[calc(100dvh-1.5rem)] overflow-hidden p-3 sm:p-4 shadow-2xl relative flex flex-col lg:grid lg:grid-cols-[270px_minmax(0,1fr)] lg:gap-4'
+            : 'm-auto bg-card border border-emerald-500/40 rounded-3xl max-w-2xl w-full max-h-[92dvh] overflow-y-auto p-4 sm:p-6 shadow-2xl relative space-y-4'}>
+            <div className={trainingType === 'freestyle'
+              ? 'flex flex-col gap-2 border-b border-border pb-2 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-4 lg:min-h-0 shrink-0'
+              : 'flex flex-col gap-3 border-b border-border pb-3'}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl">⚽</span>
+                  <span className="text-xl lg:hidden">⚽</span>
                   <div>
                     <h3 className="font-display text-base sm:text-lg font-black text-foreground">
                       {isFirstPlay ? 'Teu primeiro lance 🎯' : 'Centro de Treinamento • Todos os Minigames'}
                     </h3>
-                    <span className="text-[10px] text-muted-foreground uppercase font-bold">
+                    <span className="hidden sm:block text-[10px] text-muted-foreground uppercase font-bold leading-snug">
                       {isFirstPlay ? 'Arraste pra mirar, solte pra executar. Depois disso a carreira é tua.' : `Pratique os ${TRAINING_TABS.length} fundamentos (inclui freestyle na praia): até 3 ganhos de atributo por semana (treino não conta gol/assistência de carreira)`}
                     </span>
                   </div>
@@ -3338,13 +3342,15 @@ export default function DashboardPage() {
               </p>
             )}
             {!isFirstPlay && (
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className={trainingType === 'freestyle'
+              ? 'flex items-center gap-1.5 overflow-x-auto pb-1 lg:gap-1 lg:flex-col lg:items-stretch lg:overflow-x-hidden lg:overflow-y-auto lg:min-h-0 lg:pb-0'
+              : 'flex flex-wrap items-center gap-1.5'}>
                 {TRAINING_TABS.map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setTrainingType(tab.id as typeof trainingType)}
-                    className={`px-2.5 py-1.5 rounded-xl text-[11px] font-bold transition-all cursor-pointer ${
+                    className={`shrink-0 lg:shrink min-h-[40px] lg:min-h-[27px] px-2.5 py-1.5 lg:py-1 rounded-xl text-[11px] font-bold lg:text-left transition-all cursor-pointer ${
                       trainingType === tab.id
                         ? 'bg-emerald-500 text-zinc-950 font-black shadow-sm'
                         : 'bg-secondary text-muted-foreground hover:text-foreground'
@@ -3356,14 +3362,14 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={() => setIsTacticalBoardOpen(true)}
-                  className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 transition-all cursor-pointer"
+                  className="shrink-0 lg:shrink min-h-[40px] lg:min-h-[27px] px-2.5 py-1.5 lg:py-1 rounded-xl text-[11px] font-bold lg:text-left bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 hover:bg-cyan-500/25 transition-all cursor-pointer"
                 >
                   📋 Prancheta
                 </button>
                 <button
                   type="button"
                   onClick={() => setIsManagerSpeechOpen(true)}
-                  className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-all cursor-pointer"
+                  className="shrink-0 lg:shrink min-h-[40px] lg:min-h-[27px] px-2.5 py-1.5 lg:py-1 rounded-xl text-[11px] font-bold lg:text-left bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-all cursor-pointer"
                 >
                   🎙️ Preleção
                 </button>
@@ -3408,6 +3414,7 @@ export default function DashboardPage() {
                 onClose={() => closeTraining()}
               />
             ) : trainingType === 'freestyle' ? (
+              <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-visible -mr-1 pr-1 lg:mr-0 lg:pr-0">
               <FreestyleMinigame
                 seed={`freestyle-${seasonYear}-${currentWeek}`}
                 attributes={{ ...(playerProfile?.attributes ?? {}), overall: playerProfile?.overall }}
@@ -3431,6 +3438,7 @@ export default function DashboardPage() {
                 }}
                 onClose={() => closeTraining()}
               />
+              </div>
             ) : trainingType === 'penalty' ? (
               <NSSPenaltyMinigame
                 mode="training"
