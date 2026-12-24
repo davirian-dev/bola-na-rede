@@ -5,6 +5,7 @@ import './globals.css';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { PWARegistration } from '@/components/layout/PWARegistration';
 import { LgpdBanner } from '@/components/layout/LgpdBanner';
+import { NatalBanner } from '@/components/layout/NatalBanner';
 import { PresenceHeartbeat } from '@/components/layout/PresenceHeartbeat';
 import { PersistFailureBanner } from '@/components/layout/PersistFailureBanner';
 import { IncognitoWarning } from '@/components/layout/IncognitoWarning';
@@ -121,6 +122,7 @@ export default function RootLayout({
         className={`${inter.variable} ${anton.variable} font-sans antialiased bg-background text-foreground min-h-screen overflow-x-hidden selection:bg-emerald-500 selection:text-white`}
       >
         <div className="profitize-aurora" aria-hidden="true" />
+        <NatalBanner />
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
@@ -137,8 +139,6 @@ export default function RootLayout({
         {/* Clone beacon (alarme anti-clone): tag simples com defer — não bloqueia
             render, executa após o parse e fica literal no HTML servido. */}
 
-        {/* natal-2026: faixa reversivel 24-25/12 America/Sao_Paulo; remover em 26/12 */}
-        <script dangerouslySetInnerHTML={{ __html: "(function(){try{var p=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());if(p!=='2026-12-24'&&p!=='2026-12-25')return;if(document.getElementById('natal-2026-banner'))return;var b=document.createElement('div');b.id='natal-2026-banner';b.setAttribute('role','note');b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:2147483000;background:#07130c;color:#eafff1;border-bottom:2px solid #22c55e;padding:10px 48px 10px 14px;text-align:center;white-space:pre-line;font:600 14px/1.45 system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.35)';b.textContent=\"🎄 Feliz Natal! Boas festas — que venha uma temporada de golaços. ⚽\";var x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Fechar faixa de Natal');x.textContent='\\u00d7';x.style.cssText='position:absolute;top:50%;right:6px;transform:translateY(-50%);width:40px;height:40px;border:0;background:transparent;color:inherit;font-size:24px;line-height:1;cursor:pointer';var old=document.body.style.paddingTop,oldPx=parseFloat(old)||0;function fit(){document.body.style.paddingTop=(oldPx+b.offsetHeight)+'px';}x.onclick=function(){b.remove();document.body.style.paddingTop=old;removeEventListener('resize',fit);};b.appendChild(x);document.body.appendChild(b);fit();addEventListener('resize',fit);}catch(e){}})();" }} />
         <script src="/clone-beacon.js" defer />
       </body>
     </html>

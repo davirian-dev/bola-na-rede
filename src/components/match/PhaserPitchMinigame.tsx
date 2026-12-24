@@ -54,6 +54,14 @@ export default function PhaserPitchMinigame({
   const actionModeRef = useRef<PitchActionMode>('shoot');
   const triggerQuickPassRef = useRef<(() => void) | null>(null);
   const triggerQuickShotRef = useRef<((side: -1 | 0 | 1) => void) | null>(null);
+  // Bug S23+ (24/12): os botões de direção aparecem antes da cena Phaser
+  // existir (import dinâmico + create). Toque nesse intervalo caía no
+  // optional chaining e sumia — no Treino Livre (primeiro toque) parecia
+  // morto; no Desafio, já com a cena pronta, funcionava. Agora o toque
+  // entra numa fila e dispara assim que a cena liga os handlers.
+  const pendingQuickShotRef = useRef<-1 | 0 | 1 | null>(null);
+  const pendingQuickPassRef = useRef(false);
+  const [sceneReady, setSceneReady] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const resetMatchStatsRef = useRef<(() => void) | null>(null);
 
@@ -91,7 +99,41 @@ export default function PhaserPitchMinigame({
     onOffsideRef.current = onOffside;
   }, [onGoal, onMiss, onOffside]);
 
+  const handleQuickShot = (side: -1 | 0 | 1) => {
+    if (triggerQuickShotRef.current) {
+      triggerQuickShotRef.current(side);
+      return;
+    }
+    pendingQuickShotRef.current = side;
+    setStatusBanner('⏳ Carregando o campo… teu chute sai assim que ele entrar!');
+  };
+
+  const handleQuickPass = () => {
+    if (triggerQuickPassRef.current) {
+      triggerQuickPassRef.current();
+      return;
+    }
+    pendingQuickPassRef.current = true;
+    setStatusBanner('⏳ Carregando o campo… teu passe sai assim que ele entrar!');
+  };
+
+  const handleReset = () => {
+    pendingQuickShotRef.current = null;
+    pendingQuickPassRef.current = false;
+    if (resetMatchStatsRef.current) {
+      resetMatchStatsRef.current();
+      return;
+    }
+    // Cena ainda não nasceu: zera o que é React; a cena nova já nasce limpa.
+    attemptsRef.current = 0;
+    setChallengeDone(false);
+    setStats({ goals: 0, assists: 0, offsides: 0, attempts: 0, streak: 0, bestStreak: 0 });
+  };
+
   const setModeSafe = (next: PitchActionMode) => {
+    // Trocar de modo cancela toque enfileirado do modo anterior.
+    pendingQuickShotRef.current = null;
+    pendingQuickPassRef.current = false;
     actionModeRef.current = next;
     setActionMode(next);
     sound.playUiClick();
@@ -557,6 +599,17 @@ export default function PhaserPitchMinigame({
             this.resetRound();
           };
 
+          // Cena pronta: dispara toque que chegou antes dela existir.
+          setSceneReady(true);
+          if (pendingQuickShotRef.current !== null) {
+            const side = pendingQuickShotRef.current;
+            pendingQuickShotRef.current = null;
+            triggerQuickShotRef.current?.(side);
+          } else if (pendingQuickPassRef.current) {
+            pendingQuickPassRef.current = false;
+            triggerQuickPassRef.current?.();
+          }
+
           // Input Touch/Mouse
           this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
             if (this.shotActive || this.passInFlight) return;
@@ -924,6 +977,10 @@ export default function PhaserPitchMinigame({
 
     return () => {
       isMounted = false;
+      triggerQuickShotRef.current = null;
+      triggerQuickPassRef.current = null;
+      resetMatchStatsRef.current = null;
+      setSceneReady(false);
       game?.destroy(true);
     };
   }, [mode, balance.difficultyScore]);
@@ -980,7 +1037,7 @@ export default function PhaserPitchMinigame({
               type="button"
               onClick={() => {
                 setChallengeMode('free');
-                resetMatchStatsRef.current?.();
+                handleReset();
               }}
               className={`px-2 py-1 rounded-lg transition cursor-pointer ${
                 challengeMode === 'free' ? 'bg-emerald-500 text-zinc-950' : 'text-zinc-400 hover:text-white'
@@ -992,7 +1049,7 @@ export default function PhaserPitchMinigame({
               type="button"
               onClick={() => {
                 setChallengeMode('challenge5');
-                resetMatchStatsRef.current?.();
+                handleReset();
               }}
               className={`px-2 py-1 rounded-lg transition cursor-pointer ${
                 challengeMode === 'challenge5' ? 'bg-amber-400 text-zinc-950' : 'text-zinc-400 hover:text-white'
@@ -1035,7 +1092,7 @@ export default function PhaserPitchMinigame({
       {actionMode === 'pass' && !hasAssistedThisPlay && status !== 'passing' && (
         <button
           type="button"
-          onClick={() => triggerQuickPassRef.current?.()}
+          onClick={handleQuickPass}
           className={`w-full rounded-xl py-1.5 text-xs font-black transition cursor-pointer flex items-center justify-center gap-1.5 ${
             isTeammateOffside
               ? 'bg-rose-500/20 border border-rose-500/50 text-rose-300'
@@ -1061,10 +1118,10 @@ export default function PhaserPitchMinigame({
           : '🎯 Chute: encoste na bola, arraste pra baixo (estilingue) mirando o canto e solte. Sem arrastar, usa os botões de direção:'}
       </p>
       {actionMode === 'shoot' && status !== 'shot' && (
-        <div className="grid w-full grid-cols-3 gap-2" role="group" aria-label="Chutar por direção">
-          <button type="button" onClick={() => triggerQuickShotRef.current?.(-1)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">◀ Canto esq.</button>
-          <button type="button" onClick={() => triggerQuickShotRef.current?.(0)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">Centro</button>
-          <button type="button" onClick={() => triggerQuickShotRef.current?.(1)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">Canto dir. ▶</button>
+        <div className={`grid w-full grid-cols-3 gap-2 ${sceneReady ? '' : 'opacity-70'}`} role="group" aria-label="Chutar por direção">
+          <button type="button" onClick={() => handleQuickShot(-1)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">◀ Canto esq.</button>
+          <button type="button" onClick={() => handleQuickShot(0)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">Centro</button>
+          <button type="button" onClick={() => handleQuickShot(1)} className="min-h-[44px] rounded-xl bg-emerald-500/15 border border-emerald-500/50 text-emerald-200 text-xs font-black cursor-pointer">Canto dir. ▶</button>
         </div>
       )}
 
@@ -1083,7 +1140,7 @@ export default function PhaserPitchMinigame({
             </p>
             <button
               type="button"
-              onClick={() => resetMatchStatsRef.current?.()}
+              onClick={handleReset}
               className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs cursor-pointer shadow-lg"
             >
               Jogar Novo Desafio
@@ -1098,7 +1155,7 @@ export default function PhaserPitchMinigame({
         {mode !== 'match_clutch' && (
           <button
             type="button"
-            onClick={() => resetMatchStatsRef.current?.()}
+            onClick={handleReset}
             className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-zinc-900 px-2 py-1 text-zinc-300 hover:bg-zinc-800 hover:text-white cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" /> Zerar
