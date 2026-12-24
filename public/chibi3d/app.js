@@ -616,14 +616,23 @@
     });
     applyScene();
   }
+  var FREESTYLE_SCENES = {
+    "embaixadinha": "FreestyleEmbaixadinha",
+    "volta-ao-mundo": "FreestyleVoltaAoMundo",
+    "arco-iris": "FreestyleArcoIris",
+    "giro-pe": "FreestyleGiroPe",
+    "sole-stall": "FreestyleSoleStall",
+    "bola-cabeca": "FreestyleComemoracaoCabeca"
+  };
   function applyScene() {
-    var envKey = state.scene === "chute" ? "campo" : state.scene;
+    var isField = state.scene === "campo" || state.scene === "chute" || state.scene === "comemoracao" || !!FREESTYLE_SCENES[state.scene];
+    var envKey = isField ? "campo" : state.scene;
     Object.keys(envs).forEach(function (k) { envs[k].visible = k === envKey; });
     var suit = state.scene === "terno";
-    scene.background.set((state.scene === "campo" || state.scene === "chute") ? "#7ec8e3" :
+    scene.background.set(isField ? "#7ec8e3" :
       state.scene === "apresentacao" ? "#0f172a" : "#5b3a26");
     if (scene.fog) scene.fog.color.copy(scene.background);
-    ballGroup.visible = state.scene === "chute" || !!(moveClip() && moveClip().ball);
+    ballGroup.visible = state.scene === "chute" || !!FREESTYLE_SCENES[state.scene] || !!(moveClip() && moveClip().ball);
     document.body.classList.toggle("scene-apresentacao", state.scene === "apresentacao");
     sleeveMat.color.set(suit ? "#141922" : shade(state.kit, 0.78));
     shortsMat.color.set(suit ? "#141922" : shade(state.kit, 0.66));
@@ -780,7 +789,7 @@
   var glbBody = new THREE.Group();
   glbRoot.add(glbBody);
   var glbMixer = null, glbMats = [], glbActive = false;
-  var glbActions = {}, glbBones = {}, glbAnimName = null;
+  var glbActions = {}, glbBones = {}, glbAnimName = null, glbBindPose = {};
   var hairGlb = {};   // cornrows | fade | moicano -> Group
   var glbStatus = document.getElementById("glbStatus");
   var glbBack = document.getElementById("glbBack");
@@ -1464,7 +1473,9 @@
   function playSceneAnim() {
     var want = state.move ? "Idle"
       : state.scene === "apresentacao" ? "Apresentacao"
-      : state.scene === "chute" ? "Chute" : "Idle";
+      : state.scene === "chute" ? "Chute"
+      : state.scene === "comemoracao" ? "Comemoracao"
+      : FREESTYLE_SCENES[state.scene] || "Idle";
     if (!glbMixer || !glbActions[want] || glbAnimName === want) return;
     Object.keys(glbActions).forEach(function (k) {
       if (k !== want) glbActions[k].stop();
@@ -1473,11 +1484,32 @@
     glbAnimName = want;
     window.__anim = want;
   }
+  var glbModel = null;
   function attachToBone(obj, boneName) {
     var bone = glbBones[boneName];
     if (!bone || !obj) return false;
+    // Sempre anexa na bind pose (esqueleto neutro) para cabelo/barba nunca
+    // ficarem tortos/gigantes: skeleton.pose() sozinho não basta, porque o
+    // updateMatrixWorld recalcula da pose animada local. Restaura os
+    // transforms locais de bind capturados no load, anexa, e o mixer
+    // reaplica a animação em seguida.
+    var savedAnim = glbAnimName;
+    var savedTime = (glbMixer && savedAnim && glbActions[savedAnim]) ? glbActions[savedAnim].time : 0;
+    if (glbMixer) glbMixer.stopAllAction();
+    Object.keys(glbBindPose).forEach(function (name) {
+      var b = glbBones[name], bind = glbBindPose[name];
+      if (!b || !bind) return;
+      b.position.copy(bind.position);
+      b.quaternion.copy(bind.quaternion);
+      b.scale.copy(bind.scale);
+    });
     scene.updateMatrixWorld(true);
     bone.attach(obj);
+    if (glbMixer && savedAnim && glbActions[savedAnim]) {
+      glbActions[savedAnim].reset().play();
+      glbActions[savedAnim].time = savedTime;
+      glbMixer.update(0);
+    }
     return true;
   }
   function applyAge() {
@@ -1511,6 +1543,7 @@
       glbMats = glbMats.filter(function (e) { return e.role === "hair"; });
       glbMixer = null;
       var model = gltf.scene;
+      glbModel = model;
       var tris = prepMaterials(model);
       var box = new THREE.Box3().setFromObject(model);
       var size = box.getSize(new THREE.Vector3());
@@ -1524,6 +1557,17 @@
       glbBody.add(model);
       glbBones = {};
       model.traverse(function (o) { if (o.isBone) glbBones[o.name] = o; });
+      // Bind pose local de cada osso (antes de qualquer clipe rodar): é a
+      // referência do attach de cabelo/barba/decal.
+      glbBindPose = {};
+      Object.keys(glbBones).forEach(function (name) {
+        var b = glbBones[name];
+        glbBindPose[name] = {
+          position: b.position.clone(),
+          quaternion: b.quaternion.clone(),
+          scale: b.scale.clone(),
+        };
+      });
       window.__bones = Object.keys(glbBones);
       if (gltf.animations && gltf.animations.length) {
         glbMixer = new THREE.AnimationMixer(model);
@@ -1532,9 +1576,8 @@
           glbActions[clip.name] = glbMixer.clipAction(clip);
         });
         window.__clips = Object.keys(glbActions);
-        playSceneAnim();
       }
-      // anexos seguem os ossos: barba/cabelo no Head, decal no Chest, tattoo no antebraço
+      // anexos seguem os ossos: barba/cabelo no Head, decal no Chest, tattoo no antebraço (anexar ANTES do playSceneAnim)
       attachToBone(beardMesh, "Head");
       beardMesh.userData.baseScale = beardMesh.scale.clone()
         .divide(new THREE.Vector3(agePhase().beardScale, agePhase().beardScale, 1));
@@ -1554,6 +1597,7 @@
           attachToBone(hairGlb[k], "Head");
       });
       applyAge();
+      playSceneAnim();
       applyGlbColors(); drawDecal(); drawBeardDecal(); applyTattooDecal();
       setGlbMode(true, label + " · " + Math.round(tris / 1000) + "k tri");
       window.__glbTris = Math.round(tris);
@@ -1567,8 +1611,11 @@
   var HAIR_FIT = {
     // cornrows rente: achatado (sem volume de capacete), largura ~cabeça
     cornrows: { s: 1.22, y: 2.60, z: -0.04, sx: 1.24, sy: 0.99, sz: 1.24 },
-    fade:     { s: 1.36, y: 2.60, z: -0.04 },
-    moicano:  { s: 1.44, y: 2.62, z: -0.03 }
+    // Geometrias dos 3 cabelos têm o mesmo tamanho (~0,95): fade/moicano
+    // usam a mesma escala efetiva do cornrows (o s antigo multiplicava
+    // 1,13/1,10 por cima e deixava o cabelo gigante cobrindo o rosto).
+    fade:     { s: 1.10, y: 2.62, z: -0.04, sx: 1.24, sy: 1.02, sz: 1.24 },
+    moicano:  { s: 1.10, y: 2.66, z: -0.03, sx: 1.18, sy: 1.28, sz: 1.18 }
   };
   function loadHair(key, url) {
     new THREE.GLTFLoader().load(url, function (gltf) {
@@ -1703,15 +1750,48 @@
       var _ring = ballGroup.getObjectByName("impactRing");
       if (_ring) _ring.material.opacity = 0;
     } else if (ballGroup.visible) {
-      var phase = STILL ? parseFloat(qs.get("at") || "0.62") : (t % 1.4);
-      var kick = Math.max(0, phase - 0.62);
-      ballGroup.position.set(0.34 + kick * 0.55, 0.21 + kick * 0.85 - kick * kick * 0.55,
-        0.88 + kick * 2.6);
-      ballGroup.rotation.x = -kick * 7;
       var ring = ballGroup.getObjectByName("impactRing");
-      if (ring) {
-        ring.material.opacity = kick > 0 && kick < 0.35 ? 0.75 * (1 - kick / 0.35) : 0;
-        var rs = 1 + kick * 2.4; ring.scale.set(rs, rs, 1);
+      if (state.scene === "chute") {
+        var phase = STILL ? parseFloat(qs.get("at") || "0.62") : (t % 1.4);
+        var kick = Math.max(0, phase - 0.62);
+        ballGroup.position.set(0.34 + kick * 0.55, 0.21 + kick * 0.85 - kick * kick * 0.55,
+          0.88 + kick * 2.6);
+        ballGroup.rotation.x = -kick * 7;
+        if (ring) {
+          ring.material.opacity = kick > 0 && kick < 0.35 ? 0.75 * (1 - kick / 0.35) : 0;
+          var rs = 1 + kick * 2.4; ring.scale.set(rs, rs, 1);
+        }
+      } else {
+        if (ring) ring.material.opacity = 0;
+        var p = STILL ? 0.5 : ((t % 1.5) / 1.5);
+        if (state.scene === "bola-cabeca") {
+          ballGroup.position.set(Math.sin(p * Math.PI * 2) * 0.04, 3.04 + Math.sin(p * Math.PI * 4) * 0.02, 0.04);
+          ballGroup.rotation.y = p * Math.PI * 2;
+        } else if (state.scene === "sole-stall" || state.scene === "giro-pe") {
+          var ang = state.scene === "giro-pe" ? p * Math.PI * 2 : 0;
+          ballGroup.position.set(0.24 * Math.cos(ang), 0.72 + Math.sin(p * Math.PI * 2) * 0.06, 0.52);
+          ballGroup.rotation.y = p * Math.PI * 4;
+        } else if (state.scene === "arco-iris") {
+          var arc = Math.sin(p * Math.PI);
+          ballGroup.position.set(0.05, 0.35 + arc * 2.55, -0.25 + p * 1.15);
+          ballGroup.rotation.x = p * Math.PI * 4;
+        } else if (state.scene === "embaixadinha") {
+          // peito do pe (0..0.4) -> joelho (0.5) -> nuca/pescoco (0.72..0.85)
+          if (p < 0.45) {
+            var hop = Math.abs(Math.sin(p * Math.PI * 4));
+            ballGroup.position.set(Math.sin(p * Math.PI * 4) * 0.18, 0.42 + hop * 0.52, 0.55);
+          } else if (p < 0.65) {
+            var kp = (p - 0.45) / 0.20;
+            ballGroup.position.set(0.18 * (1 - kp), 0.95 + Math.sin(kp * Math.PI) * 0.85, 0.45 - kp * 0.55);
+          } else {
+            ballGroup.position.set(0, 1.98, -0.18);
+          }
+          ballGroup.rotation.x = p * Math.PI * 5;
+        } else {
+          // volta-ao-mundo: bola flutua pertinho do pe direito enquanto a perna gira
+          ballGroup.position.set(0.22, 0.52 + Math.abs(Math.sin(p * Math.PI * 2)) * 0.58, 0.58);
+          ballGroup.rotation.x = -p * Math.PI * 4;
+        }
       }
     }
     camera.position.set(

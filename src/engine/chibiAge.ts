@@ -2,7 +2,18 @@ import type { CharacterAvatar } from '@/types/game';
 import type { GraphicsQualityPreset } from '@/engine/momentPhysics';
 
 export type ChibiAgePhase = 'crianca' | 'base' | 'adulto' | 'auge' | 'veterano' | 'lenda';
-export type Chibi3dScene = 'campo' | 'apresentacao' | 'terno' | 'chute';
+export type Chibi3dScene =
+  | 'campo'
+  | 'apresentacao'
+  | 'terno'
+  | 'chute'
+  | 'comemoracao'
+  | 'embaixadinha'
+  | 'volta-ao-mundo'
+  | 'arco-iris'
+  | 'giro-pe'
+  | 'sole-stall'
+  | 'bola-cabeca';
 /** Movimentos 3D autorais (public/chibi3d/movimentos.js), camada sobre o Idle. */
 export const CHIBI_MOVES = [
   { id: '', label: 'Parado' },

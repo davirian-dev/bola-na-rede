@@ -220,7 +220,19 @@ export function AvatarCreatorModal({
             )}
           />
           <div className="mt-3 flex flex-wrap justify-center gap-1.5" role="tablist" aria-label="Cena do boneco 3D">
-            {([['campo', 'Em Campo'], ['apresentacao', 'Apresentação'], ['terno', 'Terno VIP'], ['chute', 'Chute']] as [Chibi3dScene, string][]).map(([id, label]) => (
+            {([
+              ['campo', 'Em Campo'],
+              ['apresentacao', 'Apresentação'],
+              ['terno', 'Terno VIP'],
+              ['chute', 'Chute'],
+              ['comemoracao', 'Comemoração'],
+              ['embaixadinha', 'Embaixadinha'],
+              ['volta-ao-mundo', 'Volta ao Mundo'],
+              ['arco-iris', 'Arco-Íris'],
+              ['giro-pe', 'Giro no Pé'],
+              ['sole-stall', 'Sole Stall'],
+              ['bola-cabeca', 'Bola na Cabeça'],
+            ] as [Chibi3dScene, string][]).map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={scene3d === id}
                 onClick={() => { setScene3d(id); if (id !== 'campo') setMove3d(''); }}
                 className={`rounded-full border px-3 py-1.5 text-[11px] font-black cursor-pointer ${scene3d === id ? 'bg-emerald-500 text-zinc-950 border-emerald-500' : 'bg-secondary/60 border-border text-muted-foreground'}`}>
