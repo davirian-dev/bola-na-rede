@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { salesChannel, salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
+import { salesChannel, salesContactUrl } from '@/lib/whatsappSales';
 import { PRICING, PRO_MONTHLY_LABEL, PRO_LIFETIME_LABEL, formatBRL, MANUAL_DELIVERY_DEADLINE } from '@/lib/pricing';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -113,8 +113,8 @@ export default function LojaPixPage() {
             <Info className="w-4 h-4 mt-0.5 shrink-0 text-amber-400" />
             <p>
               <strong>Pagamento em breve, entrega manual pelo {CHANNEL_LABEL}:</strong> esta página não
-              gera código Pix nem libera itens automaticamente. Toque em um pacote para pedir pelo {CHANNEL_LABEL}
-              ({salesPixEmail()}), combine a chave Pix, envie o comprovante e aguarde a entrega manual
+              gera código Pix nem libera itens automaticamente. Toque em um pacote para pedir pelo {CHANNEL_LABEL},
+              combine a chave Pix na conversa, envie o comprovante e aguarde a entrega manual
               após a confirmação — prazo: {MANUAL_DELIVERY_DEADLINE}. Arrependimento em até 7 dias: ver Termos.
             </p>
           </div>
