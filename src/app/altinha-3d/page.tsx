@@ -336,6 +336,8 @@ export default function Altinha3DPage() {
   const [juggles, setJuggles] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
+  // Uma tela só (Davi 24/12): Roda 3D escondida atrás de toque.
+  const [rodaAberta, setRodaAberta] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -479,7 +481,7 @@ export default function Altinha3DPage() {
             const rect = e.currentTarget.getBoundingClientRect();
             tap(Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1)));
           }}
-          className="relative h-[320px] sm:h-[360px] rounded-3xl bg-gradient-to-b from-emerald-950/70 to-zinc-900 border border-white/10 overflow-hidden select-none touch-manipulation cursor-pointer"
+          className="relative h-[288px] sm:h-[360px] rounded-3xl bg-gradient-to-b from-emerald-950/70 to-zinc-900 border border-white/10 overflow-hidden select-none touch-manipulation cursor-pointer"
         >
           {/* Anel alvo */}
           <div
@@ -502,7 +504,7 @@ export default function Altinha3DPage() {
           <div
             ref={bonecoRef}
             aria-hidden
-            className="absolute left-1/2 bottom-0 h-[276px] sm:h-[300px] pointer-events-none will-change-transform"
+            className="absolute left-1/2 bottom-0 h-[248px] sm:h-[300px] pointer-events-none will-change-transform"
             style={{ transform: 'translateX(-50%)' }}
           >
             <ChibiCharacter
@@ -551,9 +553,9 @@ export default function Altinha3DPage() {
           )}
 
           {phase === 'over' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 px-6 text-center bg-zinc-950/70">
-              <p className="font-black text-xl">Fim de jogo</p>
-              <p className="font-black text-4xl">{game.score.toLocaleString('pt-BR')} <span className="text-base text-zinc-400">pontos</span></p>
+            <div className="absolute inset-x-3 bottom-3 flex flex-col items-center gap-0.5 px-4 py-3 text-center rounded-2xl bg-zinc-950/92 border border-white/15 shadow-2xl">
+              <p className="font-black text-base leading-tight">Fim de jogo</p>
+              <p className="font-black text-3xl leading-tight">{game.score.toLocaleString('pt-BR')} <span className="text-sm text-zinc-400">pontos</span></p>
               <p className="text-sm text-zinc-300">
                 Melhor combo {game.bestCombo} · {game.perfects} perfeitos · {game.goods} bons · {game.lateralSaves} buscas fora do eixo
               </p>
@@ -583,7 +585,7 @@ export default function Altinha3DPage() {
                   if (e.key === 'ArrowLeft') { e.preventDefault(); tap(-0.55); }
                   if (e.key === 'ArrowRight') { e.preventDefault(); tap(0.55); }
                 }}
-                className="min-h-[76px] rounded-3xl bg-emerald-500 active:bg-emerald-400 text-emerald-950 font-black text-2xl cursor-pointer touch-manipulation select-none"
+                className="min-h-[64px] rounded-3xl bg-emerald-500 active:bg-emerald-400 text-emerald-950 font-black text-2xl cursor-pointer touch-manipulation select-none"
               >
                 {zone.label}
               </button>
@@ -593,7 +595,7 @@ export default function Altinha3DPage() {
           <button
             type="button"
             onClick={startGame}
-            className="min-h-[76px] w-full rounded-3xl bg-emerald-500 active:bg-emerald-400 text-emerald-950 font-black text-2xl cursor-pointer touch-manipulation"
+            className="min-h-[64px] w-full rounded-3xl bg-emerald-500 active:bg-emerald-400 text-emerald-950 font-black text-2xl cursor-pointer touch-manipulation"
           >
             {phase === 'over' ? '↻ Jogar de novo' : '▶ Jogar'}
           </button>
@@ -635,18 +637,26 @@ export default function Altinha3DPage() {
             href={shareUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[52px] w-full flex items-center justify-center rounded-2xl bg-emerald-500 text-emerald-950 font-black text-base"
+            className="min-h-[48px] w-full flex items-center justify-center rounded-2xl bg-emerald-500 text-emerald-950 font-black text-base"
           >
             Compartilhar no WhatsApp
           </a>
-          <p className="text-[11px] text-zinc-500 text-center">
-            Abre o WhatsApp com o texto pronto — você escolhe pra quem mandar.
-          </p>
         </section>
       </div>
 
-      {/* Roda 3D: extra opcional */}
-      <section aria-label="Roda 3D (extra opcional)" className="w-full max-w-xl mx-auto px-4 pt-6 pb-6 space-y-3">
+      {/* Roda 3D escondida por toque: essencial cabe numa tela só */}
+      <div className="w-full max-w-xl mx-auto px-4 pt-3">
+        <button
+          type="button"
+          aria-expanded={rodaAberta}
+          onClick={() => setRodaAberta((v) => !v)}
+          className="w-full min-h-11 rounded-2xl bg-white/10 text-white font-black text-sm cursor-pointer"
+        >
+          {rodaAberta ? 'Esconder a Roda 3D ▴' : 'Roda 3D (extra) ▾'}
+        </button>
+      </div>
+      {rodaAberta && (
+      <section aria-label="Roda 3D (extra opcional)" className="w-full max-w-xl mx-auto px-4 pt-4 pb-6 space-y-3">
         <div className="flex items-end justify-between gap-2">
           <div className="min-w-0">
             <h2 className="font-black text-base leading-tight">Roda 3D <span className="text-zinc-400 font-bold text-xs">(extra opcional)</span></h2>
@@ -660,7 +670,7 @@ export default function Altinha3DPage() {
           )}
         </div>
 
-        <div className="relative h-[46dvh] min-h-[300px] rounded-3xl overflow-hidden border border-white/10 bg-zinc-900">
+        <div className="relative h-[38dvh] min-h-[260px] rounded-3xl overflow-hidden border border-white/10 bg-zinc-900">
           <canvas ref={canvasRef} className="absolute inset-0 w-full h-full block" aria-label="Cena 3D da altinha" />
           {started === false && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-6 text-center">
@@ -691,13 +701,13 @@ export default function Altinha3DPage() {
           )}
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-4 gap-1.5">
           {ACTIONS.map((a) => (
             <button
               key={a.id}
               type="button"
               onClick={() => chooseAction(a.id)}
-              className={`min-h-[48px] rounded-2xl font-black text-[13px] cursor-pointer px-1 ${action === a.id ? 'bg-amber-400 text-zinc-950' : 'bg-white/10 text-white'}`}
+              className={`min-h-[44px] rounded-2xl font-black text-[12px] leading-tight cursor-pointer px-1 ${action === a.id ? 'bg-amber-400 text-zinc-950' : 'bg-white/10 text-white'}`}
             >
               {a.label}
             </button>
@@ -717,6 +727,7 @@ export default function Altinha3DPage() {
           ))}
         </div>
       </section>
+      )}
     </main>
   );
 }

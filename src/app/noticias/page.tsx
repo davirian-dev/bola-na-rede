@@ -121,7 +121,7 @@ export default function NoticiasPage() {
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`py-2 px-3.5 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
+                className={`shrink-0 min-h-11 py-2 px-3.5 rounded-xl transition-all cursor-pointer whitespace-nowrap ${
                   selectedCategory === cat.id
                     ? 'bg-emerald-500 text-zinc-950 font-black shadow-sm'
                     : 'bg-secondary text-muted-foreground hover:text-foreground'

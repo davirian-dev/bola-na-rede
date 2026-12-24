@@ -1,8 +1,9 @@
-// Etapa C/D/E — cena 3D leve da Altinha (lazy: three + assets só nesta rota).
-// Roda com 5 jogadores CC0 (Quaternius) vestidos Brasil/favela, sem escudo
-// oficial. Mocap real retargetado: Mixamo (embaixadinha) + Anderson Rohr leve
-// (juggling/drible/goleiro decimados). Cenário praia + arquibancada/refletor/
-// placar/banco/casa CC0 (etapa E, import dinâmico só Alto/Ultra).
+// Cena 3D leve da Altinha (lazy: three + assets só nesta rota, e só depois
+// do toque no Básico). Roda com 5 bonecos chibi aprovados (o mesmo corpo
+// golden de public/chibi3d, com as animações dele: embaixadinha, chute,
+// comemoração, freestyle) vestidos Brasil/favela, sem escudo oficial —
+// boneco antigo/genérico fora (Davi 24/12). Cenário praia + arquibancada/
+// refletor/placar/banco/casa CC0 (etapa E, import dinâmico só Alto/Ultra).
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
@@ -104,14 +105,22 @@ export async function createAltinhaScene(
     url.includes('colormap.png') ? `data:image/png;base64,${ETAPA_C_B64.colormap}` : url,
   );
   const gltf = new GLTFLoader(manager);
-  const [jogadorGltf, bolaGltf, golGltf, palmeiraGltf, coneGltf, clipsGltf] = await Promise.all([
-    gltf.parseAsync(buffer('jogador'), ''),
+  const loadGlb = async (url: string) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`asset ${url}: ${res.status}`);
+    return gltf.parseAsync(await res.arrayBuffer(), '');
+  };
+  const [chibiGltf, hairCornrows, hairFade, hairMoicano, bolaGltf, golGltf, palmeiraGltf, coneGltf] = await Promise.all([
+    loadGlb('/chibi3d/assets/corpo-base.glb'),
+    loadGlb('/chibi3d/assets/hair-cornrows.glb'),
+    loadGlb('/chibi3d/assets/hair-degrade.glb'),
+    loadGlb('/chibi3d/assets/hair-moicano.glb'),
     gltf.parseAsync(buffer('bola'), ''),
     gltf.parseAsync(buffer('gol'), ''),
     gltf.parseAsync(buffer('palmeira'), ''),
     gltf.parseAsync(buffer('cone'), ''),
-    gltf.parseAsync(buffer('parceiroClips'), ''),
   ]);
+  const HAIRS = [hairCornrows.scene, hairFade.scene, hairMoicano.scene];
 
   const place = (obj: THREE.Object3D, x: number, z: number, scale: number, rotY = 0) => {
     obj.position.set(x, 0, z);
@@ -161,24 +170,58 @@ export async function createAltinhaScene(
     });
   };
 
-  const makePlayer = (obj: THREE.Object3D, slot: number): Player => {
+  // Nomes internos antigos -> clipes reais do chibi aprovado.
+  const CLIP: Record<string, string> = {
+    Idle: 'Idle',
+    embaixadinha: 'FreestyleEmbaixadinha',
+    juggling: 'FreestyleEmbaixadinha',
+    Kick_Right: 'Chute',
+    Kick_Left: 'Chute',
+    Wave: 'Comemoracao',
+    drible: 'FreestyleVoltaAoMundo',
+    goleiro: 'Apresentacao',
+    Run: 'Idle', // sem clipe de corrida no corpo golden: bob procedural no frame
+  };
+  const CHIBI_H = 1.55;
+  const makePlayer = (
+    slot: number,
+    kit: { primary: number; shorts: number; skin: number; hair: number; hairColor: number },
+  ): Player => {
     const angle = RODA_ANGULOS[slot];
     const home = { x: Math.cos(angle) * RODA_RAIO, z: Math.sin(angle) * RODA_RAIO };
+    const obj = new THREE.Group();
+    const model = cloneSkinned(chibiGltf.scene);
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const scale = CHIBI_H / (size.y || 1);
+    model.scale.setScalar(scale);
+    model.position.y = -box.min.y * scale;
+    dress(model, { KitPrimary: kit.primary, Shorts: kit.shorts }, kit.skin);
+    obj.add(model);
     obj.position.set(home.x, 0, home.z);
     obj.rotation.y = Math.atan2(-home.x, -home.z);
     scene.add(obj);
-    const mixer = new THREE.AnimationMixer(obj);
+    // Cabelo aprovado encaixado no osso Head (mesmo fit do chibi3d, reescalado)
+    let head: THREE.Object3D | null = null;
+    model.traverse((o) => { if (o.name === 'Head') head = o; });
+    if (head) {
+      const hair = HAIRS[kit.hair % HAIRS.length].clone();
+      dress(hair, { Hair: kit.hairColor });
+      const f = CHIBI_H / 3.0;
+      hair.scale.setScalar(1.24 * f);
+      hair.position.set(0, 2.60 * f, -0.04 * f);
+      obj.add(hair);
+      obj.updateMatrixWorld(true);
+      (head as THREE.Object3D).attach(hair);
+    }
+    const mixer = new THREE.AnimationMixer(model);
     const actions = new Map<string, THREE.AnimationAction>();
-    jogadorGltf.animations.forEach((clip) => {
-      const name = clip.name.split('|').pop() ?? clip.name;
-      actions.set(name, mixer.clipAction(clip));
-    });
-    clipsGltf.animations.forEach((clip) => actions.set(clip.name, mixer.clipAction(clip)));
+    chibiGltf.animations.forEach((clip) => actions.set(clip.name, mixer.clipAction(clip)));
     const player: Player = {
       obj, mixer, actions, current: null,
       alvo: { x: home.x, z: home.z, rotY: obj.rotation.y },
       play(name: string, loop = true) {
-        const next = actions.get(name);
+        const next = actions.get(CLIP[name] ?? name) ?? actions.get('Idle');
         if (!next || next === player.current) return;
         next.reset();
         next.setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
@@ -197,17 +240,20 @@ export async function createAltinhaScene(
     return { x, z, rotY: Math.atan2(-x, -z) };
   };
 
-  // Jogador (amarelo) + parceiro (verde, clone recolorido — etapa D)
-  dress(jogadorGltf.scene, { White: 0x009739, LightBlue: 0x002776, Red_Dark: 0x009739, LightBrown: 0xffdf00 });
-  const jogador = makePlayer(jogadorGltf.scene, 0);
-  const parceiroObj = cloneSkinned(jogadorGltf.scene);
-  dress(parceiroObj, { White: 0xffdf00, LightBlue: 0xffdf00, Red_Dark: 0x002776, LightBrown: 0x009739 }, 0x8d5524);
-  const parceiro = makePlayer(parceiroObj, 1);
-  const players: Player[] = [jogador, parceiro];
+  // Roda inteira de chibi aprovado: kits Brasil/favela, peles e cabelos variados
+  const jogador = makePlayer(0, { primary: 0xffdf00, shorts: 0x002776, skin: 0xa06a42, hair: 0, hairColor: 0x140d08 });
+  const parceiro = makePlayer(1, { primary: 0x009739, shorts: 0xffdf00, skin: 0x8d5524, hair: 1, hairColor: 0x140d08 });
+  const players: Player[] = [
+    jogador,
+    parceiro,
+    makePlayer(2, { primary: 0x002776, shorts: 0xf5f5f5, skin: 0x6b4423, hair: 2, hairColor: 0x1a1a2e }),
+    makePlayer(3, { primary: 0xf5f5f5, shorts: 0x009739, skin: 0xc68642, hair: 1, hairColor: 0x3a2a1c }),
+    makePlayer(4, { primary: 0xec7063, shorts: 0x1a1a2e, skin: 0xf1c27d, hair: 0, hairColor: 0x140d08 }),
+  ];
   jogador.play('Idle');
   parceiro.play('embaixadinha');
 
-  // Etapa E: 3 personagens diferentes + cenário estádio/casa (Alto/Ultra).
+  // Etapa E: cenário estádio/casa (Alto/Ultra).
   // Básico não baixa esse chunk e fica com a dupla da etapa D.
   const cenarioE = new THREE.Group();
   scene.add(cenarioE);
@@ -219,19 +265,11 @@ export async function createAltinhaScene(
     try {
       const { ETAPA_E_B64 } = await import('./etapaEAssets');
       const parse = (key: string) => gltf.parseAsync(bufferFrom(ETAPA_E_B64[key]), '');
-      const [beach, hoodie, punk, arquibancada, refletor, placar, banco, casa] = await Promise.all([
-        parse('beach'), parse('hoodie'), parse('punk'),
+      const [arquibancada, refletor, placar, banco, casa] = await Promise.all([
         parse('arquibancada'), parse('refletor'), parse('placar'), parse('banco'), parse('casa'),
       ]);
-      // Praia: regata verde/amarela; Hoodie: moletom azul; Punk: preto/vermelho
-      dress(beach.scene, { White: 0xffdf00, Red_Dark: 0x009739, LightBrown: 0x002776 }, 0x6b4423);
-      dress(hoodie.scene, { Purple: 0x002776, White: 0xffdf00, LightBlue: 0x009739 }, 0xc68642);
-      dress(punk.scene, { Red: 0xec7063, Red_Dark: 0x1a1a2e, LightBlue: 0x2e2e4a, White: 0xf5f5f5 }, 0xf1c27d);
-      [beach, hoodie, punk].forEach((g, i) => {
-        const p = makePlayer(g.scene, i + 2);
-        p.play('Idle');
-        players.push(p);
-      });
+      // Personagens da etapa E eram modelos antigos: fora. A roda já é
+      // toda de chibi aprovado; aqui entra só o cenário.
       // Cenário: arquibancada mini atrás do gol, refletores, placar, banco, casinha
       const stand = arquibancada.scene;
       stand.scale.setScalar(fitHeight(stand, 2.6));
@@ -369,6 +407,8 @@ export async function createAltinhaScene(
     actionTime += dt;
     players.forEach((p) => {
       p.mixer.update(dt);
+      if (action === 'correr') p.obj.position.y = Math.abs(Math.sin(actionTime * 7)) * 0.06;
+      else if (p.obj.position.y !== 0) p.obj.position.y = 0;
       const k = Math.min(1, dt * 2.5);
       p.obj.position.x += (p.alvo.x - p.obj.position.x) * k;
       p.obj.position.z += (p.alvo.z - p.obj.position.z) * k;

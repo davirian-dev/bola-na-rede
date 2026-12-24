@@ -224,6 +224,8 @@ export default function DashboardPage() {
     try { localStorage.setItem('bnr_dashboard_tab', tab); } catch { /* sem storage, segue */ }
   };
   const [advancing, setAdvancing] = useState(false);
+  // Painel numa tela só (Davi 24/12): resto escondido atrás do Mais no celular.
+  const [painelMais, setPainelMais] = useState(false);
   const [meetingToast, setMeetingToast] = useState<{ message: string; success: boolean } | null>(null);
   const [isControversyModalOpen, setIsControversyModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
@@ -518,7 +520,7 @@ export default function DashboardPage() {
       <div className="flex-1 flex overflow-hidden min-w-0 w-full max-w-full">
         <DesktopSidebar />
 
-        <main className="flex-1 min-w-0 overflow-y-auto px-4 lg:px-8 pt-4 pb-28 md:py-8 md:pb-8 max-w-6xl mx-auto w-full space-y-5">
+        <main className="flex-1 min-w-0 overflow-y-auto px-3 sm:px-4 lg:px-8 pt-3 pb-20 md:py-8 md:pb-8 max-w-6xl mx-auto w-full space-y-3 md:space-y-5">
           {mode === 'player' && playerProfile?.retired && <RetirementLegacy />}
           {mode === 'player' && playerProfile?.isFreeAgent && !playerProfile?.retired && (
             <div className="p-4 rounded-2xl bg-amber-500/10 border-2 border-amber-500/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -560,7 +562,7 @@ export default function DashboardPage() {
             </div>
           )}
           {/* CTA JOGAR no topo (mobile): próximo confronto sem rolar a tela */}
-          <div className="md:hidden bnr-card border-emerald-500/50 p-4 space-y-3 shadow-lg shadow-emerald-950/30">
+          <div className="md:hidden bnr-card border-emerald-500/50 p-3 space-y-2 shadow-lg shadow-emerald-950/30">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
                 {currentWeek > 48 ? 'Fim da temporada' : `Semana ${currentWeek} de 48 • ${seasonYear}`}
@@ -611,9 +613,12 @@ export default function DashboardPage() {
                   </button>
                 ))}
               </div>
+              {painelMais && (
               <p className="text-[11px] text-muted-foreground text-center">
                 {matchPlayPreference === 'full' ? 'Partida completa lance a lance, com lances decisivos da tua posição.' : matchPlayPreference === 'moments' ? 'Relógio rápido e pausa só nos momentos decisivos.' : 'Simula a partida e avança a semana.'} Dá pra trocar no meio do jogo.
               </p>
+              )}
+              {painelMais && (
               <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Linguagem dos diálogos">
                 {([['completa', 'Resenha completa'], ['sem-palavrao', 'Sem palavrão']] as const).map(([mode, label]) => (
                   <button key={mode} type="button" aria-pressed={languageMode === mode} onClick={() => setLanguageMode(mode)}
@@ -622,14 +627,15 @@ export default function DashboardPage() {
                   </button>
                 ))}
               </div>
+              )}
               </>
             )}
           </div>
 
           {/* Voltar amanhã: objetivo curto de hoje + sequência + compartilhar */}
-          <div className="bnr-card border-amber-500/40 p-3.5 flex items-center gap-3">
+          <div className="bnr-card border-amber-500/40 p-3 flex flex-wrap items-center gap-2.5">
             <span className="grid place-items-center w-10 h-10 shrink-0 rounded-2xl bg-amber-500/15 text-lg" aria-hidden>🎯</span>
-            <div className="flex-1 min-w-0">
+            <div className="flex-1 min-w-[210px]">
               <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
                 Objetivo de hoje{returnStreak > 1 ? ` • ${returnStreak} dias seguidos 🔥` : ''}
               </p>
@@ -660,17 +666,27 @@ export default function DashboardPage() {
                   Cumpre o objetivo (jogar ou treinar hoje) e resgata +R$ {rewardToday.money}, +{rewardToday.morale} moral e +{rewardToday.energy} energia — 1x por dia.
                 </p>
               ))}
-              <p className="text-[11px] text-muted-foreground font-semibold">Amanhã tem rodada nova. Instala o app pra voltar em 1 toque — sem spam.</p>
+              <p className="hidden md:block text-[11px] text-muted-foreground font-semibold">Amanhã tem rodada nova. Instala o app pra voltar em 1 toque — sem spam.</p>
             </div>
             <button
               type="button"
               onClick={() => setIsShareCardOpen(true)}
-              className="shrink-0 min-h-11 px-3 rounded-xl bg-[#25D366] text-zinc-950 font-black text-xs cursor-pointer transition-transform active:scale-95"
+              className="flex-1 min-w-[170px] min-h-11 px-2.5 rounded-xl bg-[#25D366] text-zinc-950 font-black text-[11px] leading-tight cursor-pointer transition-transform active:scale-95"
             >
               Compartilhar carreira
             </button>
           </div>
 
+          {/* Resto escondido por toque (celular): essencial cabe sem rolar */}
+          <button
+            type="button"
+            aria-expanded={painelMais}
+            onClick={() => setPainelMais((v) => !v)}
+            className="md:hidden w-full min-h-11 rounded-2xl bg-secondary text-foreground font-black text-sm cursor-pointer flex items-center justify-center gap-2"
+          >
+            {painelMais ? 'Esconder o resto ▴' : 'Mais do painel ▾'}
+          </button>
+          <div className={painelMais ? 'block space-y-5' : 'hidden md:block md:space-y-5'}>
           {/* Essencial: 3 portas + presets por objetivo, sem apagar função */}
           <PortasPresets />
 
@@ -3162,6 +3178,7 @@ export default function DashboardPage() {
                 <ChevronRight className="w-4 h-4 stroke-[3]" />
               </button>
             </div>
+          </div>
           </div>
         </main>
       </div>
