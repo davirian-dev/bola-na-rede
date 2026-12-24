@@ -22,6 +22,56 @@ import { clubWageCap, renegotiateWage } from './economyRules';
 import { applyVacationToPlayer } from './seasonPhases';
 import { dynastyShadowHeadline } from './heirLegacy';
 
+
+/** Reputação com reversão à média da divisão (antes: A +4/ano até saturar
+ * 95 em todo mundo, D −4 até o piso). Campeão/vice sobem, rebaixado cai. */
+export function reputationAfterSeason(rep: number, division: Division, outcome: 'champion' | 'promoted' | 'relegated' | 'stayed'): number {
+  const target: Record<string, number> = { A: 82, B: 68, C: 58, D: 50 };
+  const base = target[division] ?? 75;
+  const drift = Math.round((base - rep) * 0.18);
+  const delta = outcome === 'champion' ? 5 : outcome === 'promoted' ? 4 : outcome === 'relegated' ? -5 : 0;
+  return Math.max(35, Math.min(97, rep + drift + delta));
+}
+
+/** Orçamento fluindo na virada (antes: total dos clubes idêntico por
+ * 20 anos — R$ 20,11 bi congelados na sonda 24/12). Receita por divisão/
+ * reputação/título menos folha anual; piso evita falência em cascata e
+ * teto evita inflação infinita. wageBudget acompanha a folha real. */
+export function clubSeasonFinance(club: Club, division: Division, isChampion: boolean): { budget: number; wageBudget: number } {
+  const revenueBase: Record<string, number> = {
+    A: 52000000, B: 20000000, C: 9000000, D: 3500000,
+    PL: 150000000, LALIGA: 130000000, SERIE_A_ITA: 100000000, BUNDESLIGA: 100000000, LIGUE_1: 85000000,
+  };
+  const revenue = (revenueBase[division] ?? 36000000) * (0.55 + club.reputation / 100) + (isChampion ? (revenueBase[division] ?? 36000000) * 0.35 : 0);
+  const weeklyWages = (club.roster || []).reduce((acc, pl) => acc + (pl.wage || 0), 0);
+  const wageBill = weeklyWages * 48;
+  const net = revenue - wageBill;
+  const floor = division === 'D' ? 800000 : 3000000;
+  // Reversão ao patamar da divisão: sem isso receita>>folha inflava o
+  // total de R$ 20 bi p/ R$ 107 bi em 12 anos na sonda. Orçamento anda
+  // com resultado, mas não foge da realidade da divisão.
+  const target = (revenueBase[division] ?? 36000000) * 1.05 * (0.55 + club.reputation / 100);
+  const budget = Math.round(Math.max(floor, Math.min(900000000,
+    (club.budget || 0) + (target - (club.budget || 0)) * 0.08 + net * 0.05)));
+  const wageBudget = Math.round(Math.max(60000, weeklyWages * 1.15));
+  return { budget, wageBudget };
+}
+
+const INTAKE_FIRST = ['Gabriel','Lucas','Matheus','Pedro','Rafael','Thiago','Vinícius','Caio','Enzo','Miguel','Arthur','Davi','Ryan','Kauã','João','Felipe','Bruno','Diego','Leonardo','Samuel'];
+const INTAKE_LAST = ['Silva','Santos','Oliveira','Souza','Costa','Pereira','Almeida','Ferreira','Rodrigues','Gomes','Martins','Araújo','Ribeiro','Carvalho','Barbosa','Rocha','Dias','Nascimento','Moreira','Teixeira'];
+const INTAKE_POSITIONS: Player['position'][] = ['GOL','ZAG','LD','LE','VOL','MC','MEI','PE','PD','ATA'];
+/** Nome/posição reais da base (antes: todo regen era "Garoto da Base XXX n"
+ * e MC — a Revelação virava lista de genéricos). Determinístico por seed. */
+export function youthIntakeIdentity(seedKey: string, intake: number): { name: string; position: Player['position'] } {
+  let h = 0;
+  const key = `${seedKey}-${intake}`;
+  for (let i = 0; i < key.length; i++) h = (Math.imul(h, 31) + key.charCodeAt(i)) >>> 0;
+  return {
+    name: `${INTAKE_FIRST[h % INTAKE_FIRST.length]} ${INTAKE_LAST[Math.floor(h / 20) % INTAKE_LAST.length]}`,
+    position: INTAKE_POSITIONS[h % INTAKE_POSITIONS.length],
+  };
+}
+
 export interface SeasonSummaryResult {
   nextState: Partial<GameState>;
   summary: {
@@ -241,10 +291,15 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     const agePlayer = (p: Player): Player => {
       const age = p.age + 1;
       const decline = isUserEntry(p) ? 0 : age >= 38 ? 3 : age >= 35 ? 2 : age >= 32 ? 1 : 0;
+      // Crescimento NPC jovem rumo ao potencial (sem isso o mundo enfraquecia
+      // ano a ano: OVR médio 70,4→65,7 em 10 temporadas na sonda 24/12).
+      const growth = isUserEntry(p) || decline > 0 ? 0
+        : age <= 21 && p.potential > p.overall ? 2
+        : age <= 25 && p.potential >= p.overall + 3 ? 1 : 0;
       return {
         ...p,
         age,
-        overall: Math.max(45, p.overall - decline),
+        overall: Math.max(45, Math.min(p.potential || 99, p.overall - decline + growth)),
         contractWeeks: Math.max(0, p.contractWeeks - 48),
       };
     };
@@ -253,10 +308,11 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     const youthIntake = (): Player => {
       intake += 1;
       const overall = Math.max(48, Math.min(68, Math.round(38 + club.reputation * 0.32) + (intake % 5)));
+      const identity = youthIntakeIdentity(`${club.id}-${currentYear}`, intake);
       return {
         id: `${club.id}-intake-${currentYear}-${intake}`,
-        name: `Garoto da Base ${club.shortName} ${intake}`,
-        age: 17, position: 'MC', overall, potential: Math.min(92, overall + 18),
+        name: identity.name,
+        age: 17, position: identity.position, overall, potential: Math.min(92, overall + 18),
         attributes: Object.fromEntries(
           ['pace','dribbling','tackling','defending','attacking','finishing','passing','positioning','heading','crossing','shooting','jumping','playmaker','elasticity']
             .map((k) => [k, overall]),
@@ -287,10 +343,21 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     while (newRoster.length < Math.min(23, agedRoster.length)) newRoster.push(youthIntake());
     while (newYouth.length < Math.min(8, agedYouth.length)) newYouth.push(youthIntake());
 
+    const divRank: Record<string, number> = { A: 1, B: 2, C: 3, D: 4 };
+    const outcome = [champA.id, champB.id, champC.id, champD.id, champEuropa.id].includes(club.id)
+      ? 'champion' as const
+      : divRank[newDiv] !== undefined && divRank[club.division] !== undefined && divRank[newDiv] < divRank[club.division]
+        ? 'promoted' as const
+        : divRank[newDiv] !== undefined && divRank[club.division] !== undefined && divRank[newDiv] > divRank[club.division]
+          ? 'relegated' as const
+          : 'stayed' as const;
+    const finance = clubSeasonFinance({ ...club, roster: newRoster }, newDiv, outcome === 'champion');
     updatedClubs[club.id] = {
       ...club,
       division: newDiv,
-      reputation: newDiv === 'A' ? Math.min(95, club.reputation + 4) : newDiv === 'D' ? Math.max(45, club.reputation - 4) : club.reputation,
+      reputation: reputationAfterSeason(club.reputation, newDiv, outcome),
+      budget: finance.budget,
+      wageBudget: finance.wageBudget,
       roster: newRoster,
       youthRoster: newYouth,
     };

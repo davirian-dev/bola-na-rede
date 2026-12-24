@@ -100,14 +100,33 @@ export function simulatedMatchRating(input: SimulatedRatingInput): number {
   return Number(clamp(rating, 3.5, 10).toFixed(1));
 }
 
-const SCORER_WEIGHT: Record<string, number> = {
-  ATA: 10, PE: 7, PD: 7, MEI: 5, MC: 3, VOL: 1.4, LD: 1.1, LE: 1.1, ZAG: 0.8, GOL: 0,
+export const SCORER_WEIGHT: Record<string, number> = {
+  // Menos concentrado (auditoria estrutural 24/12): ATA 10 fazia artilheiro
+  // da Série A de 42–49 gols/temporada; prior realista é 20–32.
+  ATA: 7, PE: 5.5, PD: 5.5, MEI: 4.5, MC: 3, VOL: 1.4, LD: 1.1, LE: 1.1, ZAG: 0.8,
+  // Goleiro: gol raríssimo especial (falta cobrada / cabeça no escanteio
+  // do último lance) — ~0,025% dos gols, ~1 a cada 4 temporadas de liga.
+  // Batedor oficial goleiro (estilo Rogério Ceni) já marcava pelo caminho
+  // de bola parada acima; isto é o lance improvável de quem não bate.
+  GOL: 0.008,
 };
+
+/**
+ * Fatia de autoria do usuário: overall manda, não um multiplicador fixo.
+ * Antes 1,7× (2,4× com especialidade) fazia ATA de 18 anos/OVR ~65 levar
+ * ~45% dos gols do time (29 gols no ano 1, 66 no auge, Melhor do Mundo
+ * todo ano desde a estreia). Agora: OVR 65 ≈ 0,92×, 75 ≈ 1,08×,
+ * 85 ≈ 1,25×, 95 ≈ 1,42×; especialidade +15%. Craque decide mais,
+ * promessa não nasce artilheira do país.
+ */
+export function userAuthorshipBoost(overall: number, hasSpecialty: boolean): number {
+  return clamp(0.82 + (overall - 60) * 0.017, 0.75, 1.5) * (hasSpecialty ? 1.15 : 1);
+}
 const ASSIST_WEIGHT: Record<string, number> = {
   MEI: 8, PE: 7, PD: 7, MC: 6, LD: 4, LE: 4, ATA: 3.5, VOL: 2.5, ZAG: 0.7, GOL: 0.15,
 };
 
-/** Sorteio ponderado por posição/OVR (goleiro nunca é autor de gol). */
+/** Sorteio ponderado por posição/OVR (goleiro só no lance raríssimo). */
 export function pickWeightedPlayer(
   lineup: Player[],
   weights: Record<string, number>,
@@ -329,9 +348,9 @@ export function simulateMatch(
       if (player.id !== userPlayerId) return (kind==='scorer'?signatureEffect(player).scorerBoost:signatureEffect(player).assistBoost) * clutch;
       const specialties = userState?.playerSpecialties || [];
       if (kind === 'scorer') {
-        return (specialties.some((s) => ['finishing', 'attacking', 'heading'].includes(s)) ? 2.4 : 1.7) * signatureEffect(player).scorerBoost * clutch;
+        return userAuthorshipBoost(player.overall, specialties.some((s) => ['finishing', 'attacking', 'heading'].includes(s))) * signatureEffect(player).scorerBoost * clutch;
       }
-      return (specialties.some((s) => ['passing', 'playmaker', 'crossing'].includes(s)) ? 2.4 : 1.7) * signatureEffect(player).assistBoost * clutch;
+      return userAuthorshipBoost(player.overall, specialties.some((s) => ['passing', 'playmaker', 'crossing'].includes(s))) * signatureEffect(player).assistBoost * clutch;
     };
     // Batedores oficiais em campo: gol de bola parada vai pra quem bate
     // de verdade (pênalti ~11% dos gols, falta direta ~6%, escanteio
@@ -408,7 +427,7 @@ export function simulateMatch(
       const creator = pickWeightedPlayer(lineup, ASSIST_WEIGHT, rng, (p) =>
         (0.5 + (p.attributes?.passing ?? p.overall) / 80)
         * signatureEffect(p).assistBoost
-        * (p.id === userPlayerId ? 1.7 : 1));
+        * (p.id === userPlayerId ? userAuthorshipBoost(p.overall, false) : 1));
       if (creator) add(creator, 1);
     }
     const assistsByPlayer = new Map<string, number>();

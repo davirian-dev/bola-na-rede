@@ -6,7 +6,16 @@ export type PlayerFsm = 'parado' | 'conduzindo' | 'driblando' | 'chutando' | 'de
 export type DefenderFsm = 'perseguindo' | 'telegraph' | 'bote' | 'recuperando';
 
 export const INPUT_BUFFER_MS = 120;
-export const TELEGRAPH_MS = 350;
+export const TELEGRAPH_MS = 450;
+/** Equilibrio Arena 24/12 (sim 5 mil partidas/ator, seed fixa): avanco do duelo x2.2
+ *  (ataque ~32s em vez de ~70s; meta 3 gols em 90s alcancavel), defensor persegue
+ *  0.80/s, telegraph 450ms persiste durante invulneravel (spam de SKILL nao apaga
+ *  o aviso), bote so com |dist|<0.11 e sem invulneravel. Mediano simulado: vitoria
+ *  50,5%, 3 gols 27,7%; spam 75,2% (abaixo do forte 99,8%); antes 3 gols 0%. */
+export const DUEL_Z_MULT = 2.2;
+export const DEFENDER_CHASE_PER_S = 0.8;
+export const TACKLE_RADIUS = 0.11;
+export const SKILL_INVULN_MS = 400;
 export const FIXED_STEP_S = 1 / 60;
 export const HYPE_MAX = 100;
 
@@ -42,7 +51,7 @@ export function playerFsm(input: {
 }
 
 /**
- * Defensor: persegue, avisa (telegraph 350ms, jogador pode driblar),
+ * Defensor: persegue, avisa (telegraph 450ms, jogador pode driblar),
  * so entao da o bote; depois recupera. Sem desarme instantaneo invisivel.
  */
 export function defenderFsm(input: {
@@ -51,7 +60,7 @@ export function defenderFsm(input: {
 }): { state: DefenderFsm; telegraphUntilMs: number; canTackle: boolean } {
   const { distX, z, invulnerable, nowMs } = input;
   if (nowMs < input.recoverUntilMs) return { state: 'recuperando', telegraphUntilMs: 0, canTackle: false };
-  const inRange = z > 0.35 && z < 0.92 && Math.abs(distX) < 0.2 && !invulnerable;
+  const inRange = z > 0.35 && z < 0.92 && Math.abs(distX) < 0.2;
   if (!inRange) return { state: 'perseguindo', telegraphUntilMs: 0, canTackle: false };
   if (!input.telegraphUntilMs) {
     return { state: 'telegraph', telegraphUntilMs: nowMs + TELEGRAPH_MS, canTackle: false };
@@ -61,7 +70,7 @@ export function defenderFsm(input: {
   }
   return {
     state: 'bote', telegraphUntilMs: input.telegraphUntilMs,
-    canTackle: Math.abs(distX) < 0.13,
+    canTackle: Math.abs(distX) < TACKLE_RADIUS && !invulnerable,
   };
 }
 

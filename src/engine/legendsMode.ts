@@ -403,7 +403,7 @@ export interface LegendMatchResult {
 }
 
 const SCORER_WEIGHT: Record<string, number> = {
-  ATA: 10, PE: 7, PD: 7, MEI: 5, MC: 3, VOL: 1.4, LD: 1.1, LE: 1.1, ZAG: 0.8, GOL: 0,
+  ATA: 10, PE: 7, PD: 7, MEI: 5, MC: 3, VOL: 1.4, LD: 1.1, LE: 1.1, ZAG: 0.8, GOL: 0.008, // raríssimo
 };
 const ASSIST_WEIGHT: Record<string, number> = {
   MEI: 8, PE: 7, PD: 7, MC: 6, LD: 4, LE: 4, ATA: 3.5, VOL: 2.5, ZAG: 0.7, GOL: 0.15,

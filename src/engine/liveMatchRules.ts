@@ -115,7 +115,7 @@ export interface LineupPlayerLike {
 
 const SCORER_POSITION_WEIGHT: Record<string, number> = {
   ATA: 10, CA: 10, PE: 7, PD: 7, MEI: 4.5, MC: 3.5, VOL: 1.8,
-  LD: 1.1, LE: 1.1, ZAG: 0.8, GOL: 0,
+  LD: 1.1, LE: 1.1, ZAG: 0.8, GOL: 0.008, // raríssimo: falta/cabeça no último lance
 };
 
 export function scorerWeight(player: LineupPlayerLike): number {

@@ -26,17 +26,19 @@ describe('arena FSM contrato rua/X1', () => {
     expect(playerFsm({ ...base, goalAgoMs: 100, tackledAgoMs: 100 })).toBe('comemorando');
     expect(playerFsm({ ...base, finished: true })).toBe('fim');
   });
-  it('defensor telegrafa 350ms antes do bote', () => {
+  it('defensor telegrafa 450ms antes do bote', () => {
     const inRange = { distX: 0.05, z: 0.6, invulnerable: false, telegraphUntilMs: 0, recoverUntilMs: 0, nowMs: 1000 };
     const t = defenderFsm(inRange);
     expect(t.state).toBe('telegraph');
     expect(t.canTackle).toBe(false);
     expect(defenderFsm({ ...inRange, telegraphUntilMs: t.telegraphUntilMs, nowMs: 1200 }).canTackle).toBe(false);
-    const bote = defenderFsm({ ...inRange, telegraphUntilMs: t.telegraphUntilMs, nowMs: 1400 });
+    const bote = defenderFsm({ ...inRange, telegraphUntilMs: t.telegraphUntilMs, nowMs: 1500 });
     expect(bote.state).toBe('bote');
     expect(bote.canTackle).toBe(true);
     // driblou pra longe durante o telegraph: sem desarme
-    expect(defenderFsm({ ...inRange, distX: 0.5, telegraphUntilMs: t.telegraphUntilMs, nowMs: 1400 }).state).toBe('perseguindo');
+    expect(defenderFsm({ ...inRange, distX: 0.5, telegraphUntilMs: t.telegraphUntilMs, nowMs: 1500 }).state).toBe('perseguindo');
+    // invulneravel no bote: telegraph persistiu, mas nao desarma (anti-spam SKILL)
+    expect(defenderFsm({ ...inRange, invulnerable: true, telegraphUntilMs: t.telegraphUntilMs, nowMs: 1500 }).canTackle).toBe(false);
   });
   it('hype enche variando/perto, esfria e libera Gamebreaker', () => {
     expect(hypeGain({ repeated: false, nearDefender: true, chain: 3 })).toBeGreaterThan(hypeGain({ repeated: true, nearDefender: false, chain: 0 }));

@@ -32,7 +32,7 @@ import { haptic, HAPTIC } from '@/lib/haptics';
 import { shareResultText } from '@/lib/shareResult';
 import { freestyleDailyObjective } from '@/engine/modosLoop';
 import { ALTINHA_POSTURE_START, ballOffsetForHits } from '@/engine/altinhaTiming';
-import { bufferInput, takeBuffered, fixedSteps, playerFsm, defenderFsm, hypeGain, hypeDecay, gamebreakerReady, gamebreakerShotBonus, BufferedInput } from '@/engine/arenaFsm';
+import { bufferInput, takeBuffered, fixedSteps, playerFsm, defenderFsm, hypeGain, hypeDecay, gamebreakerReady, gamebreakerShotBonus, DUEL_Z_MULT, DEFENDER_CHASE_PER_S, SKILL_INVULN_MS, BufferedInput } from '@/engine/arenaFsm';
 
 interface Props {
   seed: string;
@@ -212,7 +212,7 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
       g.goals = 3; g.time = Math.min(g.time, 0.01);
       g.message = pannaResult(true, g.goals, g.cpuGoals).label;
     }
-    g.invulnUntil = now + 550;
+    g.invulnUntil = now + ((mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') ? SKILL_INVULN_MS : 550);
     g.trickUntil = now + 550;
     sound.playPoint();
     if (haptics && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(judged.repeated ? 12 : 28);
@@ -314,10 +314,10 @@ export function FreestyleMinigame({ seed: weekSeed, attributes, homeColor = '#10
             g.z = Math.min(1, g.tricks / 30);
           } else {
             g.x = Math.max(-1, Math.min(1, g.x + g.move * dt * 1.7 * scenario.grip));
-            g.z += dt * (0.016 + Math.min(0.01, g.chain * 0.0012)) * scenario.speed * (mode === 'rua' && now < g.specialUntil ? 1.45 : 1);
+            g.z += dt * (0.016 + Math.min(0.01, g.chain * 0.0012)) * scenario.speed * ((mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') ? DUEL_Z_MULT : 1) * (mode === 'rua' && now < g.specialUntil ? 1.45 : 1);
             if (mode === 'x1' || mode === 'x2' || mode === 'rua' || mode === 'panna') {
               // Defensor(es) CPU perseguem com atraso; goleiro acompanha a bola.
-              g.defenderX += Math.max(-dt * 0.9, Math.min(dt * 0.9, g.x - g.defenderX));
+              g.defenderX += Math.max(-dt * DEFENDER_CHASE_PER_S, Math.min(dt * DEFENDER_CHASE_PER_S, g.x - g.defenderX));
               g.defender2X += Math.max(-dt * 0.7, Math.min(dt * 0.7, -g.x * 0.7 - g.defender2X));
               g.gkX += Math.max(-dt * 1.1, Math.min(dt * 1.1, g.x * 0.8 - g.gkX));
               const def = defenderFsm({ distX: g.defenderX - g.x, z: g.z, invulnerable: now <= g.invulnUntil, telegraphUntilMs: g.telegraphUntil, recoverUntilMs: g.recoverUntil, nowMs: now });
