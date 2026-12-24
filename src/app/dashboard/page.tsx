@@ -226,6 +226,8 @@ export default function DashboardPage() {
   const [advancing, setAdvancing] = useState(false);
   // Painel numa tela só (Davi 24/12): resto escondido atrás do Mais no celular.
   const [painelMais, setPainelMais] = useState(false);
+  // Menu dentro do bloco (Davi 24/12): aperta e aparece sem rolar a página.
+  const [menuAberto, setMenuAberto] = useState(false);
   const [meetingToast, setMeetingToast] = useState<{ message: string; success: boolean } | null>(null);
   const [isControversyModalOpen, setIsControversyModalOpen] = useState(false);
   const [isTransferModalOpen, setIsTransferModalOpen] = useState(false);
@@ -561,8 +563,12 @@ export default function DashboardPage() {
               <button type="button" onClick={() => setTransferFeedback(null)} aria-label="Fechar aviso" className="min-w-11 min-h-11 font-black cursor-pointer">✕</button>
             </div>
           )}
+          {/* BLOCO ÚNICO (Davi 24/12): confronto + status + Liga/Habilidades/Vida +
+              letreiro + objetivo + menu que abre DENTRO do bloco, sem rolar a página.
+              No desktop o bloco some (md:contents) e o painel completo segue igual. */}
+          <section aria-label="Painel da carreira" className="bnr-card border-emerald-500/50 p-2.5 space-y-2 shadow-lg shadow-emerald-950/30 md:contents">
           {/* CTA JOGAR no topo (mobile): próximo confronto sem rolar a tela */}
-          <div className="md:hidden bnr-card border-emerald-500/50 p-3 space-y-2 shadow-lg shadow-emerald-950/30">
+          <div className="md:hidden space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-black uppercase tracking-widest text-emerald-400">
                 {currentWeek > 48 ? 'Fim da temporada' : `Semana ${currentWeek} de 48 • ${seasonYear}`}
@@ -571,7 +577,7 @@ export default function DashboardPage() {
                 Próximo jogo
               </span>
             </div>
-            <p className="font-display text-lg font-black text-foreground leading-tight">
+            <p className="font-display text-base font-black text-foreground leading-tight truncate">
               {homeClub?.name || currentClub?.name || 'Seu clube'}
               <span className="text-emerald-400 mx-1.5">×</span>
               {awayClub?.name || 'Adversário'}
@@ -584,7 +590,7 @@ export default function DashboardPage() {
                 type="button"
                 onClick={handleAdvanceWeek}
                 disabled={advancing}
-                className="w-full min-h-14 py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg cursor-pointer disabled:opacity-50"
+                className="w-full min-h-12 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-transform active:scale-95 shadow-lg cursor-pointer disabled:opacity-50"
               >
                 <Trophy className="w-5 h-5" />
                 Encerrar temporada e ver campeões
@@ -594,27 +600,27 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={handlePlayMatch}
-                className="w-full min-h-14 py-3 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 text-zinc-950 font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 transition-transform active:scale-95 cursor-pointer"
+                className="w-full min-h-12 py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 via-emerald-400 to-emerald-500 text-zinc-950 font-black text-base uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/30 transition-transform active:scale-95 cursor-pointer"
               >
                 <Play className="w-5 h-5 fill-current" aria-hidden />
                 {!hasMatchThisWeek ? (nextFixture ? `⏩ IR ATÉ O JOGO (semana ${nextFixture.week})` : 'FOLGA — AVANÇAR SEMANA') : matchPlayPreference === 'simulate' ? 'SIMULAR PARTIDA' : matchPlayPreference === 'moments' ? 'JOGAR MOMENTOS' : 'JOGAR PARTIDA INTEIRA'}
                 <ChevronRight className="w-5 h-5 stroke-[3]" />
               </button>
-              <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Como jogar a partida">
+              <div className={`${menuAberto ? 'hidden' : 'grid'} grid-cols-3 gap-1.5`} role="group" aria-label="Como jogar a partida">
                 {([['full', 'Inteira'], ['moments', 'Momentos'], ['simulate', 'Simular']] as const).map(([pref, label]) => (
                   <button
                     key={pref}
                     type="button"
                     aria-pressed={matchPlayPreference === pref}
                     onClick={() => setMatchPlayPreference(pref)}
-                    className={`min-h-11 py-2 rounded-xl text-xs font-bold cursor-pointer ${matchPlayPreference === pref ? 'bg-emerald-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground'}`}
+                    className={`min-h-10 py-1.5 rounded-xl text-xs font-bold cursor-pointer ${matchPlayPreference === pref ? 'bg-emerald-500 text-zinc-950 font-black' : 'bg-secondary text-muted-foreground'}`}
                   >
                     {label}
                   </button>
                 ))}
               </div>
               {painelMais && (
-              <p className="text-[11px] text-muted-foreground text-center">
+              <p className="hidden text-[11px] text-muted-foreground text-center">
                 {matchPlayPreference === 'full' ? 'Partida completa lance a lance, com lances decisivos da tua posição.' : matchPlayPreference === 'moments' ? 'Relógio rápido e pausa só nos momentos decisivos.' : 'Simula a partida e avança a semana.'} Dá pra trocar no meio do jogo.
               </p>
               )}
@@ -635,7 +641,7 @@ export default function DashboardPage() {
           {/* Essencial estilo clássico de carreira (inspiração adaptada, identidade Bola):
               status em barras + Liga/Habilidades/Vida grandes + letreiro de notícias.
               Só celular; no desktop o painel completo já mostra tudo. */}
-          <div className="md:hidden bnr-card p-3 space-y-2.5">
+          <div className="md:hidden space-y-2 border-t border-border/60 pt-2">
             <div className="flex items-center justify-between gap-2">
               <p className="font-display text-base font-black truncate">
                 {mode === 'player' ? playerProfile?.name : managerProfile?.name}
@@ -666,16 +672,17 @@ export default function DashboardPage() {
                 </div>
               ))}
             </div>
+            {!menuAberto && (<>
             <div className="grid grid-cols-3 gap-1.5">
-              <Link href="/competicoes" className="min-h-14 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
+              <Link href="/competicoes" className="min-h-12 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
                 <Trophy className="w-5 h-5" aria-hidden /> Liga
               </Link>
               <button type="button" onClick={() => { setTrainingType('penalty'); setIsTrainingModalOpen(true); }}
-                className="min-h-14 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
+                className="min-h-12 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
                 <Target className="w-5 h-5" aria-hidden /> Habilidades
               </button>
-              <button type="button" onClick={() => { setActiveTab('life'); setPainelMais(true); }}
-                className="min-h-14 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
+              <button type="button" onClick={() => { setActiveTab('life'); setPainelMais(true); setMenuAberto(false); }}
+                className="min-h-12 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
                 <Users className="w-5 h-5" aria-hidden /> Vida
               </button>
             </div>
@@ -688,16 +695,17 @@ export default function DashboardPage() {
                 ))}
               </span>
             </Link>
+            </>)}
           </div>
 
           {/* Voltar amanhã: objetivo curto de hoje + sequência + compartilhar */}
-          <div className="bnr-card border-amber-500/40 p-3 flex flex-wrap items-center gap-2.5">
-            <span className="grid place-items-center w-10 h-10 shrink-0 rounded-2xl bg-amber-500/15 text-lg" aria-hidden>🎯</span>
+          <div className={`${menuAberto ? 'hidden md:flex' : 'flex'} flex-wrap items-center gap-2 border-t border-border/60 pt-2 md:border md:border-amber-500/40 md:rounded-[1.25rem] md:bg-card md:p-3`}>
+            <span className="hidden md:grid place-items-center w-10 h-10 shrink-0 rounded-2xl bg-amber-500/15 text-lg" aria-hidden>🎯</span>
             <div className="flex-1 min-w-[210px]">
               <p className="text-[10px] font-black uppercase tracking-widest text-amber-400">
                 Objetivo de hoje{returnStreak > 1 ? ` • ${returnStreak} dias seguidos 🔥` : ''}
               </p>
-              <p className="text-sm font-bold leading-snug">
+              <p className="text-[13px] md:text-sm font-bold leading-snug">
                 {dailyObjective({
                   hasMatchThisWeek,
                   opponentName: nextFixture ? (nextFixture.homeClubId === activeClubId ? awayClub?.name : homeClub?.name) : null,
@@ -715,12 +723,12 @@ export default function DashboardPage() {
                 <button
                   type="button"
                   onClick={claimDailyReward}
-                  className="mt-1.5 min-h-11 px-3 rounded-xl bg-amber-400 text-zinc-950 font-black text-xs cursor-pointer transition-transform active:scale-95"
+                  className="mt-1 min-h-10 px-3 rounded-xl bg-amber-400 text-zinc-950 font-black text-xs cursor-pointer transition-transform active:scale-95"
                 >
                   🎁 Resgatar: +R$ {rewardToday.money} • +{rewardToday.morale} moral • +{rewardToday.energy} energia
                 </button>
               ) : (
-                <p className="text-[11px] text-muted-foreground font-semibold">
+                <p className="hidden md:block text-[11px] text-muted-foreground font-semibold">
                   Cumpre o objetivo (jogar ou treinar hoje) e resgata +R$ {rewardToday.money}, +{rewardToday.morale} moral e +{rewardToday.energy} energia — 1x por dia.
                 </p>
               ))}
@@ -735,18 +743,33 @@ export default function DashboardPage() {
             </button>
           </div>
 
-          {/* Resto escondido por toque (celular): essencial cabe sem rolar */}
+          {/* Menu tocável DENTRO do bloco: Jogar/Treinar/Resenha, presets e busca
+              aparecem aqui dentro (rolagem só interna da lista), página não rola. */}
           <button
             type="button"
-            aria-expanded={painelMais}
-            onClick={() => setPainelMais((v) => !v)}
-            className="md:hidden w-full min-h-11 rounded-2xl bg-secondary text-foreground font-black text-sm cursor-pointer flex items-center justify-center gap-2"
+            aria-expanded={menuAberto}
+            onClick={() => setMenuAberto((v) => !v)}
+            className="md:hidden w-full min-h-11 rounded-2xl bg-secondary text-foreground font-black text-sm cursor-pointer flex items-center justify-center gap-2 active:scale-[0.98] transition-transform"
           >
-            {painelMais ? 'Esconder o resto ▴' : 'Mais do painel ▾'}
+            {menuAberto ? 'Fechar menu ▴' : '☰ Menu — Jogar, Treinar, Resenha'}
           </button>
+          {menuAberto && (
+            <div className="md:hidden space-y-2">
+              <PortasPresets embutido />
+              <button
+                type="button"
+                aria-expanded={painelMais}
+                onClick={() => { setPainelMais((v) => !v); setMenuAberto(false); }}
+                className="w-full min-h-11 rounded-2xl bg-secondary/70 text-foreground font-black text-[13px] cursor-pointer active:scale-[0.98] transition-transform"
+              >
+                {painelMais ? 'Fechar painel completo ▴' : 'Painel completo — ficha, vida, tabelas ▾'}
+              </button>
+            </div>
+          )}
+          </section>
           <div className={painelMais ? 'block space-y-5' : 'hidden md:block md:space-y-5'}>
-          {/* Essencial: 3 portas + presets por objetivo, sem apagar função */}
-          <PortasPresets />
+          {/* Essencial desktop: 3 portas + presets (mobile fica no menu do bloco) */}
+          <div className="hidden md:block"><PortasPresets /></div>
 
           {/* Navegação Rápida de Abas do Dashboard */}
           <div className="bnr-scroll-row items-center border-b border-border text-[13px] font-bold max-w-full" aria-label="Abas do painel (deslize para ver mais)">
