@@ -370,6 +370,30 @@ class SoundEngine {
     } catch {}
   }
 
+  // Toque em menu/botão: sintetizado (zero download), curto e baixo.
+  // Qualidade Básico não baixa sample; mute respeitado; sem autoplay
+  // (só nasce de pointerdown real). Vibração curta onde o aparelho permite.
+  public playTap() {
+    if (this.muted) return;
+    try { navigator.vibrate?.(8); } catch { /* sem tátil, segue */ }
+    const ctx = this.initCtx();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.exponentialRampToValueAtTime(660, now + 0.035);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    } catch {}
+  }
+
   // 9. Som de Desbloqueio / Conquista
   public playUnlock() {
     if (this.playEtapaB('jingle', 0.4)) return;

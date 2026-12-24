@@ -4,6 +4,7 @@ import { Anton, Inter } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { PWARegistration } from '@/components/layout/PWARegistration';
+import { TapFeedback } from '@/components/layout/TapFeedback';
 import { LgpdBanner } from '@/components/layout/LgpdBanner';
 import { NatalBanner } from '@/components/layout/NatalBanner';
 import { PresenceHeartbeat } from '@/components/layout/PresenceHeartbeat';
@@ -130,6 +131,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <PWARegistration />
+          <TapFeedback />
           {children}
           <LgpdBanner />
           <PresenceHeartbeat />

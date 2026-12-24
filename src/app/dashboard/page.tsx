@@ -632,6 +632,64 @@ export default function DashboardPage() {
             )}
           </div>
 
+          {/* Essencial estilo clássico de carreira (inspiração adaptada, identidade Bola):
+              status em barras + Liga/Habilidades/Vida grandes + letreiro de notícias.
+              Só celular; no desktop o painel completo já mostra tudo. */}
+          <div className="md:hidden bnr-card p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-display text-base font-black truncate">
+                {mode === 'player' ? playerProfile?.name : managerProfile?.name}
+                <span className="ml-2 text-xs font-bold text-muted-foreground">
+                  {mode === 'player' ? playerProfile?.age : managerProfile?.age} anos
+                </span>
+              </p>
+              <span className="bnr-chip shrink-0" aria-label="Energia">
+                ❤️ {mode === 'player' ? Math.round(playerProfile?.energy ?? 0) : Math.round(managerProfile?.boardConfidence ?? 0)}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {([
+                ['Habilidades', mode === 'player' ? (playerProfile?.overall ?? 0) : (managerProfile?.boardConfidence ?? 0), 'bg-emerald-500'],
+                ['Felicidade', mode === 'player' ? (playerProfile?.morale ?? 0) : (managerProfile?.fansConfidence ?? 0), 'bg-amber-400'],
+                ['Estilo de Vida', mode === 'player'
+                  ? Math.min(100, (playerProfile?.lifestyleAssets?.length ?? 0) * 12 + (playerProfile?.relationshipFamily ?? 0) / 2)
+                  : (managerProfile?.fansConfidence ?? 0), 'bg-sky-400'],
+              ] as const).map(([label, value, color]) => (
+                <div key={label}>
+                  <div className="flex justify-between text-[10px] font-black uppercase tracking-wide">
+                    <span className="truncate">{label}</span>
+                    <span>{Math.round(value)}</span>
+                  </div>
+                  <div className="mt-1 h-2 rounded-full bg-secondary overflow-hidden" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}>
+                    <div className={`h-full rounded-full ${color}`} style={{ width: `${Math.max(0, Math.min(100, value))}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <Link href="/competicoes" className="min-h-14 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
+                <Trophy className="w-5 h-5" aria-hidden /> Liga
+              </Link>
+              <button type="button" onClick={() => { setTrainingType('penalty'); setIsTrainingModalOpen(true); }}
+                className="min-h-14 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
+                <Target className="w-5 h-5" aria-hidden /> Habilidades
+              </button>
+              <button type="button" onClick={() => { setActiveTab('life'); setPainelMais(true); }}
+                className="min-h-14 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
+                <Users className="w-5 h-5" aria-hidden /> Vida
+              </button>
+            </div>
+            <Link href="/noticias" className="block overflow-hidden rounded-lg bg-zinc-950/60 border border-border py-1.5" aria-label="Notícias da carreira">
+              <span className="bnr-ticker-track text-[11px] font-bold text-amber-300">
+                {[0, 1].map((i) => (
+                  <span key={i} className="pr-8">
+                    {(newsFeed[0]?.headline || 'A resenha da rodada tá no Jornal do Bola') + '  •  ' + (newsFeed[1]?.headline || 'Treina, joga e sobe da Série D pra Europa') + '  •  '}
+                  </span>
+                ))}
+              </span>
+            </Link>
+          </div>
+
           {/* Voltar amanhã: objetivo curto de hoje + sequência + compartilhar */}
           <div className="bnr-card border-amber-500/40 p-3 flex flex-wrap items-center gap-2.5">
             <span className="grid place-items-center w-10 h-10 shrink-0 rounded-2xl bg-amber-500/15 text-lg" aria-hidden>🎯</span>
@@ -671,7 +729,7 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={() => setIsShareCardOpen(true)}
-              className="flex-1 min-w-[170px] min-h-11 px-2.5 rounded-xl bg-[#25D366] text-zinc-950 font-black text-[11px] leading-tight cursor-pointer transition-transform active:scale-95"
+              className="hidden md:block flex-1 min-w-[170px] min-h-11 px-2.5 rounded-xl bg-[#25D366] text-zinc-950 font-black text-[11px] leading-tight cursor-pointer transition-transform active:scale-95"
             >
               Compartilhar carreira
             </button>

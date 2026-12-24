@@ -324,6 +324,11 @@ select option {
 }
 .signature-badge { animation: signaturePop .38s cubic-bezier(.2,1.4,.4,1) both; }
 
+/* Letreiro de notícias do Painel Essencial (identidade Bola: verde+dourado).
+   Texto duplicado no JSX pra loop sem salto; reduced-motion global para. */
+@keyframes bnrTicker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.bnr-ticker-track { display: inline-flex; white-space: nowrap; animation: bnrTicker 22s linear infinite; }
+
 /* Banner LGPD aberto: reserva espaço no fim da página p/ não cobrir
    botões do rodapé (qualidade da Altinha 3D, CTA) — auditoria 21/12. */
 body.lgpd-open { padding-bottom: 168px; }
