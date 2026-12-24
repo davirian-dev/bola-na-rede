@@ -63,8 +63,12 @@ export default function OnlineModePage() {
 
   type OnlineTab = 'arena' | 'ranking' | 'community_packs' | 'donation';
   const [activeTab, setActiveTab] = useState<OnlineTab>('arena');
+  // ?aba=ranking abre direto no ranking. Adiado pro próximo frame: sem
+  // setState síncrono no efeito (lint) e sem divergir da hidratação.
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('aba') === 'ranking') setActiveTab('ranking');
+    if (new URLSearchParams(window.location.search).get('aba') !== 'ranking') return;
+    const frame = requestAnimationFrame(() => setActiveTab('ranking'));
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   // Estados de Leaderboard e Sincronização

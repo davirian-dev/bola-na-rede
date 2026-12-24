@@ -576,13 +576,19 @@ function stripDangerousKeys(value: unknown, depth = 0): unknown {
  * Saneamento de save IMPORTADO (arquivo é dado não confiável): tetos de
  * sanidade em economia/atributos, nomes truncados, cores validadas e
  * chaves perigosas removidas. NÃO roda no boot nem na migração — save
- * legítimo do aparelho nunca é reescrito por isto. Limite estrutural:
- * planTier/economia locais seguem forjáveis por quem edita o próprio
- * navegador; entitlement de verdade exige servidor (ver auditoria).
+ * legítimo do aparelho nunca é reescrito por isto.
+ *
+ * planTier do arquivo NUNCA concede PRO (matriz 24/12/2026): arquivo
+ * importado é dado não confiável e PRO é entitlement da conta
+ * (profiles.plan no Supabase), não da carreira. O saneado nasce 'free' e
+ * buildReplacementState preserva o plano atual do aparelho/conta — quem
+ * é PRO logado não perde, quem importou save alheio não ganha. Limite
+ * honesto: editar o próprio localStorage ainda forja o PRO local de
+ * visitante/offline (cache cosmético); logado, o servidor rebaixa.
  */
 export function sanitizeImportedState(input: UnknownRecord): UnknownRecord {
   const state = stripDangerousKeys(input) as UnknownRecord;
-  if (state.planTier !== 'pro' && state.planTier !== 'free') state.planTier = 'free';
+  state.planTier = 'free';
   setClamped(state, 'generation', 1, 20);
   if (Array.isArray(state.trophies)) state.trophies = state.trophies.slice(0, 500);
   if (Array.isArray(state.unlockedLegendCardIds)) {
@@ -664,12 +670,16 @@ export function sanitizeImportedState(input: UnknownRecord): UnknownRecord {
 
 /** Serializa a carreira atual no formato de arquivo exportável. */
 export function serializeSaveFile(state: UnknownRecord, exportedAt: Date = new Date()): string {
+  // planTier não viaja no arquivo: PRO é da conta (profiles.plan), não da
+  // carreira exportável — importar nunca concede nem precisa carregar.
+  const { planTier: _planTier, ...exported } = stripTransientState(state);
+  void _planTier;
   return JSON.stringify({
     app: SAVE_APP_ID,
     kind: SAVE_KIND,
     saveVersion: SAVE_VERSION,
     exportedAt: exportedAt.toISOString(),
-    state: stripTransientState(state),
+    state: exported,
   });
 }
 
@@ -786,6 +796,10 @@ export function parseSaveFile(text: string): ParseSaveResult {
  * atual que não exista no arquivo — sem isso, ex.: importar um save de
  * jogador manteria o `managerProfile` antigo grudado. Actions (funções)
  * nunca são tocadas.
+ *
+ * planTier é exceção: entitlement não vem do arquivo (ver
+ * sanitizeImportedState) nem some na importação — vale o plano atual do
+ * aparelho/conta, que o sync/login reconfirma contra profiles.plan.
  */
 export function buildReplacementState(current: UnknownRecord, imported: UnknownRecord): UnknownRecord {
   const replacement: UnknownRecord = {};
@@ -793,7 +807,9 @@ export function buildReplacementState(current: UnknownRecord, imported: UnknownR
     if (typeof value === 'function') continue;
     if (!(key in imported)) replacement[key] = undefined;
   }
-  return { ...replacement, ...stripTransientState(imported) };
+  const next = { ...replacement, ...stripTransientState(imported) };
+  next.planTier = current.planTier === 'pro' ? 'pro' : 'free';
+  return next;
 }
 
 // ---------------------------------------------------------------------------

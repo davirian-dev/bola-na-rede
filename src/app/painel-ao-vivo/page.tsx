@@ -26,7 +26,11 @@ export default function PainelAoVivo() {
   const [total, setTotal] = useState(0);
   const [porPagina, setPorPagina] = useState<Record<string, number>>({});
   const [pico, setPico] = useState(0);
-  const [erro, setErro] = useState('');
+  const [erroConexao, setErroConexao] = useState('');
+  // Erro de configuração é derivado (sem setState síncrono no efeito).
+  const erro = ok && !isSupabaseConfigured()
+    ? 'Supabase não configurado neste ambiente.'
+    : erroConexao;
 
   useEffect(() => {
     const k = new URLSearchParams(location.search).get('k') ?? '';
@@ -34,12 +38,11 @@ export default function PainelAoVivo() {
   }, []);
 
   useEffect(() => {
-    if (!ok) return;
-    if (!isSupabaseConfigured()) { setErro('Supabase não configurado neste ambiente.'); return; }
+    if (!ok || !isSupabaseConfigured()) return;
     let cleanup: (() => void) | undefined;
     (async () => {
       const supabase = await getSupabase();
-      if (!supabase) { setErro('Não deu pra conectar na presença.'); return; }
+      if (!supabase) { setErroConexao('Não deu pra conectar na presença.'); return; }
       const channel = supabase.channel(PRESENCE_CHANNEL);
       channel
         .on('presence', { event: 'sync' }, () => {
