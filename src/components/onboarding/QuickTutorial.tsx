@@ -26,6 +26,12 @@ const STEPS = [
     text: 'Arraste pra mirar e solte pra chutar ou passar. Deslize sem soltar pra tabelar com os companheiros até o gol. Toque sozinho não executa — e sempre tem botão alternativo se preferir.',
   },
   {
+    title: 'Na partida, os 22 se mexem',
+    subtitle: 'Bloco, pressão e saída de bola',
+    icon: '🏟️',
+    text: 'O anel dourado é você, com nome e fôlego. O losango azul marca o companheiro mais perto da bola (próxima troca), o time inteiro desloca com a bola e o defensor mais próximo contém sem dar bote seco. Depois de gol, a bola volta pro centro: saída de bola travada por um instante.',
+  },
+  {
     title: 'Freestyle, X1 e altinha',
     subtitle: 'Criatividade vale mais que repetição',
     icon: '🔥',
@@ -156,7 +162,7 @@ export function QuickTutorial({ forceOpen = false, suppressAutoOpen = false, onC
         {/* Textos */}
         <div className="space-y-1.5">
           <span className="bnr-eyebrow">
-            Passo {currentStep + 1} de {STEPS_ACTIVE.length}
+            Passo {currentStep + 1} de {STEPS_ACTIVE.length} · menos de 1 min
           </span>
           <h2 id="bnr-tutorial-title" className="font-display text-xl md:text-2xl font-black text-foreground">{step.title}</h2>
           <p className="text-sm text-muted-foreground font-semibold">{step.subtitle}</p>

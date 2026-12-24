@@ -48,6 +48,32 @@ import { TacticalBoardMinigame } from '@/components/manager/TacticalBoardMinigam
 import { ManagerSpeechMinigame } from '@/components/manager/ManagerSpeechMinigame';
 import { ChibiCharacter, drawChibiSprite, useChibiPack } from '@/components/game/ChibiCharacter';
 import { chibiActionForMoment, chibiFacingForMoment, chibiFrame } from '@/engine/chibiV4';
+import {
+  advanceStride,
+  ballDampForWeather,
+  BALL_VISUAL,
+  computeTacticalTargets,
+  createGoalCutscene,
+  createKickoffLock,
+  crowdDots,
+  goalCutsceneState,
+  kickoffLockState,
+  limbSwing,
+  MATCH_VISUAL_CONFIG,
+  nextControlledIndex,
+  pickControlledIndex,
+  pushBallTrail,
+  shortPlayerName,
+  skipGoalCutscene,
+  squadVariants,
+  stepTowards,
+  type CharacterVariant,
+  type CrowdDot,
+  type GoalCutscene,
+  type KickoffLock,
+  type Vec,
+  type VisualGender,
+} from '@/engine/matchVisuals';
 import { 
   Play, 
   Pause, 
@@ -107,6 +133,146 @@ const DEFAULT_SUB_ATTRIBUTES: PlayerAttributes = {
   vision: 65,
   composure: 65,
 };
+
+interface VisualPlayerState {
+  pos: Vec;
+  phase: number;
+  speed: number;
+  variant: CharacterVariant;
+}
+
+/**
+ * Mini-jogador procedural (zero download — vale pro Básico): corpo na cor do
+ * kit, cabeça com tom de pele/cabelo variados (incl. jogadoras de cabelo
+ * longo/coque/trança) e pernas/braços balançando pela velocidade real de
+ * deslocamento. Substitui os pontinhos parados de 4,5px.
+ */
+function drawMiniPlayer(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  variant: CharacterVariant,
+  swing: ReturnType<typeof limbSwing>,
+  scale = 1,
+) {
+  const bob = swing.bob * scale;
+  const feetY = y + 9 * scale;
+  const hipY = y + 2.5 * scale - bob;
+  const shoulderY = y - 4 * scale - bob;
+  const headY = y - 8 * scale - bob;
+  const headR = 3.6 * scale;
+
+  // Sombra no gramado
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  ctx.beginPath();
+  ctx.ellipse(x, feetY + 1.2 * scale, 6 * scale, 2 * scale, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.lineCap = 'round';
+  // Pernas (meião na cor secundária + chuteira escura)
+  for (const side of [-1, 1]) {
+    const footX = x + side * 2.4 * scale + swing.legSwing * side * scale;
+    const footY = feetY - Math.max(0, swing.legSwing * side) * 0.55 * scale;
+    ctx.strokeStyle = variant.skinTone;
+    ctx.lineWidth = 2.1 * scale;
+    ctx.beginPath();
+    ctx.moveTo(x + side * 2 * scale, hipY);
+    ctx.lineTo(footX, footY - 2.6 * scale);
+    ctx.stroke();
+    ctx.strokeStyle = variant.kitSecondary;
+    ctx.beginPath();
+    ctx.moveTo(footX, footY - 2.6 * scale);
+    ctx.lineTo(footX, footY);
+    ctx.stroke();
+    ctx.fillStyle = '#111827';
+    ctx.beginPath();
+    ctx.ellipse(footX + 0.8 * scale, footY + 0.4 * scale, 1.9 * scale, 1 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Cabelo longo/trança/dreads atrás do corpo
+  if (variant.hairStyle === 'longo' || variant.hairStyle === 'dreads') {
+    ctx.fillStyle = variant.hairColor;
+    ctx.beginPath();
+    ctx.ellipse(x, headY + 3.4 * scale, headR + 1.1 * scale, 6.4 * scale, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (variant.hairStyle === 'tranca') {
+    ctx.strokeStyle = variant.hairColor;
+    ctx.lineWidth = 1.8 * scale;
+    ctx.beginPath();
+    ctx.moveTo(x + headR * 0.7, headY);
+    ctx.quadraticCurveTo(x + headR + 2 * scale, headY + 5 * scale, x + headR + 0.6 * scale, shoulderY + 4 * scale);
+    ctx.stroke();
+  }
+
+  // Shorts + camisa do kit com faixa secundária
+  ctx.fillStyle = variant.shorts;
+  ctx.fillRect(x - 4.2 * scale, hipY - 1.4 * scale, 8.4 * scale, 3.6 * scale);
+  ctx.fillStyle = variant.kitPrimary;
+  ctx.beginPath();
+  ctx.roundRect(x - 4.8 * scale, shoulderY - 1 * scale, 9.6 * scale, 7.6 * scale, 2.4 * scale);
+  ctx.fill();
+  ctx.fillStyle = variant.kitSecondary;
+  ctx.globalAlpha = 0.85;
+  ctx.fillRect(x - 1.1 * scale, shoulderY - 1 * scale, 2.2 * scale, 7.6 * scale);
+  ctx.globalAlpha = 1;
+
+  // Braços balançando ao contrário das pernas
+  for (const side of [-1, 1]) {
+    const handX = x + side * 6.4 * scale + swing.armSwing * side * scale;
+    const handY = hipY + 0.6 * scale - Math.max(0, -swing.armSwing * side) * 0.4 * scale;
+    ctx.strokeStyle = variant.kitPrimary;
+    ctx.lineWidth = 2.4 * scale;
+    ctx.beginPath();
+    ctx.moveTo(x + side * 4.4 * scale, shoulderY + 0.6 * scale);
+    ctx.lineTo(x + side * 5.6 * scale, (shoulderY + handY) / 2);
+    ctx.stroke();
+    ctx.strokeStyle = variant.skinTone;
+    ctx.lineWidth = 1.9 * scale;
+    ctx.beginPath();
+    ctx.moveTo(x + side * 5.6 * scale, (shoulderY + handY) / 2);
+    ctx.lineTo(handX, handY);
+    ctx.stroke();
+  }
+
+  // Cabeça + cabelo por estilo
+  ctx.fillStyle = variant.skinTone;
+  ctx.beginPath();
+  ctx.arc(x, headY, headR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = variant.hairColor;
+  if (variant.hairStyle === 'afro') {
+    ctx.beginPath();
+    ctx.arc(x, headY - 1.6 * scale, headR + 1.5 * scale, Math.PI, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x - headR, headY - 0.6 * scale, 1.9 * scale, 0, Math.PI * 2);
+    ctx.arc(x + headR, headY - 0.6 * scale, 1.9 * scale, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (variant.hairStyle === 'coque') {
+    ctx.beginPath();
+    ctx.arc(x, headY - headR - 1.2 * scale, 1.9 * scale, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, headY - 0.8 * scale, headR, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.fill();
+  } else if (variant.hairStyle === 'buzz') {
+    ctx.beginPath();
+    ctx.arc(x, headY - 0.5 * scale, headR, Math.PI * 1.08, Math.PI * 1.92);
+    ctx.lineTo(x + headR * 0.8, headY - 0.5 * scale);
+    ctx.closePath();
+    ctx.fill();
+  } else if (variant.hairStyle !== 'careca') {
+    // curto / longo / tranca / dreads / franja: tampa de cabelo
+    ctx.beginPath();
+    ctx.arc(x, headY - 0.9 * scale, headR + 0.3 * scale, Math.PI * 0.98, Math.PI * 2.02);
+    ctx.fill();
+    if (variant.hairStyle === 'franja') {
+      ctx.fillRect(x - headR, headY - 1.7 * scale, headR * 2, 1.5 * scale);
+    }
+  }
+}
 
 export function LiveMatchModal({
   isOpen,
@@ -191,6 +357,16 @@ export function LiveMatchModal({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const chibiPack = useChibiPack('goal');
   const ballPosRef = useRef({ x: 160, y: 75, targetX: 160, targetY: 75 });
+  // Visuais da partida (lote movimento): estado dos 22 mini-jogadores,
+  // rastro da bola, trava de saída e espelho p/ o loop de desenho.
+  const visualPlayersRef = useRef<{ key: string; home: VisualPlayerState[]; away: VisualPlayerState[] } | null>(null);
+  const ballTrailRef = useRef<Vec[]>([]);
+  const kickoffLockRef = useRef<KickoffLock | null>(null);
+  const kickoffArmedRef = useRef(false);
+  const nearestRingRef = useRef(-1);
+  const goalCutsceneRef = useRef<GoalCutscene | null>(null);
+  const crowdRef = useRef<{ key: string; dots: CrowdDot[] } | null>(null);
+  const visualInfoRef = useRef({ minute: 0, effort: 2 as 1 | 2 | 3, userName: 'Você', userGender: undefined as VisualGender | undefined, userPosition: undefined as Position | undefined, userEnergy: undefined as number | undefined });
   const [viewTab, setViewTab] = useState<'radar' | 'lineups'>('radar');
 
   // Estatísticas de Impedimento e VAR
@@ -327,6 +503,52 @@ export function LiveMatchModal({
   useEffect(() => { postureRef.current = tacticPosture; }, [tacticPosture]);
   useEffect(() => { effortRef.current = effortLevel; }, [effortLevel]);
   useEffect(() => { homeLineupRef.current = homeLineup; }, [homeLineup]);
+  useEffect(() => {
+    visualInfoRef.current = {
+      minute,
+      effort: effortLevel,
+      userName: userActorName,
+      userGender: playerProfile?.gender === 'feminino' ? 'F' : playerProfile?.gender === 'masculino' ? 'M' : undefined,
+      userPosition: playerProfile?.position,
+      userEnergy: playerProfile?.energy,
+    };
+  });
+  const startKickoffLock = () => {
+    ballPosRef.current = { x: 160, y: 75, targetX: 160, targetY: 75 };
+    ballTrailRef.current = [];
+    kickoffLockRef.current = createKickoffLock(performance.now());
+  };
+  useEffect(() => {
+    if (!isOpen) {
+      // Reabre na próxima partida: trava de saída vale de novo.
+      kickoffArmedRef.current = false;
+      return;
+    }
+    if (kickoffArmedRef.current) return;
+    kickoffArmedRef.current = true;
+    if (!snapshot || snapshot.minute === 0) startKickoffLock();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+  const prevGoalTotalRef = useRef(homeScore + awayScore);
+  const prevScoreRef = useRef({ home: homeScore, away: awayScore });
+  useEffect(() => {
+    const total = homeScore + awayScore;
+    if (total > prevGoalTotalRef.current && isOpen && !isFinished) {
+      startKickoffLock();
+      // Cutscene curta de gol: banner por ~1,6s sem pausar a simulação;
+      // toque no campo pula (onClick do canvas).
+      const homeScored = homeScore > prevScoreRef.current.home;
+      const lastScorer = scorers[scorers.length - 1];
+      goalCutsceneRef.current = createGoalCutscene(
+        performance.now(),
+        homeScored ? homeClub.name : awayClub.name,
+        lastScorer?.name,
+      );
+    }
+    prevGoalTotalRef.current = total;
+    prevScoreRef.current = { home: homeScore, away: awayScore };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [homeScore, awayScore]);
   useEffect(() => { awayLineupRef.current = awayLineup; }, [awayLineup]);
   useEffect(() => {
     userOutRef.current = userInjuredInMatch || userSentOff || userSubbedOff;
@@ -453,8 +675,10 @@ export function LiveMatchModal({
     const defendingClub = isHomeAttacking ? awayClub : homeClub;
     const attackingPlayers = isHomeAttacking ? homeLineupRef.current.length : awayLineupRef.current.length;
 
-    ballPosRef.current.targetX = isHomeAttacking ? 220 + Math.random() * 60 : 30 + Math.random() * 60;
-    ballPosRef.current.targetY = 30 + Math.random() * 90;
+    if (!kickoffLockState(kickoffLockRef.current, performance.now()).locked) {
+      ballPosRef.current.targetX = isHomeAttacking ? 220 + Math.random() * 60 : 30 + Math.random() * 60;
+      ballPosRef.current.targetY = 30 + Math.random() * 90;
+    }
 
     // Pênalti a favor (Onda B: alcançável na partida). Cobrador oficial
     // usuário cobra no minigame; senão o cobrador do time decide (76%).
@@ -852,7 +1076,38 @@ export function LiveMatchModal({
       ctx.strokeRect(10, (h - 60) / 2, 28, 60);
       ctx.strokeRect(w - 38, (h - 60) / 2, 28, 60);
 
-      // 1. Renderiza os 11 Jogadores Mandantes (4-3-3 Tático com Micro-Movimentos)
+      const reducedMotionCrowd = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      // Torcida instanciada nas cores dos clubes (faixas topo/fundo);
+      // quantidade governada pela qualidade gráfica, Básico leve.
+      {
+        const quality = (() => { try { return localStorage.getItem('bnr_graphics_quality') || 'auto'; } catch { return 'auto'; } })();
+        const crowdKey = `${quality}|${homeClub.primaryColor}|${awayClub.primaryColor}`;
+        if (!crowdRef.current || crowdRef.current.key !== crowdKey) {
+          crowdRef.current = {
+            key: crowdKey,
+            dots: crowdDots(
+              quality,
+              [homeClub.primaryColor || '#dc2626', homeClub.secondaryColor || '#ffffff'],
+              [awayClub.primaryColor || '#1d4ed8', awayClub.secondaryColor || '#ffffff'],
+            ),
+          };
+        }
+        const band = MATCH_VISUAL_CONFIG.crowd.bandHeight;
+        const dotSize = MATCH_VISUAL_CONFIG.crowd.dotSize;
+        const excited = goalCutsceneState(goalCutsceneRef.current, performance.now()).active;
+        for (const dot of crowdRef.current.dots) {
+          const bounce = reducedMotionCrowd ? 0 : Math.abs(Math.sin(tick * (excited ? 0.35 : 0.12) + dot.phase)) * (excited ? 2.4 : 1);
+          ctx.fillStyle = dot.color;
+          ctx.fillRect(dot.u * w, 1 + dot.v * (band - 3) - bounce * 0.4, dotSize, dotSize);
+          ctx.fillRect(dot.u * w, h - band + 1 + dot.v * (band - 3) - bounce * 0.4, dotSize, dotSize);
+        }
+      }
+
+      // --- Os 22 em campo (lote movimento) ---------------------------------
+      // Antes: pontinhos de 4,5px parados na formação. Agora: mini-jogadores
+      // procedurais (zero download, Básico incluso) andando pro alvo tático —
+      // bloco desloca com a bola, os mais próximos pressionam, ninguém
+      // amontoa — com pernas/braços pela velocidade real de deslocamento.
       const homeBasePos = [
         { x: 24, y: 75, pos: 'GOL' },
         { x: 58, y: 24, pos: 'LD' },
@@ -866,98 +1121,276 @@ export function LiveMatchModal({
         { x: 144, y: 75, pos: 'ATA' },
         { x: 136, y: 118, pos: 'PE' },
       ];
+      const awayBasePos = homeBasePos.map((p) => ({ x: w - p.x, y: p.y, pos: p.pos }));
 
-      homeBasePos.forEach((p, idx) => {
-        const floatX = Math.sin(tick * 0.05 + idx) * 2;
-        const floatY = Math.cos(tick * 0.05 + idx * 1.3) * 2;
-        const px = p.x + floatX;
-        const py = p.y + floatY;
-        const isUserPlayer = isUserHome && mode === 'player' && idx === 10;
+      const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+      const now = performance.now();
+      const lockState = kickoffLockState(kickoffLockRef.current, now);
+      const dtSec = Math.min(0.05, dtScale / 60);
 
-        ctx.fillStyle = homeClub.primaryColor || '#dc2626';
-        ctx.beginPath();
-        ctx.arc(px, py, isUserPlayer ? 6.5 : 4.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = isUserPlayer ? '#facc15' : (homeClub.secondaryColor || '#ffffff');
-        ctx.lineWidth = isUserPlayer ? 2 : 1;
-        ctx.stroke();
-
-        if (isUserPlayer) {
-          if (chibiPack) drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, facing: 'goal', ...chibiFrame(performance.now(), {}, 1.3) });
-          // Indicador Dourado do Atleta do Usuário
-          ctx.fillStyle = '#facc15';
-          ctx.beginPath();
-          ctx.arc(px, py - 8, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      });
-
-      // 2. Renderiza os 11 Jogadores Visitantes (Espelhado com Micro-Movimentos)
-      const awayBasePos = [
-        { x: w - 24, y: 75, pos: 'GOL' },
-        { x: w - 58, y: 24, pos: 'LE' },
-        { x: w - 50, y: 56, pos: 'ZAG' },
-        { x: w - 50, y: 94, pos: 'ZAG' },
-        { x: w - 58, y: 126, pos: 'LD' },
-        { x: w - 88, y: 75, pos: 'VOL' },
-        { x: w - 112, y: 46, pos: 'MC' },
-        { x: w - 112, y: 104, pos: 'MEI' },
-        { x: w - 136, y: 32, pos: 'PE' },
-        { x: w - 144, y: 75, pos: 'ATA' },
-        { x: w - 136, y: 118, pos: 'PD' },
-      ];
-
-      awayBasePos.forEach((p, idx) => {
-        const floatX = Math.cos(tick * 0.05 + idx * 1.1) * 2;
-        const floatY = Math.sin(tick * 0.05 + idx) * 2;
-        const px = p.x + floatX;
-        const py = p.y + floatY;
-        const isUserPlayer = isUserAway && mode === 'player' && idx === 10;
-
-        ctx.fillStyle = awayClub.primaryColor || '#1d4ed8';
-        ctx.beginPath();
-        ctx.arc(px, py, isUserPlayer ? 6.5 : 4.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = isUserPlayer ? '#facc15' : (awayClub.secondaryColor || '#ffffff');
-        ctx.lineWidth = isUserPlayer ? 2 : 1;
-        ctx.stroke();
-
-        if (isUserPlayer) {
-          if (chibiPack) drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, facing: 'goal', flip: true, ...chibiFrame(performance.now(), {}, 1.3) });
-          ctx.fillStyle = '#facc15';
-          ctx.beginPath();
-          ctx.arc(px, py - 8, 2.5, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      });
-
-      // 3. Bola interpolando suavemente no gramado
+      // Bola primeiro: o alvo tático dos 22 depende de onde ela está.
+      // Na trava de saída ela fica no centro até liberar (~1,2s).
       const ball = ballPosRef.current;
-      const ballDamp = dampFactor(0.08, dtScale);
-      ball.x += (ball.targetX - ball.x) * ballDamp;
-      ball.y += (ball.targetY - ball.y) * ballDamp;
-
-      // Limita a bola às linhas do gramado
+      if (lockState.locked) {
+        ball.x = w / 2;
+        ball.y = h / 2;
+        ball.targetX = w / 2;
+        ball.targetY = h / 2;
+        ballTrailRef.current = [];
+      } else {
+        const ballDamp = dampFactor(ballDampForWeather(vip.weather), dtScale);
+        ball.x += (ball.targetX - ball.x) * ballDamp;
+        ball.y += (ball.targetY - ball.y) * ballDamp;
+        ballTrailRef.current = pushBallTrail(ballTrailRef.current, ball);
+      }
       const clampedX = Math.max(14, Math.min(w - 14, ball.x));
       const clampedY = Math.max(14, Math.min(h - 14, ball.y));
+      const ballPos = { x: clampedX, y: clampedY };
 
-      // Sombra da Bola
-      ctx.fillStyle = 'rgba(0,0,0,0.35)';
-      ctx.beginPath();
-      ctx.arc(clampedX, clampedY + 2.5, 3.5, 0, Math.PI * 2);
-      ctx.fill();
+      // Variantes por elenco (semente = id do jogador; gênero real do NPC
+      // quando o elenco tem, mistura garantida quando não tem).
+      const homeLineupNow = homeLineupRef.current;
+      const awayLineupNow = awayLineupRef.current;
+      const variantKey = `${homeLineupNow.map((p) => p.id).join(',')}|${awayLineupNow.map((p) => p.id).join(',')}`;
+      if (!visualPlayersRef.current || visualPlayersRef.current.key !== variantKey) {
+        const genderOf = (club: Club, id: string | undefined): VisualGender | undefined => {
+          const roster = [...(club.roster || []), ...(club.youthRoster || [])];
+          const found = roster.find((p) => p.id === id);
+          return found?.gender === 'feminino' ? 'F' : found?.gender === 'masculino' ? 'M' : undefined;
+        };
+        const buildTeam = (
+          lineup: typeof homeLineupNow,
+          base: typeof homeBasePos,
+          club: Club,
+          isUserTeam: boolean,
+          previous: VisualPlayerState[] | undefined,
+        ): VisualPlayerState[] => {
+          const variants = squadVariants(
+            base.map((_, idx) => lineup[idx]?.id ?? `${club.id}-${idx}`),
+            {
+              kitPrimary: club.primaryColor || '#dc2626',
+              kitSecondary: club.secondaryColor || '#ffffff',
+              genders: base.map((_, idx) =>
+                isUserTeam && mode === 'player' && idx === 10
+                  ? visualInfoRef.current.userGender
+                  : genderOf(club, lineup[idx]?.id),
+              ),
+            },
+          );
+          return base.map((p, idx) => ({
+            pos: previous?.[idx]?.pos ?? { x: p.x, y: p.y },
+            phase: previous?.[idx]?.phase ?? idx * 1.37,
+            speed: 0,
+            variant: variants[idx] as CharacterVariant,
+          }));
+        };
+        visualPlayersRef.current = {
+          key: variantKey,
+          home: buildTeam(homeLineupNow, homeBasePos, homeClub, isUserHome, visualPlayersRef.current?.home),
+          away: buildTeam(awayLineupNow, awayBasePos, awayClub, isUserAway, visualPlayersRef.current?.away),
+        };
+      }
+      const visual = visualPlayersRef.current;
 
-      // Bola Branca com contorno
-      ctx.fillStyle = '#ffffff';
+      // Alvos: na trava de saída todo mundo volta pra formação; liberada a
+      // bola, bloco + pressão conforme a posição dela.
+      const targetsFor = (base: typeof homeBasePos, defendGoalX: number) =>
+        lockState.locked
+          ? base.map((p) => ({ x: p.x, y: p.y }))
+          : computeTacticalTargets(
+              base.map((p, idx) => ({ base: { x: p.x, y: p.y }, isGoalkeeper: idx === 0 })),
+              ballPos,
+              { pitch: { w, h }, defendGoalX, nowMs: now },
+            );
+      const homeTargets = targetsFor(homeBasePos, 10);
+      const awayTargets = targetsFor(awayBasePos, w - 10);
+
+      const stepTeam = (team: VisualPlayerState[], targets: Vec[]) => {
+        team.forEach((player, idx) => {
+          const target = targets[idx] as Vec;
+          const maxSpeed = idx === 0 ? MATCH_VISUAL_CONFIG.movement.goalkeeperMaxSpeed : MATCH_VISUAL_CONFIG.movement.outfieldMaxSpeed;
+          const step = reducedMotion
+            ? { pos: target, speed: 0 }
+            : stepTowards(player.pos, target, maxSpeed, dtSec);
+          player.pos = step.pos;
+          player.speed = step.speed;
+          player.phase = advanceStride(player.phase, Math.max(step.speed, 5), dtSec);
+        });
+      };
+      stepTeam(visual.home, homeTargets);
+      stepTeam(visual.away, awayTargets);
+
+      // Troca pro mais perto da bola: anel claro marca quem está pressionando.
+      const allPositions = [...visual.home.map((p) => p.pos), ...visual.away.map((p) => p.pos)];
+      nearestRingRef.current = lockState.locked
+        ? -1
+        : pickControlledIndex(allPositions, ballPos, nearestRingRef.current);
+
+      const drawTeam = (team: VisualPlayerState[], teamOffset: number, isUserTeam: boolean, flipChibi: boolean) => {
+        // Ordena por Y pra quem está "atrás" não cobrir quem está na frente.
+        const order = team.map((_, idx) => idx).sort((a, b) => (team[a] as VisualPlayerState).pos.y - (team[b] as VisualPlayerState).pos.y);
+        for (const idx of order) {
+          const player = team[idx] as VisualPlayerState;
+          const { x: px, y: py } = player.pos;
+          const isUserPlayer = isUserTeam && mode === 'player' && idx === 10;
+
+          if (nearestRingRef.current === teamOffset + idx && !isUserPlayer) {
+            ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.ellipse(px, py + 10, 8, 3, 0, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+
+          if (isUserPlayer && chibiPack) {
+            // Sprite chibi do usuário quando o pacote existe (sem regressão
+            // do golden); o mini-jogador procedural é o caminho do Básico.
+            drawChibiSprite(ctx, chibiPack, { x: px, y: py + 14, height: 52, facing: 'goal', flip: flipChibi, ...chibiFrame(now, {}, 1.3) });
+          } else {
+            const swing = limbSwing(player.phase, Math.max(player.speed, 4), reducedMotion);
+            drawMiniPlayer(ctx, px, py, player.variant, swing, isUserPlayer ? 1.3 : 1);
+          }
+
+          if (isUserPlayer) {
+            // Anel pulsante no chão + nome curto + barra de fôlego.
+            const pulse = reducedMotion ? 0 : Math.sin(now / 280) * 1.6;
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(px, py + (chibiPack ? 15 : 12), 10 + pulse, 3.6 + pulse * 0.35, 0, 0, Math.PI * 2);
+            ctx.stroke();
+
+            const label = shortPlayerName(visualInfoRef.current.userName);
+            ctx.font = 'bold 8px system-ui, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+            const labelY = py - (chibiPack ? 40 : 17);
+            ctx.strokeText(label, px, labelY);
+            ctx.fillStyle = '#fde68a';
+            ctx.fillText(label, px, labelY);
+
+            const stamina = staminaAtMinute({
+              minute: visualInfoRef.current.minute,
+              effort: visualInfoRef.current.effort,
+              position: visualInfoRef.current.userPosition,
+              startEnergy: visualInfoRef.current.userEnergy,
+            });
+            const barW = 24;
+            const barY = py + (chibiPack ? 19 : 15.5);
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(px - barW / 2, barY, barW, 3.6);
+            ctx.fillStyle = stamina > 50 ? '#4ade80' : stamina > 25 ? '#facc15' : '#f87171';
+            ctx.fillRect(px - barW / 2 + 0.6, barY + 0.6, (barW - 1.2) * Math.max(0, Math.min(100, stamina)) / 100, 2.4);
+          }
+        }
+      };
+      drawTeam(visual.home, 0, isUserHome, false);
+      drawTeam(visual.away, 11, isUserAway, true);
+
+      // Troca assistida: losango oco sobre o próximo jogador do time do
+      // usuário (companheiro mais perto da bola, fora o próprio usuário).
+      if (mode === 'player' && !lockState.locked) {
+        const userTeam = isUserHome ? visual.home : visual.away;
+        const nextIdx = nextControlledIndex(userTeam.map((pl) => pl.pos), ballPos, 10);
+        const nextPlayer = nextIdx >= 0 ? userTeam[nextIdx] : undefined;
+        if (nextPlayer) {
+          const nx = nextPlayer.pos.x;
+          const ny = nextPlayer.pos.y - 16;
+          ctx.strokeStyle = 'rgba(125,211,252,0.95)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(nx, ny - 4);
+          ctx.lineTo(nx + 4, ny);
+          ctx.lineTo(nx, ny + 4);
+          ctx.lineTo(nx - 4, ny);
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+
+      // Bola maior, contorno forte, brilho, sombra e rastro curto.
+      ballTrailRef.current.forEach((pt, i) => {
+        const alpha = ((i + 1) / Math.max(1, ballTrailRef.current.length)) * 0.35;
+        ctx.fillStyle = `rgba(250,204,21,${alpha.toFixed(3)})`;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 2 + alpha * 6, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.beginPath();
-      ctx.arc(clampedX, clampedY, 4.5, 0, Math.PI * 2);
+      ctx.ellipse(clampedX, clampedY + BALL_VISUAL.shadowOffsetY, BALL_VISUAL.radius * 0.95, 2.6, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#000000';
-      ctx.lineWidth = 1;
+      ctx.fillStyle = BALL_VISUAL.fillColor;
+      ctx.beginPath();
+      ctx.arc(clampedX, clampedY, BALL_VISUAL.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = BALL_VISUAL.outlineColor;
+      ctx.lineWidth = BALL_VISUAL.outlineWidth;
       ctx.stroke();
+      ctx.fillStyle = BALL_VISUAL.outlineColor;
+      ctx.beginPath();
+      ctx.arc(clampedX, clampedY, 2.1, 0, Math.PI * 2);
+      ctx.arc(clampedX - 3.8, clampedY - 2.6, 1.2, 0, Math.PI * 2);
+      ctx.arc(clampedX + 3.8, clampedY - 2.6, 1.2, 0, Math.PI * 2);
+      ctx.arc(clampedX - 3.4, clampedY + 3.2, 1.2, 0, Math.PI * 2);
+      ctx.arc(clampedX + 3.4, clampedY + 3.2, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.9)';
+      ctx.beginPath();
+      ctx.arc(clampedX - 2.4, clampedY - 2.8, BALL_VISUAL.highlightRadius * 0.55, 0, Math.PI * 2);
+      ctx.fill();
 
+      // Aviso da trava de saída com barra de progresso.
+      if (lockState.locked) {
+        const pillW = 118;
+        const pillX = w / 2 - pillW / 2;
+        const pillY = 14;
+        ctx.fillStyle = 'rgba(0,0,0,0.68)';
+        ctx.beginPath();
+        ctx.roundRect(pillX, pillY, pillW, 20, 10);
+        ctx.fill();
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('Saída de bola', w / 2, pillY + 13.5);
+        ctx.fillStyle = '#facc15';
+        ctx.fillRect(pillX + 10, pillY + 16.5, (pillW - 20) * lockState.progress, 2);
+      }
+
+      // Cutscene curta de gol (não pausa o jogo; toque no campo pula).
+      {
+        const cutscene = goalCutsceneRef.current;
+        const cutState = goalCutsceneState(cutscene, now);
+        if (cutscene && cutState.active) {
+          const fade = cutState.progress < 0.15
+            ? cutState.progress / 0.15
+            : cutState.progress > 0.8
+              ? (1 - cutState.progress) / 0.2
+              : 1;
+          ctx.fillStyle = `rgba(0,0,0,${(0.45 * fade).toFixed(3)})`;
+          ctx.fillRect(0, 0, w, h);
+          ctx.textAlign = 'center';
+          ctx.globalAlpha = fade;
+          ctx.font = '900 30px system-ui, sans-serif';
+          ctx.lineWidth = 5;
+          ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+          ctx.strokeText('GOL!', w / 2, h / 2 - 4);
+          ctx.fillStyle = '#facc15';
+          ctx.fillText('GOL!', w / 2, h / 2 - 4);
+          ctx.font = 'bold 11px system-ui, sans-serif';
+          ctx.fillStyle = '#ffffff';
+          const subtitle = cutscene.scorerName
+            ? `${cutscene.scorerName} • ${cutscene.clubName}`
+            : cutscene.clubName;
+          ctx.strokeText(subtitle, w / 2, h / 2 + 14);
+          ctx.fillText(subtitle, w / 2, h / 2 + 14);
+          ctx.font = '9px system-ui, sans-serif';
+          ctx.fillStyle = 'rgba(255,255,255,0.75)';
+          ctx.fillText('toque no campo pra pular', w / 2, h / 2 + 28);
+          ctx.globalAlpha = 1;
+        }
+      }
       animId = requestAnimationFrame(renderField);
     };
 
@@ -2126,12 +2559,17 @@ export function LiveMatchModal({
                     )}
                     <canvas
                       ref={canvasRef}
+                      onClick={() => {
+                        if (goalCutsceneRef.current) {
+                          goalCutsceneRef.current = skipGoalCutscene(goalCutsceneRef.current);
+                        }
+                      }}
                       width={320}
                       height={150}
                       className="w-full max-w-[340px] h-[140px] rounded-xl border border-emerald-800 shadow-md"
                     />
                     <span className="text-[10px] text-emerald-400/80 font-bold mt-1">
-                      🟢 11 {homeClub.shortName} x 11 {awayClub.shortName} • Estrela ⭐ = Seu Atleta
+                      🟢 11 {homeClub.shortName} x 11 {awayClub.shortName} • Anel dourado = você
                     </span>
                   </div>
                 ) : (

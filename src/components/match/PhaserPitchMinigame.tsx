@@ -9,6 +9,7 @@ import { sound } from '@/lib/soundEffects';
 import { Division } from '@/types/game';
 import { useMinigameBalance } from '@/engine/minigameBalance';
 import { DifficultyBadge } from '@/components/game/DifficultyBadge';
+import { characterVariant, type CharacterVariant } from '@/engine/matchVisuals';
 
 export type PitchActionMode = 'shoot' | 'pass';
 
@@ -140,6 +141,8 @@ export default function PhaserPitchMinigame({
         private striker!: Phaser.GameObjects.Image;
         private teammate!: Phaser.Physics.Arcade.Image;
         private teammateBadge!: Phaser.GameObjects.Text;
+        private strikerRing!: Phaser.GameObjects.Graphics;
+        private strikerBadge!: Phaser.GameObjects.Text;
         private offsideLineGfx!: Phaser.GameObjects.Graphics;
         private offsideLabel!: Phaser.GameObjects.Text;
         private aimLine!: Phaser.GameObjects.Graphics;
@@ -171,8 +174,13 @@ export default function PhaserPitchMinigame({
           jerseyColor: number,
           shortsColor: number,
           gloveColor?: number,
-          accentColor?: number
+          accentColor?: number,
+          variant?: CharacterVariant
         ) {
+          const hex = (css: string | undefined, fallback: number) =>
+            css ? parseInt(css.replace('#', ''), 16) : fallback;
+          const skinColor = hex(variant?.skinTone, 0xf1c27d);
+          const hairColor = hex(variant?.hairColor, 0x1f2937);
           const gfx = this.make.graphics({ x: 0, y: 0 });
           // Sombra no gramado
           gfx.fillStyle(0x000000, 0.28);
@@ -194,16 +202,40 @@ export default function PhaserPitchMinigame({
           // Faixa central da camisa
           gfx.fillStyle(0xffffff, 0.22);
           gfx.fillRect(17, 11, 6, 13);
+          // Cabelo longo/trança atrás do corpo (jogadoras)
+          if (variant?.hairStyle === 'longo' || variant?.hairStyle === 'dreads') {
+            gfx.fillStyle(hairColor, 1);
+            gfx.fillEllipse(20, 16, 17, 24);
+          }
+          if (variant?.hairStyle === 'tranca') {
+            gfx.lineStyle(3.4, hairColor, 1);
+            gfx.lineBetween(26, 8, 30, 24);
+          }
           // Braços / Luvas
-          gfx.fillStyle(gloveColor ?? 0xf1c27d, 1);
+          gfx.fillStyle(gloveColor ?? skinColor, 1);
           gfx.fillCircle(7, 18, gloveColor ? 4.5 : 3.5);
           gfx.fillCircle(33, 18, gloveColor ? 4.5 : 3.5);
           // Cabeça
-          gfx.fillStyle(0xf1c27d, 1);
+          gfx.fillStyle(skinColor, 1);
           gfx.fillCircle(20, 7.5, 6.2);
-          // Cabelo
-          gfx.fillStyle(0x1f2937, 1);
-          gfx.fillEllipse(20, 3.8, 11, 4.8);
+          // Cabelo por estilo da variante
+          gfx.fillStyle(hairColor, 1);
+          if (variant?.hairStyle === 'afro') {
+            gfx.fillCircle(20, 4.6, 7.4);
+            gfx.fillStyle(skinColor, 1);
+            gfx.fillCircle(20, 8.6, 5.4);
+          } else if (variant?.hairStyle === 'coque') {
+            gfx.fillCircle(20, 0.8, 3.2);
+            gfx.fillEllipse(20, 3.8, 11, 4.8);
+          } else if (variant?.hairStyle === 'careca') {
+            gfx.fillStyle(0xffffff, 0.35);
+            gfx.fillCircle(17.6, 4.6, 1.6);
+          } else if (variant?.hairStyle === 'buzz') {
+            gfx.fillEllipse(20, 3.2, 10.4, 3.4);
+          } else {
+            gfx.fillEllipse(20, 3.8, 11, 4.8);
+            if (variant?.hairStyle === 'franja') gfx.fillRect(14.6, 4.6, 10.8, 2.6);
+          }
           gfx.generateTexture(key, 40, 44);
           gfx.destroy();
         }
@@ -212,7 +244,7 @@ export default function PhaserPitchMinigame({
           const gfx = this.make.graphics({ x: 0, y: 0 });
           gfx.fillStyle(0xffffff, 1);
           gfx.fillCircle(13, 13, 12);
-          gfx.lineStyle(1.8, 0x111827, 1);
+          gfx.lineStyle(2.6, 0x111827, 1);
           gfx.strokeCircle(13, 13, 12);
           // Gomos clássicos
           gfx.fillStyle(0x111827, 1);
@@ -221,6 +253,9 @@ export default function PhaserPitchMinigame({
           gfx.fillCircle(20, 8, 2.3);
           gfx.fillCircle(7, 19, 2.3);
           gfx.fillCircle(19, 19, 2.3);
+          // Brilho pra bola saltar do gramado
+          gfx.fillStyle(0xffffff, 0.95);
+          gfx.fillCircle(8.6, 7.6, 2.1);
           gfx.generateTexture('ball', 26, 26);
           gfx.destroy();
         }
@@ -305,10 +340,11 @@ export default function PhaserPitchMinigame({
           // Texturas
           this.createBallTexture();
           this.createPostTexture();
-          this.createPlayerTexture('keeper', 0xf97316, 0x0f172a, 0x22c55e, 0xf97316);
-          this.createPlayerTexture('defender', 0xdc2626, 0xffffff, undefined, 0xdc2626);
-          this.createPlayerTexture('striker', 0x10b981, 0x0f172a, undefined, 0x10b981);
-          this.createPlayerTexture('teammate', 0x06b6d4, 0x0f172a, undefined, 0x06b6d4);
+          this.createPlayerTexture('keeper', 0xf97316, 0x0f172a, 0x22c55e, 0xf97316, characterVariant('arena-keeper', { gender: 'M' }));
+          this.createPlayerTexture('defender', 0xdc2626, 0xffffff, undefined, 0xdc2626, characterVariant('arena-def-1', { gender: 'F' }));
+          this.createPlayerTexture('defender2', 0xdc2626, 0xffffff, undefined, 0xdc2626, characterVariant('arena-def-2', { gender: 'M' }));
+          this.createPlayerTexture('striker', 0x10b981, 0x0f172a, undefined, 0x10b981, characterVariant('arena-striker'));
+          this.createPlayerTexture('teammate', 0x06b6d4, 0x0f172a, undefined, 0x06b6d4, characterVariant('arena-teammate', { gender: 'F' }));
 
           // Linha de Impedimento dinâmica
           this.offsideLineGfx = this.add.graphics();
@@ -346,7 +382,7 @@ export default function PhaserPitchMinigame({
 
           // 2 Zagueiros (definem a linha de impedimento!)
           const def1 = this.physics.add.image(WIDTH * 0.34, 175, 'defender').setImmovable(true).setSize(24, 28).setDepth(6);
-          const def2 = this.physics.add.image(WIDTH * 0.68, 220, 'defender').setImmovable(true).setSize(24, 28).setDepth(6);
+          const def2 = this.physics.add.image(WIDTH * 0.68, 220, 'defender2').setImmovable(true).setSize(24, 28).setDepth(6);
 
           this.defTweens = [
             this.tweens.add({
@@ -404,8 +440,19 @@ export default function PhaserPitchMinigame({
             ease: 'Sine.easeInOut',
           });
 
-          // Atacante (Você)
+          // Atacante (Você) com anel + nome (quem você controla)
+          this.strikerRing = this.add.graphics().setDepth(5);
           this.striker = this.add.image(WIDTH / 2 - 22, HEIGHT - 92, 'striker').setDepth(6);
+          this.strikerBadge = this.add
+            .text(this.striker.x, this.striker.y - 30, 'VOCÊ', {
+              fontSize: '9px',
+              fontStyle: 'bold',
+              color: '#fde68a',
+              backgroundColor: 'rgba(0,0,0,0.65)',
+              padding: { x: 4, y: 1 },
+            })
+            .setOrigin(0.5)
+            .setDepth(7);
 
           // Rastro & Mira
           this.trailGfx = this.add.graphics().setDepth(4);
@@ -803,6 +850,14 @@ export default function PhaserPitchMinigame({
           this.offsideLabel.setPosition(20, minDefY - 16);
           this.offsideLabel.setText(offsideNow ? '🚩 IMPEDIMENTO' : 'LINHA DEFENSIVA');
           this.offsideLabel.setColor(offsideNow ? '#fca5a5' : '#fef08a');
+
+          // Anel pulsante + nome do striker controlado
+          const ringPulse = 1 + Math.sin(this.time.now / 280) * 0.12;
+          this.strikerRing.clear();
+          this.strikerRing.lineStyle(2.4, 0xfacc15, 0.95);
+          this.strikerRing.strokeEllipse(this.striker.x, this.striker.y + 20, 34 * ringPulse, 11 * ringPulse);
+          this.strikerBadge.setPosition(this.striker.x, this.striker.y - 30);
+          this.strikerBadge.setAlpha(this.striker.alpha);
 
           // Badge do Companheiro
           this.teammateBadge.setPosition(this.teammate.x, this.teammate.y - 26);
