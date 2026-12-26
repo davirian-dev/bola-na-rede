@@ -6,7 +6,6 @@ import { ThemeProvider } from '@/components/layout/ThemeProvider';
 import { PWARegistration } from '@/components/layout/PWARegistration';
 import { TapFeedback } from '@/components/layout/TapFeedback';
 import { LgpdBanner } from '@/components/layout/LgpdBanner';
-import { NatalBanner } from '@/components/layout/NatalBanner';
 import { PresenceHeartbeat } from '@/components/layout/PresenceHeartbeat';
 import { PersistFailureBanner } from '@/components/layout/PersistFailureBanner';
 import { IncognitoWarning } from '@/components/layout/IncognitoWarning';
@@ -123,7 +122,6 @@ export default function RootLayout({
         className={`${inter.variable} ${anton.variable} font-sans antialiased bg-background text-foreground min-h-screen overflow-x-hidden selection:bg-emerald-500 selection:text-white`}
       >
         <div className="profitize-aurora" aria-hidden="true" />
-        <NatalBanner />
         <ThemeProvider
           attribute="class"
           defaultTheme="dark"
