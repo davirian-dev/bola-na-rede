@@ -7,6 +7,7 @@ import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
 import { BugReportButton } from '@/components/layout/BugReportButton';
+import { salesChannel, salesContactUrl } from '@/lib/whatsappSales';
 import { 
   HelpCircle, 
   MessageSquare, 
@@ -15,8 +16,21 @@ import {
   ArrowLeft,
   LifeBuoy,
   FileQuestion,
-  AlertTriangle
+  AlertTriangle,
+  Mail
 } from 'lucide-react';
+
+// Canal oficial único de suporte/reembolso: o mesmo da Loja Pix
+// (salesChannel). Hoje é e-mail; WhatsApp só entra se o número de
+// vendas for configurado — aí loja, suporte e termos viram juntos.
+const CHANNEL = salesChannel();
+const CHANNEL_LABEL = CHANNEL === 'whatsapp' ? 'WhatsApp' : 'e-mail';
+const SUPPORT_URL = salesContactUrl(
+  'Olá! Preciso de suporte no Bola na Rede: Carreira. Meu caso é: ',
+);
+const REFUND_URL = salesContactUrl(
+  'Olá! Quero pedir reembolso/arrependimento (7 dias) de uma compra no Bola na Rede: Carreira. O item e a data da compra são: ',
+);
 
 interface TicketItem {
   id: string;
@@ -87,7 +101,7 @@ export default function SuportePage() {
                 <h1 className="text-xl md:text-2xl font-black">Central de Ajuda & Suporte</h1>
               </div>
               <p className="text-xs md:text-sm text-zinc-400 mt-1">
-                Tire dúvidas, relate instabilidades ou peça suporte para suas compras Pix.
+                Canal oficial de suporte e reembolso, dúvidas de Pix/PRO e registro local do seu caso.
               </p>
             </div>
             <Link
@@ -99,13 +113,52 @@ export default function SuportePage() {
             </Link>
           </div>
 
+          {/* Canal oficial clicável — antes de qualquer formulário */}
+          <div className="bg-emerald-950/40 p-5 rounded-2xl border border-emerald-500/40 space-y-3">
+            <h2 className="text-sm md:text-base font-bold text-zinc-100">
+              Canal oficial de suporte e reembolso: {CHANNEL_LABEL}
+            </h2>
+            <p className="text-xs md:text-sm text-zinc-300 leading-relaxed">
+              É por aqui que a gente responde de verdade — dúvida de Pix/PRO, comprovante e
+              pedido de reembolso/arrependimento em até 7 dias (ver Termos). O formulário
+              abaixo é só um registro salvo neste aparelho: ele <strong>não envia nada</strong> pra gente.
+            </p>
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <a
+                href={SUPPORT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs md:text-sm font-black text-zinc-950 transition active:scale-98"
+              >
+                <Mail className="w-4 h-4" />
+                Falar por {CHANNEL_LABEL} (canal oficial)
+              </a>
+              <a
+                href={REFUND_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-emerald-500/50 px-4 py-2.5 text-xs md:text-sm font-bold text-emerald-300 hover:bg-emerald-500/10 transition active:scale-98"
+              >
+                Pedir reembolso (7 dias)
+              </a>
+            </div>
+          </div>
+
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Formulário de Ticket */}
             <div className="lg:col-span-2 bg-zinc-900/70 p-6 rounded-2xl border border-zinc-800/80 space-y-5">
               <h2 className="text-sm md:text-base font-bold text-zinc-100 flex items-center gap-2">
                 <MessageSquare className="w-4 h-4 text-emerald-400" />
-                Abrir Novo Chamado de Suporte
+                Registro local neste aparelho (não envia)
               </h2>
+
+              <p className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+                <span>
+                  Este formulário salva só neste aparelho, pra você anotar o caso. Ele não abre
+                  chamado nem pede reembolso — pra isso, usa o canal oficial ({CHANNEL_LABEL}) acima.
+                </span>
+              </p>
 
               <form onSubmit={handleSubmit} className="space-y-4 text-xs md:text-sm">
                 <div>
@@ -151,13 +204,13 @@ export default function SuportePage() {
                   className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs md:text-sm transition flex items-center justify-center gap-2 shadow-lg"
                 >
                   <Send className="w-4 h-4 fill-zinc-950" />
-                  Enviar Chamado
+                  Salvar registro neste aparelho
                 </button>
 
                 {submitted && (
                   <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/50 text-emerald-300 flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 shrink-0" />
-                    <span>Chamado salvo neste aparelho. Pra falar com a gente de verdade, manda e-mail — este formulário ainda não envia sozinho.</span>
+                    <span>Registro salvo só neste aparelho — nada foi enviado. Pra falar com a gente, usa o canal oficial no topo desta página.</span>
                   </div>
                 )}
               </form>
@@ -171,14 +224,14 @@ export default function SuportePage() {
                   Perguntas Frequentes
                 </h3>
                 <div className="space-y-2 text-xs text-zinc-400 leading-relaxed">
-                  <p><strong>Quanto tempo demora o Pix?</strong><br />Hoje a ativação é manual: envie o comprovante no WhatsApp e aguarde a conferência e a liberação combinadas na conversa. O pagamento automático ainda está em breve.</p>
+                  <p><strong>Quanto tempo demora o Pix?</strong><br />Hoje a ativação é manual: envie o comprovante pelo canal oficial ({CHANNEL_LABEL}, no topo desta página) e aguarde a conferência e a liberação combinadas na conversa. O pagamento automático ainda está em breve.</p>
                   <p><strong>Perco meus itens se trocar de celular?</strong><br />Suas carreiras ficam salvas neste aparelho (3 slots). Antes de trocar de celular, exporte o backup da carreira e importe no aparelho novo.</p>
                 </div>
               </div>
 
               {tickets.length > 0 && (
                 <div className="bg-zinc-900/60 p-5 rounded-2xl border border-zinc-800/80 space-y-2">
-                  <h3 className="text-xs font-bold text-zinc-300">Seus Chamados Anteriores</h3>
+                  <h3 className="text-xs font-bold text-zinc-300">Seus registros locais anteriores</h3>
                   <div className="space-y-1.5 max-h-48 overflow-y-auto">
                     {tickets.map((t) => (
                       <div key={t.id} className="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-[11px] space-y-1">

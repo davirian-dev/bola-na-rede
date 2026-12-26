@@ -51,7 +51,7 @@ export function DesktopSidebar() {
       label: 'Arena X1',
       href: '/online',
       icon: Swords,
-      badge: 'ONLINE',
+      badge: 'CPU',
     },
     {
       label: 'Modo Lendas',
@@ -212,8 +212,8 @@ export function DesktopSidebar() {
           </div>
           <p className="text-[11px] text-muted-foreground mb-2.5 leading-snug">
             {planTier === 'pro' 
-              ? 'Dinastia sem limites e ligas europeias liberadas!' 
-              : 'Desbloqueie dinastia de gerações, torneios continentais e editor ilimitado.'}
+              ? 'Ligas europeias, MLS, Saudita e editor liberados!' 
+              : 'Desbloqueie qualquer clube, ligas da Europa/MLS/Saudita e o editor.'}
           </p>
           {planTier !== 'pro' ? (
             <button

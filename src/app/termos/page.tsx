@@ -1,6 +1,16 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck, Scale, FileText } from 'lucide-react';
+import { salesChannel, salesContactUrl } from '@/lib/whatsappSales';
+
+// Canal oficial único: o mesmo da Loja Pix e do Suporte (salesChannel).
+// Hoje é e-mail; se o número de vendas for configurado, vira WhatsApp
+// em todas as páginas ao mesmo tempo.
+const CHANNEL_LABEL = salesChannel() === 'whatsapp' ? 'WhatsApp' : 'e-mail';
+const SUPPORT_URL = salesContactUrl('Olá! Preciso de suporte no Bola na Rede: Carreira. Meu caso é: ');
+const REFUND_URL = salesContactUrl(
+  'Olá! Quero pedir reembolso/arrependimento (7 dias) de uma compra no Bola na Rede: Carreira. O item e a data da compra são: ',
+);
 
 export const metadata: Metadata = {
   title: 'Termos de Uso | Bola na Rede: Carreira',
@@ -27,7 +37,7 @@ export default function TermosPage() {
           </div>
           <div>
             <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight">Termos de Uso</h1>
-            <p className="text-xs md:text-sm text-zinc-400 mt-0.5">Última atualização: 21 de Dezembro de 2026</p>
+            <p className="text-xs md:text-sm text-zinc-400 mt-0.5">Última atualização: 26 de Dezembro de 2026</p>
           </div>
         </div>
 
@@ -46,7 +56,7 @@ export default function TermosPage() {
               <span className="text-emerald-400 font-mono">2.</span> Plano VIP & Transações Digitais via Pix
             </h2>
             <p>
-              O PRO custa R$ 4,90/mês ou R$ 9,90 vitalício (pagamento único); pacotes de itens têm preço exibido na Loja Pix. Enquanto o pagamento automático não estiver disponível, a compra é manual: você chama no WhatsApp, recebe a chave Pix, paga no seu banco e envia o comprovante. A entrega/ativação é manual, em até 24h úteis após a confirmação do comprovante — não é instantânea. Confira sempre o nome do recebedor no app do banco antes de confirmar o Pix.
+              O PRO custa R$ 4,90/mês ou R$ 9,90 vitalício (pagamento único); pacotes de itens têm preço exibido na Loja Pix. Enquanto o pagamento automático não estiver disponível, a compra é manual pelo canal oficial de vendas (hoje: {CHANNEL_LABEL}, o mesmo da Loja Pix e da página de Suporte): você pede por esse canal, recebe a chave Pix, paga no seu banco e envia o comprovante pelo mesmo canal. A entrega/ativação é manual, em até 24h úteis após a confirmação do comprovante — não é instantânea. Confira sempre o nome do recebedor no app do banco antes de confirmar o Pix.
             </p>
           </section>
 
@@ -82,7 +92,7 @@ export default function TermosPage() {
               <span className="text-emerald-400 font-mono">6.</span> Arrependimento e Reembolso
             </h2>
             <p>
-              Conforme o art. 49 do Código de Defesa do Consumidor, você pode desistir da compra em até 7 dias corridos contados da contratação, pelo mesmo canal da compra (WhatsApp) ou pela página de Suporte, com reembolso integral do valor pago via Pix. Se o item já tiver sido entregue e consumido por completo dentro desse prazo, fale com o suporte: a gente resolve caso a caso, sem letra miúda. Se a entrega manual atrasar além de 24h úteis após o comprovante confirmado, você pode pedir o reembolso integral a qualquer momento.
+              Conforme o art. 49 do Código de Defesa do Consumidor, você pode desistir da compra em até 7 dias corridos contados da contratação, pelo canal oficial (hoje: {CHANNEL_LABEL} — o mesmo canal da compra), com reembolso integral do valor pago via Pix. É só chamar por esse canal: <a href={REFUND_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-emerald-400 underline">pedir reembolso pelo canal oficial</a> ou abrir a <Link href="/suporte" className="font-bold text-emerald-400 underline">página de Suporte</Link>, que traz esse mesmo canal clicável no topo. Atenção: o formulário da página de Suporte é só um registro salvo no seu aparelho e não envia o pedido — o reembolso é pedido pelo canal oficial. Se o item já tiver sido entregue e consumido por completo dentro desse prazo, fale com o suporte pelo <a href={SUPPORT_URL} target="_blank" rel="noopener noreferrer" className="font-bold text-emerald-400 underline">canal oficial</a>: a gente resolve caso a caso, sem letra miúda. Se a entrega manual atrasar além de 24h úteis após o comprovante confirmado, você pode pedir o reembolso integral a qualquer momento.
             </p>
           </section>
 

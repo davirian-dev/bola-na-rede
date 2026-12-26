@@ -10,7 +10,9 @@ const securityHeaders = [
     value: [
       "default-src 'self'",
       // GTM/gtag + scripts inline do Next/landing exigem unsafe-inline hoje.
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com",
+      // 'unsafe-eval' removido em 26/12/2026 (varredura): nenhum eval/new
+      // Function no código e runtime provado sem violação de CSP.
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",

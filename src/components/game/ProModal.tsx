@@ -189,7 +189,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
             BOLA NA REDE <span className="text-amber-400">PRO ⭐</span>
           </h2>
           <p className="text-xs text-zinc-300 mt-1 max-w-sm mx-auto leading-relaxed">
-            Europa, MLS, Liga Saudita, Seleção e dinastia sem limites.
+            Comece em qualquer clube: Europa, MLS, Liga Saudita, Seleção e editor.
           </p>
         </div>
 

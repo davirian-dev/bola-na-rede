@@ -434,7 +434,7 @@ export default function LandingAuthPage() {
                   Jogue Agora Sem Cadastro
                 </div>
                 <p className="text-muted-foreground">
-                  O progresso fica salvo na memória do seu navegador. Você pode testar todas as funcionalidades do jogo imediatamente.
+                  O progresso fica salvo na memória do seu navegador. Você pode testar a carreira começando na Série D e os minigames imediatamente — qualquer clube, ligas de fora e o editor são do PRO.
                 </p>
                 {!isConfigured && (
                   <div className="flex items-start gap-1.5 pt-1 text-[11px] text-amber-600 dark:text-amber-400 font-medium">
@@ -717,9 +717,9 @@ export default function LandingAuthPage() {
                 </tr>
                 <tr>
                   <td className="py-3 px-3 font-semibold text-foreground">Dinastia Familiar de Gerações</td>
-                  <td className="py-3 px-3 text-center text-muted-foreground">Até 2 Gerações</td>
+                  <td className="py-3 px-3 text-center text-emerald-500 font-black">Incluso: filho assume ao aposentar</td>
                   <td className="py-3 px-3 text-center text-amber-400 font-black bg-amber-500/5">
-                    Infinitas Gerações (Filho, Neto...)
+                    Incluso (igual ao grátis)
                   </td>
                 </tr>
                 <tr>

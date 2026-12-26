@@ -19,7 +19,8 @@ import {
 // Loja em fluxo MANUAL e honesto: pagamento automático ainda não existe
 // (Mercado Pago pendente, ver docs/pagamentos.md). Nada aqui gera código
 // Pix, "valida" pagamento ou promete liberação instantânea: o pedido é
-// feito no WhatsApp, a chave Pix é combinada na conversa e a entrega é
+// feito no canal oficial (salesChannel: e-mail hoje, WhatsApp só com
+// número configurado), a chave Pix é combinada na conversa e a entrega é
 // manual, depois da confirmação do comprovante.
 interface ShopPackage {
   id: string;
@@ -53,7 +54,7 @@ const PACKAGES: ShopPackage[] = [
     name: 'Pacote Galáctico',
     price: formatBRL(PRICING.packages.galacticoBRL),
     icon: '👑',
-    items: ['4.000 Moedas no Banco', '10x Energéticos NRG Gold', '1x Chuteira Lendária Exclusiva', 'Acesso Prioritário Arena X1'],
+    items: ['4.000 Moedas no Banco', '10x Energéticos NRG Gold', '1x Chuteira Lendária Exclusiva'],
   },
   {
     id: 'pkg_vip_mensal',
@@ -61,7 +62,15 @@ const PACKAGES: ShopPackage[] = [
     price: PRO_MONTHLY_LABEL,
     icon: '💎',
     badge: 'Vantagem VIP',
-    items: ['Começar em qualquer clube/divisão', 'Ligas da Europa, MLS e Saudita', 'Customização de clima nos estádios', 'Selo VIP no ranking', `Ou vitalício por ${PRO_LIFETIME_LABEL}`],
+    items: ['Começar em qualquer clube/divisão', 'Ligas da Europa, MLS e Saudita', 'Customização de clima nos estádios', 'Selo VIP no ranking', '30 dias de acesso PRO'],
+  },
+  {
+    id: 'pkg_vip_vitalicio',
+    name: 'PRO Vitalício (pagamento único)',
+    price: PRO_LIFETIME_LABEL,
+    icon: '👑',
+    badge: 'Pagamento único',
+    items: ['Começar em qualquer clube/divisão', 'Ligas da Europa, MLS e Saudita', 'Customização de clima nos estádios', 'Selo VIP no ranking', 'Sem mensalidade: paga uma vez'],
   },
 ];
 
@@ -120,7 +129,7 @@ export default function LojaPixPage() {
           </div>
 
           {/* Grid de Pacotes */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
             {PACKAGES.map((pkg) => (
               <div
                 key={pkg.id}
@@ -158,7 +167,7 @@ export default function LojaPixPage() {
                   href={whatsappOrderUrl(pkg)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-5 w-full py-2.5 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba5a] text-zinc-950 font-bold text-xs shadow-md transition active:scale-98 flex items-center justify-center gap-1.5"
+                  className={`mt-5 w-full py-2.5 px-4 rounded-xl ${CHANNEL === 'whatsapp' ? 'bg-[#25D366] hover:bg-[#20ba5a]' : 'bg-emerald-500 hover:bg-emerald-400'} text-zinc-950 font-bold text-xs shadow-md transition active:scale-98 flex items-center justify-center gap-1.5`}
                 >
                   <MessageCircle className="w-4 h-4" />
                   {ORDER_LABEL}

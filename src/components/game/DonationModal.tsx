@@ -1,5 +1,5 @@
 'use client';
-import { salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
+import { salesChannel, salesContactUrl, salesPixEmail } from '@/lib/whatsappSales';
 import { PRO_LIFETIME_LABEL } from '@/lib/pricing';
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
@@ -234,7 +234,7 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
           )}
         </div>
 
-        {/* Botão de WhatsApp */}
+        {/* Botão do canal oficial (e-mail hoje; WhatsApp só com número configurado) */}
         <div className="flex items-center gap-2">
           <a
             href={whatsappUrl}
@@ -243,7 +243,7 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
             className="flex-1 py-3 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba5a] text-zinc-950 font-black text-xs text-center flex items-center justify-center gap-2 transition-transform active:scale-95 cursor-pointer shadow-md"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Enviar Mensagem no WhatsApp</span>
+            <span>Enviar mensagem por {salesChannel() === 'whatsapp' ? 'WhatsApp' : 'e-mail'} (canal oficial)</span>
           </a>
           
           <button

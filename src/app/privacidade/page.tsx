@@ -1,6 +1,10 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck, Lock, Eye } from 'lucide-react';
+import { salesChannel } from '@/lib/whatsappSales';
+
+// Canal oficial único: o mesmo da Loja Pix, do Suporte e dos Termos.
+const CHANNEL_LABEL = salesChannel() === 'whatsapp' ? 'WhatsApp' : 'e-mail';
 
 export const metadata: Metadata = {
   title: 'Política de Privacidade | Bola na Rede: Carreira',
@@ -42,7 +46,7 @@ export default function PrivacidadePage() {
             <ul className="list-disc list-inside space-y-1 pl-2 text-zinc-400 text-xs md:text-sm">
               <li><strong>Identificador de Acesso:</strong> Endereço de e-mail e ID de autenticação seguro providos pelo Supabase Auth.</li>
               <li><strong>Dados de Progresso do Jogo:</strong> Saves locais (armazenados no `localStorage` do seu navegador) e cópias em nuvem no Supabase contendo estatísticas, histórico de temporadas e configurações do perfil.</li>
-              <li><strong>Dados de Transação:</strong> Comprovantes de Pix enviados voluntariamente por você no atendimento (ex.: WhatsApp) para conferência manual do pedido. Não armazenamos senhas bancárias ou dados de cartão de crédito.</li>
+              <li><strong>Dados de Transação:</strong> Comprovantes de Pix enviados voluntariamente por você no atendimento pelo canal oficial (hoje: {CHANNEL_LABEL}) para conferência manual do pedido. Não armazenamos senhas bancárias ou dados de cartão de crédito.</li>
             </ul>
           </section>
 
@@ -82,7 +86,7 @@ export default function PrivacidadePage() {
               <span className="text-emerald-400 font-mono">5.</span> Direitos do Titular (Art. 18 da LGPD)
             </h2>
             <p>
-              Você pode, a qualquer tempo, solicitar a confirmação da existência de tratamento, o acesso aos seus dados salvos em nuvem, a correção de dados incompletos ou a exclusão definitiva do seu save e conta através do nosso canal de suporte.
+              Você pode, a qualquer tempo, solicitar a confirmação da existência de tratamento, o acesso aos seus dados salvos em nuvem, a correção de dados incompletos ou a exclusão definitiva do seu save e conta através do nosso canal oficial de suporte (hoje: {CHANNEL_LABEL}), clicável no topo da <Link href="/suporte" className="font-bold text-emerald-400 underline">página de Suporte</Link>.
             </p>
           </section>
         </div>
