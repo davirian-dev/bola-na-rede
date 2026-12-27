@@ -4,7 +4,7 @@
 // baixado (chunk lazy, uma vez, cache do navegador) fora do Básico:
 // Equilibrado ~1,0 MB (256), Alto/Ultra ~1,6 MB (384). No Básico nada
 // baixa e quem chama mostra o desenho em código/SVG que já existia.
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { useGameStore } from '@/store/gameStore';
 import { resolveQuality } from '@/engine/momentPhysics';
 import {
@@ -15,13 +15,13 @@ import {
   chibiBackAction,
   chibiFallbackAction,
   isChibiExtraAction,
-  chibiFrame,
   chibiPackForQuality,
   type ChibiFacing,
   chibiPose,
-  chibiPreviewFrame,
 } from '@/engine/chibiV4';
 import { kitTintFor, recolorKitPixels } from '@/engine/playerSprite';
+import { Chibi3D } from '@/components/game/Chibi3D';
+import { chibiMoveForAction } from '@/engine/chibiAge';
 
 const chibiImages = new Map<string, HTMLImageElement>();
 const chibiData = new Map<string, string>();
@@ -100,7 +100,6 @@ function storeKitColor(): string | undefined {
 }
 
 const tintedCanvases = new Map<string, HTMLCanvasElement>();
-const tintedDataUrls = new Map<string, string>();
 const TINT_CACHE_MAX = 64; // frames animados de 1 kit cabem; troca de kit evicta os velhos
 
 function cacheSet<V>(cache: Map<string, V>, key: string, value: V) {
@@ -137,22 +136,6 @@ function tintedCanvas(frameKey: string, img: HTMLImageElement, kitColor: string)
     return canvas;
   } catch {
     return null; // qualquer falha de canvas: sprite original, nunca tela quebrada
-  }
-}
-
-function tintedSrc(frameKey: string, img: HTMLImageElement | undefined, kitColor: string): string | null {
-  if (!img) return null;
-  const key = `${frameKey}|${kitColor.trim().toLowerCase()}`;
-  const hit = tintedDataUrls.get(key);
-  if (hit) return hit;
-  const canvas = tintedCanvas(frameKey, img, kitColor);
-  if (!canvas) return null;
-  try {
-    const url = canvas.toDataURL('image/webp', 0.92);
-    cacheSet(tintedDataUrls, key, url);
-    return url;
-  } catch {
-    return null;
   }
 }
 
@@ -248,7 +231,34 @@ interface ChibiCharacterProps {
   kitColor?: string | null;
 }
 
-/** Chibi animado em DOM (dashboard, Arena, jornada, casa, partida...). */
+/** Fallback do Básico: SVG em código com pele/cabelo/kit DO avatar (zero download). */
+function PersonalSvg({ skin, hair, kit, className, label }: { skin: string; hair: string; kit: string; className: string; label: string }) {
+  return (
+    <svg viewBox="0 0 100 150" className={className} role="img" aria-label={label}>
+      <ellipse cx="50" cy="146" rx="26" ry="4" fill="rgba(0,0,0,0.35)" />
+      <rect x="34" y="104" width="11" height="34" rx="5" fill={skin} />
+      <rect x="55" y="104" width="11" height="34" rx="5" fill={skin} />
+      <rect x="30" y="134" width="18" height="8" rx="4" fill="#111" />
+      <rect x="52" y="134" width="18" height="8" rx="4" fill="#111" />
+      <rect x="30" y="88" width="40" height="22" rx="6" fill={kit} opacity="0.75" />
+      <path d="M28 52 Q50 44 72 52 L76 92 L24 92 Z" fill={kit} />
+      <rect x="14" y="54" width="12" height="34" rx="6" transform="rotate(18 20 54)" fill={skin} />
+      <rect x="74" y="54" width="12" height="34" rx="6" transform="rotate(-18 80 54)" fill={skin} />
+      <circle cx="50" cy="32" r="24" fill={skin} />
+      <path d="M26 30 Q28 6 50 6 Q72 6 74 30 Q62 18 50 18 Q38 18 26 30Z" fill={hair} />
+      <circle cx="41" cy="34" r="3" fill="#140d08" />
+      <circle cx="59" cy="34" r="3" fill="#140d08" />
+      <path d="M43 45 Q50 50 57 45" stroke="#140d08" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
+ * Chibi em DOM = chibi 3D PERSONALIZADO aprovado (avatar da store),
+ * unificado em Altinha/Arena/jornada/casa/vida/partida. O sprite assado
+ * genérico (cabelo claro, só kit recolore) ficou só no canvas de ação,
+ * onde iframe não cabe. Básico: SVG personalizado, zero download.
+ */
 export function ChibiCharacter({
   action = 'respiracao',
   state,
@@ -259,62 +269,38 @@ export function ChibiCharacter({
   facing = 'camera',
   kitColor: kitColorProp,
 }: ChibiCharacterProps) {
-  const pack = useChibiPack(facing);
-  const storeKit = useGameStore((s) =>
-    (s.mode === 'manager' ? s.managerProfile : s.playerProfile)?.avatar?.kitColor);
-  const kitColor = kitColorProp === undefined ? storeKit : kitColorProp;
-  const [, setLoadedTick] = useState(0);
-  const [frame, setFrame] = useState<{ action: ChibiAction; index: number }>({ action, index: 0 });
-
-  useEffect(() => {
-    const fn = () => setLoadedTick((v) => v + 1);
-    chibiListeners.add(fn);
-    return () => { chibiListeners.delete(fn); };
-  }, []);
-
-  useEffect(() => {
-    if (!pack) return;
-    if (!animated) return;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    let raf = 0;
-    let lastKey = '';
-    const tick = (now: number) => {
-      raf = requestAnimationFrame(tick);
-      if (document.hidden) return;
-      if (reduced) {
-        const still = state ? chibiFrame(0, state) : { action, index: 0 };
-        const key = `${still.action}_${still.index}`;
-        if (key !== lastKey) { lastKey = key; setFrame(still); }
-        return;
-      }
-      const next = state
-        ? chibiFrame(now, state)
-        : action === 'respiracao'
-          ? chibiPreviewFrame(now)
-          : { action, index: Math.floor(now / 150) % 8 };
-      const key = `${next.action}_${next.index}`;
-      if (key !== lastKey) { lastKey = key; setFrame(next); }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [pack, action, animated, state?.celebrating, state?.shooting, state?.balancing, state?.tricking]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (!pack) return <>{fallback}</>;
-  const shownFrame = animated ? frame : (state ? chibiFrame(0, state) : { action, index: 0 });
-  if (pack === '384' && facing === 'camera' && isChibiExtraAction(shownFrame.action)) ensureChibiExtras();
-  const frameKey = chibiShownKey(pack, shownFrame.action, shownFrame.index, facing);
-  const originalSrc = chibiData.get(frameKey);
-  if (!originalSrc) return <>{fallback}</>;
-  const src = (kitColor ? tintedSrc(frameKey, chibiImages.get(frameKey), kitColor) : null) ?? originalSrc;
-  const pose = chibiPose(shownFrame.action, shownFrame.index);
+  const profile = useGameStore((s) => (s.mode === 'manager' ? s.managerProfile : s.playerProfile));
+  const avatar = profile?.avatar;
+  const kit = (kitColorProp === undefined ? avatar?.kitColor : kitColorProp) || '#16a34a';
+  const move = !animated
+    ? '' as const
+    : state?.celebrating ? 'comemoracao' as const
+    : state?.shooting ? 'chuteforte' as const
+    : state?.tricking ? 'drible' as const
+    : state?.balancing ? 'dominio' as const
+    : chibiMoveForAction(action);
+  const personalFallback = fallback ?? (
+    <PersonalSvg
+      skin={avatar?.skinTone || '#c68642'}
+      hair={avatar?.hairColor || '#140d08'}
+      kit={kit}
+      className={`${className} pointer-events-none`}
+      label={label}
+    />
+  );
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- sprite WebP data URI animado por frame
-    <img
-      src={src}
-      alt={label}
-      draggable={false}
-      className={className}
-      style={{ transform: `translate(${pose.dx * 0.4}px, ${pose.dy * 0.4}px) rotate(${pose.rot}rad) scale(${pose.scaleX}, ${pose.scaleY})` }}
+    <Chibi3D
+      avatar={avatar}
+      age={profile?.age}
+      name={profile?.name}
+      number={(profile as { jerseyNumber?: number } | undefined)?.jerseyNumber ?? avatar?.jerseyNumber}
+      kitColor={kit}
+      move={move}
+      transparent
+      facing={facing}
+      className={`${className} pointer-events-none`}
+      label={label}
+      fallback={personalFallback}
     />
   );
 }

@@ -421,7 +421,7 @@ export function OnlinePvPArena() {
             {/* Você */}
             <div className="flex-1 text-center space-y-1">
               <div className="w-16 h-20 mx-auto rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-end justify-center overflow-hidden shadow-md">
-                <ChibiCharacter action="corrida" className="h-20 w-10 object-contain" fallback={<span className="text-2xl pb-4">⭐</span>} label="Seu chibi" />
+                <ChibiCharacter action="corrida" className="h-20 w-10 object-contain" label="Seu chibi" />
               </div>
               <h4 className="font-display font-black text-sm text-foreground truncate">{userActorName}</h4>
               <span className="text-[11px] text-muted-foreground block truncate">{userClub?.name}</span>

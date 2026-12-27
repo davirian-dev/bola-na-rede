@@ -77,6 +77,28 @@ export function shouldLoadChibi3d(preset: GraphicsQualityPreset): boolean {
   return preset !== 'basico';
 }
 
+/**
+ * Ação do sprite antigo -> movimento do chibi 3D personalizado.
+ * Causa raiz do boneco genérico (cabelo claro) na Altinha/Arena: o DOM
+ * usava o pacote sprite assado, que só recolore o kit — pele/cabelo/barba
+ * do avatar nunca chegavam. Todo DOM agora passa por este mapa pro 3D.
+ */
+export function chibiMoveForAction(action: string | undefined): ChibiMove {
+  switch (action) {
+    case 'corrida': return 'corrida';
+    case 'chute': return 'chuteforte';
+    case 'comemoracao': return 'comemoracao';
+    case 'embaixadinha': return 'embaixadinha';
+    case 'truque': return 'drible';
+    case 'equilibrio': return 'dominio';
+    case 'piscar': case 'respiracao': case undefined: return '';
+    default: {
+      const hit = CHIBI_MOVES.find((m) => m.id === action);
+      return hit ? hit.id : '';
+    }
+  }
+}
+
 export interface Chibi3dState {
   scene: Chibi3dScene;
   age: ChibiAgePhase;

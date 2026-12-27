@@ -369,19 +369,20 @@
 
   // Aplica sobre a pose do mixer. Chamar DEPOIS de glbMixer.update/setTime.
   // playerRoot: grupo do boneco (bob/deslocamento); bones: mapa nome->THREE.Bone.
-  function apply(THREE, bones, playerRoot, baseRootPos, name, timeSec) {
+  function apply(THREE, bones, playerRoot, baseRootPos, name, timeSec, weight) {
+    var w = weight === undefined ? 1 : Math.max(0, Math.min(1, weight));
     var p = poseAt(name, timeSec); if (!p) return null;
     var q = new THREE.Quaternion(), e = new THREE.Euler();
     BONES.forEach(function (bone) {
       var b = bones[bone]; if (!b) return;
       var v = p.pose[bone], r = Math.PI / 180;
-      e.set(v[0] * r, v[1] * r, v[2] * r, "XYZ"); q.setFromEuler(e);
+      e.set(v[0] * r * w, v[1] * r * w, v[2] * r * w, "XYZ"); q.setFromEuler(e);
       b.quaternion.multiply(q);
     });
     if (playerRoot && baseRootPos) {
-      playerRoot.position.set(baseRootPos.x + p.root[0],
-        baseRootPos.y + p.root[1], baseRootPos.z + p.root[2]);
-      playerRoot.rotation.z = p.root[3] * Math.PI / 180;
+      playerRoot.position.set(baseRootPos.x + p.root[0] * w,
+        baseRootPos.y + p.root[1] * w, baseRootPos.z + p.root[2] * w);
+      playerRoot.rotation.z = p.root[3] * Math.PI / 180 * w;
     }
     return p;
   }

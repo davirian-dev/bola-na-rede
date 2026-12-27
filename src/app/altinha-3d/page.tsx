@@ -36,28 +36,6 @@ import { ChibiCharacter } from '@/components/game/ChibiCharacter';
 import type { ChibiAction } from '@/engine/chibiV4';
 import { altinhaBallDropY, bonecoActionForFeedback, stepBoneco } from '@/engine/altinhaBoneco';
 
-/** Boneco em código pro Básico: zero download, mesma silhueta chibi. */
-function BonecoSvg() {
-  return (
-    <svg viewBox="0 0 100 150" className="h-full w-auto" aria-hidden>
-      <ellipse cx="50" cy="146" rx="26" ry="4" fill="rgba(0,0,0,0.35)" />
-      <rect x="34" y="104" width="11" height="34" rx="5" fill="#8a5a3b" />
-      <rect x="55" y="104" width="11" height="34" rx="5" fill="#8a5a3b" />
-      <rect x="30" y="134" width="18" height="8" rx="4" fill="#111" />
-      <rect x="52" y="134" width="18" height="8" rx="4" fill="#111" />
-      <rect x="30" y="88" width="40" height="22" rx="6" fill="#065f46" />
-      <path d="M28 52 Q50 44 72 52 L76 92 L24 92 Z" fill="#10b981" />
-      <rect x="14" y="54" width="12" height="34" rx="6" transform="rotate(18 20 54)" fill="#8a5a3b" />
-      <rect x="74" y="54" width="12" height="34" rx="6" transform="rotate(-18 80 54)" fill="#8a5a3b" />
-      <circle cx="50" cy="32" r="24" fill="#a06a42" />
-      <path d="M26 30 Q28 6 50 6 Q72 6 74 30 Q62 18 50 18 Q38 18 26 30Z" fill="#140d08" />
-      <circle cx="41" cy="34" r="3" fill="#140d08" />
-      <circle cx="59" cy="34" r="3" fill="#140d08" />
-      <path d="M43 45 Q50 50 57 45" stroke="#140d08" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 const ACTIONS: { id: AltinhaAction; label: string }[] = [
   { id: 'embaixadinha', label: '⚽ Altinha' },
   { id: 'drible', label: '🪄 Drible' },
@@ -504,14 +482,13 @@ export default function Altinha3DPage() {
           <div
             ref={bonecoRef}
             aria-hidden
-            className="absolute left-1/2 bottom-0 h-[248px] sm:h-[300px] pointer-events-none will-change-transform"
+            className="absolute left-1/2 bottom-0 h-[248px] w-[150px] sm:h-[300px] sm:w-[180px] pointer-events-none will-change-transform"
             style={{ transform: 'translateX(-50%)' }}
           >
             <ChibiCharacter
               action={bonecoAction}
-              className="h-full w-auto"
+              className="h-full w-full"
               label=""
-              fallback={<BonecoSvg />}
             />
           </div>
           <p

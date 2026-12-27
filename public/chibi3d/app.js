@@ -7,6 +7,8 @@
   var EMBED = qs.get("embed") === "1";
   if (EMBED) { ["panel","hud","scenes","tools"].forEach(function(id){document.getElementById(id).style.display="none";}); }
   var QUALITY = qs.get("quality") || "alto";
+  var TRANSPARENT = qs.get("bg") === "transparent";
+  var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 
   var state = {
     scene: qs.get("scene") || "campo",
@@ -26,7 +28,8 @@
 
   // ---------- renderer / cena ----------
   var app = document.getElementById("app");
-  var renderer = new THREE.WebGLRenderer({ antialias: true });
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: TRANSPARENT });
+  if (TRANSPARENT) { renderer.setClearColor(0x000000, 0); document.body.style.background = "transparent"; }
   // Ultra = DPR nativo do aparelho, sem teto (Davi, 23/12: puxar o máximo).
   renderer.setPixelRatio(QUALITY === "ultra"
     ? (window.devicePixelRatio || 1)
@@ -39,7 +42,7 @@
   app.appendChild(renderer.domElement);
 
   var scene = new THREE.Scene();
-  scene.background = new THREE.Color("#7ec8e3");
+  scene.background = TRANSPARENT ? null : new THREE.Color("#7ec8e3");
 
   var camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100);
 
@@ -603,11 +606,15 @@
   // ---------- aplicar estado ----------
   var targetRotY = 0, armPose = 0;
   var moveStart = null;
+  var prevMove = "", prevMoveT = 0, moveBlendStart = null;
   function moveClip() {
     return (state.move && window.BNRMovimentos) ? window.BNRMovimentos.CLIPS[state.move] : null;
   }
   function setMove(move) {
-    state.move = (move && window.BNRMovimentos && window.BNRMovimentos.CLIPS[move]) ? move : "";
+    var next = (move && window.BNRMovimentos && window.BNRMovimentos.CLIPS[move]) ? move : "";
+    if (next === state.move) return;
+    if (state.move) { prevMove = state.move; prevMoveT = window.__moveT || 0; moveBlendStart = null; }
+    state.move = next;
     if (state.move) state.scene = "campo";
     moveStart = null;
     window.__move = state.move || null;
@@ -627,11 +634,14 @@
   function applyScene() {
     var isField = state.scene === "campo" || state.scene === "chute" || state.scene === "comemoracao" || !!FREESTYLE_SCENES[state.scene];
     var envKey = isField ? "campo" : state.scene;
-    Object.keys(envs).forEach(function (k) { envs[k].visible = k === envKey; });
+    Object.keys(envs).forEach(function (k) { envs[k].visible = !TRANSPARENT && k === envKey; });
+    if (TRANSPARENT && scene.fog) scene.fog = null;
     var suit = state.scene === "terno";
-    scene.background.set(isField ? "#7ec8e3" :
-      state.scene === "apresentacao" ? "#0f172a" : "#5b3a26");
-    if (scene.fog) scene.fog.color.copy(scene.background);
+    if (!TRANSPARENT && scene.background) {
+      scene.background.set(isField ? "#7ec8e3" :
+        state.scene === "apresentacao" ? "#0f172a" : "#5b3a26");
+      if (scene.fog) scene.fog.color.copy(scene.background);
+    }
     ballGroup.visible = state.scene === "chute" || !!FREESTYLE_SCENES[state.scene] || !!(moveClip() && moveClip().ball);
     document.body.classList.toggle("scene-apresentacao", state.scene === "apresentacao");
     sleeveMat.color.set(suit ? "#141922" : shade(state.kit, 0.78));
@@ -1662,9 +1672,11 @@
   function tick() {
     requestAnimationFrame(tick);
     var dt = clock.getDelta();
-    var t = STILL ? 0.6 : clock.elapsedTime;
+    // reduced-motion no card/iframe: pose legível parada, sem loop animado.
+    var t = (STILL || REDUCED) ? 0.6 : clock.elapsedTime;
+    if (REDUCED && !STILL) dt = 0;
     if (glbMixer) {
-      if (STILL) {
+      if (STILL || REDUCED) {
         // setTime com o mesmo valor nao reaplica a pose: passar por 0 forca
         // o reset dos ossos antes da camada de movimento (sem acumular).
         var _at = parseFloat(qs.get("at") || "0.6");
@@ -1675,7 +1687,7 @@
     var _clip = moveClip();
     if (_clip && glbActive && window.BNRMovimentos) {
       var _mt;
-      if (STILL) {
+      if (STILL || REDUCED) {
         _mt = parseFloat(qs.get("at") || "0.5") * _clip.dur;
         // mixer.setTime() reseta os ossos todo frame: reaplicar sempre,
         // senao a pose still some no frame seguinte (print saia parado).
@@ -1685,7 +1697,15 @@
         var _cycle = _clip.loop ? _clip.dur : _clip.dur + 0.45;
         _mt = (t - moveStart) % _cycle;
         if (_mt <= _clip.dur) {
-          window.BNRMovimentos.apply(THREE, glbBones, glbRoot, { x: 0, y: 0, z: 0 }, state.move, _mt);
+          // Crossfade 180ms entre movimentos: sem corte seco de pose.
+          var _w = 1;
+          if (prevMove && prevMove !== state.move) {
+            if (moveBlendStart === null) moveBlendStart = t;
+            _w = Math.min(1, (t - moveBlendStart) / 0.18);
+            window.BNRMovimentos.apply(THREE, glbBones, null, null, prevMove, prevMoveT + (t - moveBlendStart), 1 - _w);
+            if (_w >= 1) { prevMove = ""; moveBlendStart = null; }
+          }
+          window.BNRMovimentos.apply(THREE, glbBones, glbRoot, { x: 0, y: 0, z: 0 }, state.move, _mt, _w);
         } else { glbRoot.position.set(0, 0, 0); glbRoot.rotation.z = 0; }
       }
       window.__moveT = _mt;
@@ -1805,6 +1825,20 @@
         }
       }
     }
+    // Bola presa ao osso nas cenas freestyle de contato: segue a posição
+    // mundial real do pé/cabeça, não coordenada fixa que descola na pose.
+    if (ballGroup.visible && glbActive && glbBones && !state.move) {
+      var _boneName = state.scene === "bola-cabeca" ? "Head"
+        : (state.scene === "sole-stall" || state.scene === "giro-pe") ? "FootR" : null;
+      if (_boneName && glbBones[_boneName]) {
+        glbRoot.updateMatrixWorld(true);
+        var _bp = new THREE.Vector3();
+        glbBones[_boneName].getWorldPosition(_bp);
+        if (_boneName === "Head") ballGroup.position.set(_bp.x, _bp.y + 0.62, _bp.z);
+        else ballGroup.position.set(_bp.x, Math.max(0.24, _bp.y + 0.18), _bp.z + 0.10);
+        window.__ballBone = _boneName;
+      }
+    }
     camera.position.set(
       Math.sin(az) * Math.sin(pol) * dist,
       Math.cos(pol) * dist + 1.55,
@@ -1812,7 +1846,8 @@
     );
     if (window.__goals) window.__goals.forEach(function (gl) { gl.visible = Math.sign(gl.userData.gz) !== Math.sign(camera.position.z); });
     camera.lookAt(0, parseFloat(qs.get("ty") || (EMBED ? "1.32" : "0.70")), 0);
-    renderer.render(scene, camera);
+    if (!document.hidden) renderer.render(scene, camera);
+    if (window.__glbReady && !window.__readySent) { window.__readySent = true; try { parent.postMessage({ type: "bnr-chibi-ready" }, location.origin); } catch (e) {} }
 
     frames++;
     var now = performance.now();
@@ -1827,6 +1862,7 @@
     window.__ready = true;
   }
   window.__qa = function (o) {
+    if (o.facing) azTarget = o.facing === "goal" ? Math.PI : 0;
     if (o.az !== undefined) az = o.az;
     if (o.dist !== undefined) dist = o.dist;
     if (o.hair) { state.hair = o.hair; applyHair(); }
