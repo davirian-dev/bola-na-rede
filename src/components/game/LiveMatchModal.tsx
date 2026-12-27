@@ -1808,8 +1808,10 @@ export function LiveMatchModal({
               </span>
             )}
             <button
+              type="button"
+              disabled={isFinished}
               onClick={() => setSimSpeed((s) => s === 350 ? 120 : 350)}
-              className="min-h-11 py-1 px-2 sm:px-2.5 rounded-xl bg-secondary text-[11px] sm:text-xs font-bold text-muted-foreground hover:text-foreground flex items-center gap-1 shrink-0 whitespace-nowrap cursor-pointer"
+              className="min-h-11 py-1 px-2 sm:px-2.5 rounded-xl bg-secondary text-[11px] sm:text-xs font-bold text-muted-foreground enabled:hover:text-foreground flex items-center gap-1 shrink-0 whitespace-nowrap enabled:cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
             >
               <FastForward className="w-3.5 h-3.5" />
               {simSpeed === 120 ? '2x Veloz' : '1x Normal'}
@@ -2518,7 +2520,7 @@ export function LiveMatchModal({
 
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <span className="text-[11px] font-mono text-emerald-300">
-                      Posse: {isUserHome ? POSTURE_EFFECTS[tacticPosture].possession : 100 - POSTURE_EFFECTS[tacticPosture].possession}% x {isUserHome ? 100 - POSTURE_EFFECTS[tacticPosture].possession : POSTURE_EFFECTS[tacticPosture].possession}%
+                      Posse: {matchStats.possessionHome}% x {100 - matchStats.possessionHome}%
                     </span>
                     <span className="text-zinc-600">·</span>
                     <span className="text-[11px] font-mono text-amber-400 font-bold flex items-center gap-1">
@@ -2631,9 +2633,11 @@ export function LiveMatchModal({
                   
                   <div className="flex items-center gap-1 flex-wrap">
                     <button
+                      type="button"
+                      disabled={isFinished}
                       onClick={() => setTacticPosture('defensive')}
-                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
-                        tacticPosture === 'defensive' ? 'bg-amber-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
+                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase enabled:cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                        tacticPosture === 'defensive' ? 'bg-amber-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground enabled:hover:text-foreground'
                       }`}
                       title="Linha de 5: -35% de gols sofridos e -30% de chances criadas"
                     >
@@ -2641,9 +2645,11 @@ export function LiveMatchModal({
                     </button>
 
                     <button
+                      type="button"
+                      disabled={isFinished}
                       onClick={() => setTacticPosture('counter')}
-                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
-                        tacticPosture === 'counter' ? 'bg-blue-600 text-white font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
+                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase enabled:cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                        tacticPosture === 'counter' ? 'bg-blue-600 text-white font-black shadow-sm' : 'bg-secondary text-muted-foreground enabled:hover:text-foreground'
                       }`}
                       title="Contra-ataque: +10% de chances criadas e -15% de gols sofridos"
                     >
@@ -2651,9 +2657,11 @@ export function LiveMatchModal({
                     </button>
 
                     <button
+                      type="button"
+                      disabled={isFinished}
                       onClick={() => setTacticPosture('balanced')}
-                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
-                        tacticPosture === 'balanced' ? 'bg-emerald-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
+                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase enabled:cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                        tacticPosture === 'balanced' ? 'bg-emerald-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground enabled:hover:text-foreground'
                       }`}
                       title="Transições normais equilibradas"
                     >
@@ -2661,9 +2669,11 @@ export function LiveMatchModal({
                     </button>
 
                     <button
+                      type="button"
+                      disabled={isFinished}
                       onClick={() => setTacticPosture('possession')}
-                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
-                        tacticPosture === 'possession' ? 'bg-purple-600 text-white font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
+                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase enabled:cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                        tacticPosture === 'possession' ? 'bg-purple-600 text-white font-black shadow-sm' : 'bg-secondary text-muted-foreground enabled:hover:text-foreground'
                       }`}
                       title="Posse: 68% de posse, +5% de chances criadas e -20% de gols sofridos"
                     >
@@ -2671,9 +2681,11 @@ export function LiveMatchModal({
                     </button>
 
                     <button
+                      type="button"
+                      disabled={isFinished}
                       onClick={() => setTacticPosture('attacking')}
-                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase cursor-pointer transition-colors ${
-                        tacticPosture === 'attacking' ? 'bg-rose-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground hover:text-foreground'
+                      className={`px-2 py-1 rounded-lg font-bold text-[10px] uppercase enabled:cursor-pointer transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                        tacticPosture === 'attacking' ? 'bg-rose-500 text-zinc-950 font-black shadow-sm' : 'bg-secondary text-muted-foreground enabled:hover:text-foreground'
                       }`}
                       title="Pressão total: +35% de chances criadas, mas +25% de gols sofridos"
                     >

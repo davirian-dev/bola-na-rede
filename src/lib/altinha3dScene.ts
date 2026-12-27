@@ -46,6 +46,8 @@ export async function createAltinhaScene(
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality !== 'basico' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x87c5e8);
   scene.fog = new THREE.Fog(0x87c5e8, 20, 46);
@@ -54,13 +56,18 @@ export async function createAltinhaScene(
   camera.lookAt(0, 1.0, 0);
 
   scene.add(new THREE.HemisphereLight(0xffffff, 0x3a7d44, 1.15));
-  const sun = new THREE.DirectionalLight(0xfff2d9, 2.2);
+  const sun = new THREE.DirectionalLight(0xfff2d9, 2.25);
   sun.position.set(5, 8, 4);
   sun.castShadow = quality !== 'basico';
   sun.shadow.mapSize.set(SHADOW[quality], SHADOW[quality]);
   sun.shadow.camera.left = -7; sun.shadow.camera.right = 7;
   sun.shadow.camera.top = 7; sun.shadow.camera.bottom = -7;
+  sun.shadow.bias = -0.0005;
   scene.add(sun);
+  // Luz de recorte (rim light) atrás dos chibis pra separar silhueta do fundo
+  const rimLight = new THREE.DirectionalLight(0xcfe8ff, 0.85);
+  rimLight.position.set(-4, 5, -6);
+  scene.add(rimLight);
 
   // Chão: areia da praia + círculo de altinha verde
   const sand = new THREE.Mesh(
@@ -321,11 +328,30 @@ export async function createAltinhaScene(
   scene.add(bola);
   const ballBox = new THREE.Box3().setFromObject(bola);
   const ballSize = ballBox.getSize(new THREE.Vector3()).y || 1;
-  bola.scale.setScalar(0.24 / ballSize);
+  const baseBallScale = 0.24 / ballSize;
+  bola.scale.setScalar(baseBallScale);
+
+  // Sombra + anel de aterrissagem dinâmico sob a bola (melhora leitura de timing e game feel)
+  const ballShadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.24, 24),
+    new THREE.MeshBasicMaterial({ color: 0x052010, transparent: true, opacity: 0.42, depthWrite: false }),
+  );
+  ballShadow.rotation.x = -Math.PI / 2;
+  ballShadow.position.y = 0.025;
+  scene.add(ballShadow);
+
+  const landingRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.24, 0.31, 32),
+    new THREE.MeshBasicMaterial({ color: 0x22e07a, transparent: true, opacity: 0.55, depthWrite: false }),
+  );
+  landingRing.rotation.x = -Math.PI / 2;
+  landingRing.position.y = 0.03;
+  scene.add(landingRing);
 
   let action: AltinhaAction = 'idle';
   let actionTime = 0;
   let lastPass = -1;
+  let kickPunch = 0;
   const clock = new THREE.Clock();
   let raf = 0;
   let disposed = false;
@@ -427,6 +453,7 @@ export async function createAltinhaScene(
       const to = receiverOf(pass + 1);
       if (pass !== lastPass) {
         lastPass = pass;
+        kickPunch = 1;
         if (pass > 0) onJuggle();
         // Quem recebe toca: pé, joelho (mocap) ou embaixadinha Anderson
         const toque = pass % 5;
@@ -480,8 +507,31 @@ export async function createAltinhaScene(
       bola.position.set(0, 0.12 + Math.abs(Math.sin(t * 2.6)) * 0.3, 0.3);
     }
 
-    camera.position.x = Math.sin(t * 0.22) * 0.4;
-    camera.lookAt(0, 1.0, 0);
+    // Game feel: sombra e anel de queda sincronizados com altura + punch de impacto
+    kickPunch = Math.max(0, kickPunch - dt * 5.2);
+    const ballH = Math.max(0, bola.position.y - 0.12);
+    const shadowScale = Math.max(0.45, 1.05 - ballH * 0.34);
+    ballShadow.position.x = bola.position.x;
+    ballShadow.position.z = bola.position.z;
+    ballShadow.scale.setScalar(shadowScale);
+    (ballShadow.material as THREE.MeshBasicMaterial).opacity = Math.max(0.14, 0.44 - ballH * 0.16);
+
+    landingRing.position.x = bola.position.x;
+    landingRing.position.z = bola.position.z;
+    const ringScale = 0.85 + Math.min(1.1, ballH * 0.55) + kickPunch * 0.25;
+    landingRing.scale.setScalar(ringScale);
+    (landingRing.material as THREE.MeshBasicMaterial).opacity = Math.min(0.85, 0.28 + kickPunch * 0.48 + (ballH < 0.38 ? 0.25 : 0));
+
+    // Squash & stretch leve no toque da bola
+    const squash = 1 + kickPunch * 0.14;
+    const stretch = 1 - kickPunch * 0.08;
+    bola.scale.set(baseBallScale * squash, baseBallScale * stretch, baseBallScale * squash);
+
+    // Câmera acompanha levemente a bola com micro zoom-punch no contato
+    const targetCamX = Math.sin(t * 0.22) * 0.35 + bola.position.x * 0.18;
+    camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 4);
+    camera.position.z = 9.3 - kickPunch * 0.16;
+    camera.lookAt(bola.position.x * 0.15, 1.0, 0);
     renderer.render(scene, camera);
   };
   frame();

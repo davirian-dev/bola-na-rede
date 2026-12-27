@@ -29,6 +29,29 @@ interface NSSPlayerShopModalProps {
   onClose: () => void;
 }
 
+const ATTR_LABELS_PT: Record<string, string> = {
+  pace: 'Ritmo',
+  finishing: 'Finalização',
+  passing: 'Passe',
+  dribbling: 'Drible',
+  defending: 'Defesa',
+  physical: 'Físico',
+  shooting: 'Chute',
+  vision: 'Visão',
+  composure: 'Compostura',
+  positioning: 'Posicionamento',
+  playmaker: 'Armador',
+  tackling: 'Desarme',
+  elasticity: 'Elasticidade',
+  gkReflexes: 'Reflexos',
+  gkPositioning: 'Posicionamento GOL',
+  heading: 'Cabeceio',
+  jumping: 'Impulsão',
+  strength: 'Força',
+  stamina: 'Fôlego',
+  freeKick: 'Falta',
+};
+
 export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps) {
   useModalDismiss(isOpen, onClose);
   const playerProfile = useGameStore((s) => s.playerProfile);
@@ -62,38 +85,40 @@ export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps)
   const activeBall = getBallById(equippedBallId) || OFFICIAL_BALLS_CATALOG[0];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-card text-foreground border border-emerald-500/40 rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
+      <div className="bg-card text-foreground border border-emerald-500/40 rounded-3xl max-w-2xl w-full p-4 sm:p-8 shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]">
         {/* Glow decorativo de fundo */}
         <div className="absolute -top-24 -right-24 w-60 h-60 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-60 h-60 bg-amber-500/15 rounded-full blur-3xl pointer-events-none" />
 
         {/* Topo do Modal */}
-        <div className="flex items-center justify-between border-b border-border/80 pb-4 mb-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center text-xl">
+        <div className="flex items-start sm:items-center justify-between gap-2 border-b border-border/80 pb-4 mb-4">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/20 text-emerald-500 flex items-center justify-center text-xl shrink-0">
               🛍️
             </div>
-            <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 block">
+            <div className="min-w-0">
+              <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 block truncate">
                 Loja Oficial do Atleta • Estilo NSS
               </span>
-              <h3 className="font-display text-xl font-black text-foreground">
+              <h3 className="font-display text-base sm:text-xl font-black text-foreground leading-tight">
                 Equipamentos, Energéticos & Staff
               </h3>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 bg-secondary px-3 py-1.5 rounded-xl border border-border">
-              <Coins className="w-4 h-4 text-emerald-500" />
-              <span className="font-mono text-xs font-black text-foreground">
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 bg-secondary px-2.5 sm:px-3 py-1.5 rounded-xl border border-border whitespace-nowrap">
+              <Coins className="w-4 h-4 text-emerald-500 shrink-0" />
+              <span className="font-mono text-xs font-black text-foreground whitespace-nowrap">
                 {formatCurrency(playerProfile.bankBalance)}
               </span>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+              aria-label="Fechar loja"
+              className="min-h-11 min-w-11 grid place-items-center rounded-full hover:bg-secondary text-muted-foreground hover:text-foreground transition-colors cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -191,58 +216,13 @@ export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps)
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-1.5 text-xs font-bold max-w-xs">
-                  {(() => {
-                    const bAttrs = (activeBoot.bonusAttributes || {}) as Record<string, number | undefined>;
-                    return (
-                      <>
-                        {bAttrs.pace && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Ritmo +{bAttrs.pace}
-                          </span>
-                        )}
-                        {bAttrs.finishing && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Finalização +{bAttrs.finishing}
-                          </span>
-                        )}
-                        {bAttrs.passing && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Passe +{bAttrs.passing}
-                          </span>
-                        )}
-                        {bAttrs.dribbling && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Drible +{bAttrs.dribbling}
-                          </span>
-                        )}
-                        {bAttrs.defending && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Defesa +{bAttrs.defending}
-                          </span>
-                        )}
-                        {bAttrs.physical && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Físico +{bAttrs.physical}
-                          </span>
-                        )}
-                        {bAttrs.vision && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Visão +{bAttrs.vision}
-                          </span>
-                        )}
-                        {bAttrs.shooting && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Chute +{bAttrs.shooting}
-                          </span>
-                        )}
-                        {bAttrs.positioning && (
-                          <span className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
-                            Posicionamento +{bAttrs.positioning}
-                          </span>
-                        )}
-                      </>
-                    );
-                  })()}
+                  {Object.entries((activeBoot.bonusAttributes || {}) as Record<string, number | undefined>)
+                    .filter(([, val]) => typeof val === 'number' && val > 0)
+                    .map(([attr, val]) => (
+                      <span key={attr} className="px-2 py-0.5 rounded bg-card border border-border text-emerald-400">
+                        {ATTR_LABELS_PT[attr] || attr} +{val}
+                      </span>
+                    ))}
                 </div>
               </div>
 
@@ -306,7 +286,7 @@ export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps)
                         <div className="flex flex-wrap gap-1.5 mb-3">
                           {boot.bonusAttributes && Object.entries(boot.bonusAttributes).map(([attr, val]) => (
                             <span key={attr} className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-card/80 border border-border text-emerald-400">
-                              +{val} {attr === 'pace' ? 'Ritmo' : attr === 'finishing' ? 'Finalização' : attr === 'passing' ? 'Passe' : attr === 'dribbling' ? 'Drible' : attr === 'defending' ? 'Defesa' : attr === 'physical' ? 'Físico' : attr === 'shooting' ? 'Chute' : attr === 'vision' ? 'Visão' : attr === 'composure' ? 'Compostura' : attr === 'positioning' ? 'Posicionamento' : attr}
+                              +{val} {ATTR_LABELS_PT[attr] || attr}
                             </span>
                           ))}
                         </div>

@@ -34,6 +34,12 @@ import {
 export function DesktopSidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
+    jogar: true,
+    carreira: true,
+    modos: false,
+    extras: false,
+  });
   const [isProModalOpen, setIsProModalOpen] = useState(false);
   const [isDonationModalOpen, setIsDonationModalOpen] = useState(false);
   const mode = useGameStore((s) => s.mode);
@@ -41,108 +47,57 @@ export function DesktopSidebar() {
   const navPreset = useGameStore((s) => resolveNavPreset(s.navPreset));
   const setNavPreset = useGameStore((s) => s.setNavPreset);
 
-  const navItems = [
+  const toggleGroup = (id: string) => {
+    setOpenGroups((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
+
+  const navGroups = [
     {
-      label: 'Painel Central',
-      href: '/dashboard',
-      icon: LayoutDashboard,
+      id: 'jogar',
+      label: 'Jogar',
+      items: [
+        { label: 'Painel Central', href: '/dashboard', icon: LayoutDashboard },
+        { label: 'Arena X1', href: '/online', icon: Swords, badge: 'CPU' },
+        { label: 'Altinha 3D', href: '/altinha-3d', icon: CircleDot },
+        { label: 'Treino de chute', href: '/arena-2d', icon: Target },
+      ],
     },
     {
-      label: 'Arena X1',
-      href: '/online',
-      icon: Swords,
-      badge: 'CPU',
+      id: 'carreira',
+      label: 'Carreira & Clube',
+      items: [
+        { label: mode === 'player' ? 'Meu Atleta & Ficha' : 'Elenco & Táticas', href: '/dashboard#elenco', icon: Users },
+        { label: 'Competições & Tabelas', href: '/competicoes', icon: Trophy },
+        { label: 'Calendário de Jogos', href: '/calendario', icon: Database },
+        { label: 'Mercado da Bola', href: '/transferencias', icon: ArrowLeftRight },
+        { label: mode === 'player' ? 'Fora de Campo (Vida)' : 'Diretoria & Finanças', href: '/dashboard#gestao', icon: Flame },
+      ],
     },
     {
-      label: 'Modo Lendas',
-      href: '/lendas',
-      icon: Crown,
-      badge: 'NOVO',
+      id: 'modos',
+      label: 'Modos & Rankings',
+      items: [
+        { label: 'Modo Lendas', href: '/lendas', icon: Crown },
+        { label: 'Cenários & Desafios', href: '/desafios', icon: Sparkles },
+        { label: 'Ranking da Comunidade', href: '/online?aba=ranking', icon: TrendingUp },
+        { label: 'Rankings & Prêmios', href: '/ranking', icon: TrendingUp },
+        { label: 'Diário de Notícias', href: '/noticias', icon: Newspaper },
+        { label: 'Sistema de Pontuação', href: '/pontuacao', icon: BarChart3 },
+      ],
     },
     {
-      label: 'Treino de chute',
-      href: '/arena-2d',
-      icon: Target,
-      badge: 'VARIEDADE',
-    },
-    {
-      label: 'Altinha 3D',
-      href: '/altinha-3d',
-      icon: CircleDot,
-      badge: 'NOVO',
-    },
-    {
-      label: 'Ranking da Comunidade',
-      href: '/online?aba=ranking',
-      icon: TrendingUp,
-    },
-    {
-      label: 'Mercado da Bola',
-      href: '/transferencias',
-      icon: ArrowLeftRight,
-    },
-    {
-      label: 'Competições & Tabelas',
-      href: '/competicoes',
-      icon: Trophy,
-    },
-    {
-      label: 'Calendário de Jogos',
-      href: '/calendario',
-      icon: Database,
-    },
-    {
-      label: 'Loja Pix & VIP',
-      href: '/loja-pix',
-      icon: Sparkles,
-      badge: 'PIX',
-    },
-    {
-      label: 'Rankings & Prêmios',
-      href: '/ranking',
-      icon: TrendingUp,
-    },
-    {
-      label: 'Cenários & Desafios',
-      href: '/desafios',
-      icon: Sparkles,
-    },
-    {
-      label: 'Sistema de Pontuação',
-      href: '/pontuacao',
-      icon: BarChart3,
-    },
-    {
-      label: 'Diário de Notícias',
-      href: '/noticias',
-      icon: Newspaper,
-    },
-    {
-      label: mode === 'player' ? 'Meu Atleta & Ficha' : 'Elenco & Táticas',
-      href: '/dashboard#elenco',
-      icon: Users,
-    },
-    {
-      label: mode === 'player' ? 'Fora de Campo (Vida)' : 'Diretoria & Finanças',
-      href: '/dashboard#gestao',
-      icon: Flame,
-    },
-    {
-      label: 'Editor da Comunidade',
-      href: '/editor',
-      icon: Database,
-    },
-    {
-      label: 'Suporte',
-      href: '/suporte',
-      icon: LifeBuoy,
-    },
-    {
-      label: 'Nova Carreira',
-      href: '/jogar',
-      icon: PlusCircle,
+      id: 'extras',
+      label: 'Extras & Conta',
+      items: [
+        { label: 'Loja Pix & VIP', href: '/loja-pix', icon: Sparkles, badge: 'PIX' },
+        { label: 'Editor da Comunidade', href: '/editor', icon: Database },
+        { label: 'Suporte', href: '/suporte', icon: LifeBuoy },
+        { label: 'Nova Carreira', href: '/jogar', icon: PlusCircle },
+      ],
     },
   ];
+
+  const allowedHrefs = navPreset === 'completo' ? null : new Set(itensDoPreset(navPreset).map((i) => i.href));
 
   return (
     <aside
@@ -168,35 +123,63 @@ export function DesktopSidebar() {
           </select>
         </div>
       )}
-      {/* Navegação Principal: preset filtra, 'Tudo' mostra o menu completo */}
-      <nav className="flex-1 p-3 space-y-1.5 overflow-y-auto">
-        {navItems.filter((item) => navPreset === 'completo' || itensDoPreset(navPreset).some((i) => i.href === item.href)).map((item) => {
-          const Icon = item.icon;
-          const isActive = pathname === item.href;
+      {/* Navegação agrupada e enxuta: preset filtra, grupos colapsáveis mantêm foco */}
+      <nav className="flex-1 p-3 space-y-2.5 overflow-y-auto">
+        {navGroups.map((group) => {
+          const visibleItems = allowedHrefs
+            ? group.items.filter((item) => allowedHrefs.has(item.href))
+            : group.items;
+          if (visibleItems.length === 0) return null;
+          const hasActive = visibleItems.some((item) => pathname === item.href);
+          const isOpen = collapsed || navPreset !== 'completo' || hasActive || openGroups[group.id];
 
           return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                isActive
-                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold'
-                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-              }`}
-              title={collapsed ? item.label : undefined}
-            >
-              <Icon className="w-5 h-5 shrink-0" />
+            <div key={group.id} className="space-y-1">
               {!collapsed && (
-                <div className="flex items-center justify-between flex-1 truncate">
-                  <span className="truncate">{item.label}</span>
-                  {(item as { badge?: string }).badge && (
-                    <span className="text-[9px] font-black uppercase px-1.5 py-0.2 rounded-full bg-emerald-500 text-zinc-950 ml-1.5 animate-pulse">
-                      {(item as { badge?: string }).badge}
-                    </span>
-                  )}
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(group.id)}
+                  aria-expanded={isOpen}
+                  className="w-full flex items-center justify-between px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                >
+                  <span>{group.label}</span>
+                  <span className="text-[9px]">{isOpen ? '▾' : '▸'}</span>
+                </button>
+              )}
+              {isOpen && (
+                <div className="space-y-1">
+                  {visibleItems.map((item) => {
+                    const Icon = item.icon;
+                    const isActive = pathname === item.href;
+
+                    return (
+                      <Link
+                        key={item.href}
+                        href={item.href}
+                        className={`flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium transition-colors ${
+                          isActive
+                            ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold'
+                            : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                        }`}
+                        title={collapsed ? item.label : undefined}
+                      >
+                        <Icon className="w-4 h-4 shrink-0" />
+                        {!collapsed && (
+                          <div className="flex items-center justify-between flex-1 truncate">
+                            <span className="truncate">{item.label}</span>
+                            {(item as { badge?: string }).badge && (
+                              <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 ml-1.5">
+                                {(item as { badge?: string }).badge}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </Link>
+                    );
+                  })}
                 </div>
               )}
-            </Link>
+            </div>
           );
         })}
       </nav>

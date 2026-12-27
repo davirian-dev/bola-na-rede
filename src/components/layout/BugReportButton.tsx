@@ -101,7 +101,7 @@ export function BugReportButton() {
         type="button"
         onClick={() => setOpen(true)}
         aria-label="Reportar bug"
-        className="fixed left-3 bottom-[5.5rem] md:bottom-4 z-40 inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 backdrop-blur px-3 py-2 text-[11px] font-bold text-muted-foreground shadow-lg transition hover:text-foreground hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        className="fixed right-3 bottom-[5.25rem] md:right-5 md:bottom-5 z-40 inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card/85 backdrop-blur px-3.5 py-2 text-[11px] font-bold text-muted-foreground shadow-lg transition hover:text-foreground hover:border-emerald-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
       >
         <Bug className="w-3.5 h-3.5" aria-hidden="true" />
         Bug?

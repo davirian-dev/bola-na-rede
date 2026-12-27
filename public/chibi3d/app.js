@@ -38,6 +38,8 @@
   renderer.shadowMap.enabled = QUALITY !== "equilibrado";
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
   renderer.domElement.className = "webgl";
   app.appendChild(renderer.domElement);
 
@@ -46,26 +48,44 @@
 
   var camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 100);
 
-  // iluminação 3 pontos: céu azulado + rebote do gramado, principal suave, rim atrás
-  scene.add(new THREE.HemisphereLight(0xbfe3ff, 0x2e7d46, 0.55));
-  var sun = new THREE.DirectionalLight(0xfff4e0, 0.62);
-  sun.position.set(3.5, 6, 4);
+  // iluminação 3 pontos aprimorada: céu azulado + rebote do gramado, sol quente nítido, rim forte
+  scene.add(new THREE.HemisphereLight(0xd4eeff, 0x2f854b, 0.68));
+  var sun = new THREE.DirectionalLight(0xfff6e5, 0.78);
+  sun.position.set(3.5, 6.2, 4.2);
   sun.castShadow = true;
   sun.shadow.mapSize.set(QUALITY === "ultra" ? 2048 : QUALITY === "alto" ? 1024 : 512, QUALITY === "ultra" ? 2048 : QUALITY === "alto" ? 1024 : 512);
   sun.shadow.camera.left = -3; sun.shadow.camera.right = 3;
   sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -1;
+  sun.shadow.bias = -0.0004;
   scene.add(sun);
-  var rim = new THREE.DirectionalLight(0xcfe8ff, 0.55);
-  rim.position.set(-2.5, 4.5, -5);
+  var rim = new THREE.DirectionalLight(0xbce2ff, 0.68);
+  rim.position.set(-2.8, 4.6, -5.2);
   scene.add(rim);
-  var fill = new THREE.DirectionalLight(0xdfefff, 0.22);
-  fill.position.set(-4, 3, 2);
+  var fill = new THREE.DirectionalLight(0xe6f2ff, 0.28);
+  fill.position.set(-4.2, 3, 2.2);
   scene.add(fill);
-  scene.fog = new THREE.Fog(0x7ec8e3, 15, 30);
+  scene.fog = new THREE.Fog(0x7ec8e3, 15, 32);
 
-  // gradiente toon (sombreado liso, sem plástico)
-  var gradData = new Uint8Array([112, 162, 206, 240]);
-  var gradTex = new THREE.DataTexture(gradData, 4, 1, THREE.RedFormat);
+  // sombra de contato suave sob as chuteiras (ancora o boneco no gramado mesmo no modo leve)
+  var shadowCanvas = document.createElement("canvas");
+  shadowCanvas.width = 128; shadowCanvas.height = 128;
+  var sctx = shadowCanvas.getContext("2d");
+  var sgrad = sctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+  sgrad.addColorStop(0, "rgba(8,25,14,0.42)");
+  sgrad.addColorStop(0.6, "rgba(8,25,14,0.16)");
+  sgrad.addColorStop(1, "rgba(8,25,14,0)");
+  sctx.fillStyle = sgrad; sctx.fillRect(0, 0, 128, 128);
+  var contactShadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.55, 1.55),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowCanvas), transparent: true, depthWrite: false })
+  );
+  contactShadow.rotation.x = -Math.PI / 2;
+  contactShadow.position.y = 0.015;
+  scene.add(contactShadow);
+
+  // gradiente toon 5 faixas (cel-shading mais suave e volumétrico)
+  var gradData = new Uint8Array([95, 145, 192, 228, 255]);
+  var gradTex = new THREE.DataTexture(gradData, 5, 1, THREE.RedFormat);
   gradTex.minFilter = THREE.NearestFilter;
   gradTex.magFilter = THREE.NearestFilter;
   gradTex.needsUpdate = true;
@@ -138,22 +158,33 @@
       x.restore();
     });
 
-    // olhos grandes cartoon
+    // olhos grandes cartoon com brilho duplo e profundidade na íris
     [352, 672].forEach(function (cx) {
       x.fillStyle = "#ffffff";
       x.beginPath(); x.ellipse(cx, 438, 90, 110, 0, 0, Math.PI * 2); x.fill();
       x.lineWidth = 10; x.strokeStyle = ink; x.stroke();
-      x.fillStyle = "#5b3a1e";
-      x.beginPath(); x.ellipse(cx, 452, 50, 62, 0, 0, Math.PI * 2); x.fill();
+      var irisGrad = x.createLinearGradient(cx, 390, cx, 514);
+      irisGrad.addColorStop(0, "#3b2210");
+      irisGrad.addColorStop(0.55, "#6b4222");
+      irisGrad.addColorStop(1, "#9a6434");
+      x.fillStyle = irisGrad;
+      x.beginPath(); x.ellipse(cx, 452, 52, 64, 0, 0, Math.PI * 2); x.fill();
       x.fillStyle = "#140d08";
       x.beginPath(); x.ellipse(cx, 456, 26, 34, 0, 0, Math.PI * 2); x.fill();
+      // brilho principal + reflexo secundário (olhar vivo)
       x.fillStyle = "#ffffff";
-      x.beginPath(); x.arc(cx - 16, 424, 15, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.arc(cx - 18, 422, 16, 0, Math.PI * 2); x.fill();
+      x.fillStyle = "rgba(255,255,255,0.85)";
+      x.beginPath(); x.arc(cx + 16, 476, 8, 0, Math.PI * 2); x.fill();
       // cílio superior grosso (anime)
       x.strokeStyle = ink; x.lineWidth = 22; x.lineCap = "round";
       x.beginPath(); x.arc(cx, 452, 88, Math.PI * 1.12, Math.PI * 1.88); x.stroke();
-      x.beginPath(); x.arc(cx + 14, 478, 8, 0, Math.PI * 2); x.fill();
     });
+
+    // rubor sutil nas bochechas para dar volume ao rosto
+    x.fillStyle = "rgba(215,105,85,0.14)";
+    x.beginPath(); x.ellipse(246, 566, 54, 26, 0, 0, Math.PI * 2); x.fill();
+    x.beginPath(); x.ellipse(778, 566, 54, 26, 0, 0, Math.PI * 2); x.fill();
 
     // nariz: só sombra leve (nada saltado)
     x.fillStyle = "rgba(120,70,35,.20)";
