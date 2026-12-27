@@ -951,6 +951,7 @@ export default function DashboardPage() {
                         number={playerProfile?.jerseyNumber || 10}
                         kitColor={(mode === 'player' ? playerProfile?.avatar?.kitColor : managerProfile?.avatar?.kitColor) || currentClub?.primaryColor}
                         scene={mode === 'manager' ? 'terno' : 'campo'}
+                        move={mode === 'manager' ? '' : 'conducao'}
                         className="h-36 w-28 rounded-2xl ring-2 ring-emerald-500/50 shadow-lg"
                         fallback={(
                           <AvatarDisplay preferChibi

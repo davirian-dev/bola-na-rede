@@ -24,6 +24,7 @@ export const CHIBI_MOVES = [
   { id: 'comemoracao', label: 'Comemoração' },
   { id: 'embaixadinha', label: 'Embaixadinha' },
   { id: 'elastico', label: 'Elástico' },
+  { id: 'drible', label: 'Drible' },
   { id: 'chapeu', label: 'Chapéu' },
   { id: 'goleiro', label: 'Goleiro' },
   { id: 'carrinho', label: 'Carrinho' },

@@ -99,8 +99,8 @@ describe('sprites extras Colab + movimentos 3D', () => {
     expect(chibiFrame(0, { juggling: true }).action).toBe('embaixadinha');
     expect(chibiActionForMoment('header_minigame')).toBe('cabecada');
   });
-  it('18 movimentos 3D autorais + parado', () => {
-    expect(CHIBI_MOVES).toHaveLength(27);
+  it('27 movimentos 3D autorais + parado', () => {
+    expect(CHIBI_MOVES).toHaveLength(28);
     expect(CHIBI_MOVES.map((m) => m.id)).toContain('elastico');
     expect(CHIBI_MOVES.map((m) => m.id)).toContain('goleiro');
     for (const id of ['around', 'clipper', 'rainbow', 'danca', 'bicicleta', 'voleio', 'akka', 'tristeza', 'lateral', 'penalti', 'dominio', 'queda', 'cartao', 'pegada', 'lancamento', 'chuteforte'])

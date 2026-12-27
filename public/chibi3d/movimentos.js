@@ -98,6 +98,22 @@
         Chest:[12,10,4],Head:[12,0,0],UpperArmL:[-24,0,-20],UpperArmR:[20,0,20]}, [0.16,0.04,0.14,3]),
       K(1.00, {}, [0.16,0,0.18,0])
     ]},
+    // Drible (pedalada, Etapa 2): perna circula por fora da bola duas vezes,
+    // corpo baixo e ombro vendendo o lado falso; sai conduzindo pro outro lado.
+    drible: { label: "Drible", dur: 1.2, loop: false, base: "Idle", ball: true, contact: 0.82, keys: [
+      K(0.00, {ThighR:[-58,0,44],ShinR:[36,0,0],FootR:[0,0,18],ThighL:[-14,0,-8],ShinL:[30,0,0],
+        Chest:[22,-26,-10],Head:[20,8,0],UpperArmL:[-52,0,-42],UpperArmR:[44,0,40],ForearmL:[-38,0,0],ForearmR:[-38,0,0]}, [-0.06,-0.07,0,-4]),
+      K(0.22, {ThighR:[-74,0,-48],ShinR:[22,0,0],FootR:[0,0,-22],ThighL:[-20,0,-8],ShinL:[38,0,0],
+        Chest:[24,28,11],Head:[22,-10,0],UpperArmL:[46,0,-40],UpperArmR:[-54,0,42],ForearmL:[-42,0,0],ForearmR:[-42,0,0]}, [0.08,-0.09,0.02,5]),
+      K(0.44, {ThighL:[-58,0,-44],ShinL:[36,0,0],FootL:[0,0,-18],ThighR:[-14,0,8],ShinR:[30,0,0],
+        Chest:[22,26,10],Head:[20,-8,0],UpperArmL:[44,0,-40],UpperArmR:[-52,0,42],ForearmL:[-38,0,0],ForearmR:[-38,0,0]}, [0.06,-0.07,0.04,4]),
+      K(0.66, {ThighL:[-74,0,48],ShinL:[22,0,0],FootL:[0,0,22],ThighR:[-20,0,8],ShinR:[38,0,0],
+        Chest:[24,-28,-11],Head:[22,10,0],UpperArmL:[-54,0,-42],UpperArmR:[46,0,40],ForearmL:[-42,0,0],ForearmR:[-42,0,0]}, [-0.08,-0.09,0.06,-5]),
+      K(0.82, {ThighR:[-46,0,-14],ShinR:[16,0,0],FootR:[-22,0,0],ThighL:[16,0,-6],ShinL:[44,0,0],
+        Chest:[14,20,8],Head:[14,-12,0],UpperArmL:[30,0,-24],UpperArmR:[-32,0,34],ForearmL:[-40,0,0],ForearmR:[-40,0,0]}, [0.14,-0.02,0.16,6]),
+      K(1.00, {ThighR:[-58,0,44],ShinR:[36,0,0],FootR:[0,0,18],ThighL:[-14,0,-8],ShinL:[30,0,0],
+        Chest:[22,-26,-10],Head:[20,8,0],UpperArmL:[-52,0,-42],UpperArmR:[44,0,40],ForearmL:[-38,0,0],ForearmR:[-38,0,0]}, [-0.06,-0.07,0,-4])
+    ]},
     chapeu: { label: "Chapéu", dur: 1.2, loop: false, base: "Idle", ball: true, contact: 0.42, keys: [
       K(0.00, {Chest:[12,0,0],Head:[18,0,0]}, [0,-0.04,0,0]),
       K(0.25, {ThighR:[-38,0,6],ShinR:[64,0,0],FootR:[26,0,0],ThighL:[-14,0,-6],ShinL:[26,0,0],

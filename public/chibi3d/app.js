@@ -602,14 +602,14 @@
 
   // ---------- aplicar estado ----------
   var targetRotY = 0, armPose = 0;
-  var moveStart = null, moveStillApplied = false;
+  var moveStart = null;
   function moveClip() {
     return (state.move && window.BNRMovimentos) ? window.BNRMovimentos.CLIPS[state.move] : null;
   }
   function setMove(move) {
     state.move = (move && window.BNRMovimentos && window.BNRMovimentos.CLIPS[move]) ? move : "";
     if (state.move) state.scene = "campo";
-    moveStart = null; moveStillApplied = false;
+    moveStart = null;
     window.__move = state.move || null;
     document.querySelectorAll(".move").forEach(function (b) {
       b.classList.toggle("on", b.dataset.move === state.move);
@@ -730,7 +730,7 @@
       state.scene = b.dataset.scene;
       if (state.scene !== "campo") { state.move = ""; window.__move = null;
         document.querySelectorAll(".move").forEach(function (m) { m.classList.toggle("on", m.dataset.move === ""); }); }
-      moveStart = null; moveStillApplied = false;
+      moveStart = null;
       applyScene();
     };
   });
@@ -1663,17 +1663,23 @@
     requestAnimationFrame(tick);
     var dt = clock.getDelta();
     var t = STILL ? 0.6 : clock.elapsedTime;
-    if (glbMixer) { if (STILL) glbMixer.setTime(parseFloat(qs.get("at") || "0.6")); else glbMixer.update(dt); }
+    if (glbMixer) {
+      if (STILL) {
+        // setTime com o mesmo valor nao reaplica a pose: passar por 0 forca
+        // o reset dos ossos antes da camada de movimento (sem acumular).
+        var _at = parseFloat(qs.get("at") || "0.6");
+        glbMixer.setTime(0); glbMixer.setTime(_at);
+      } else glbMixer.update(dt);
+    }
     // Movimento autoral: camada sobre o Idle, depois do mixer (anti-regressão).
     var _clip = moveClip();
     if (_clip && glbActive && window.BNRMovimentos) {
       var _mt;
       if (STILL) {
         _mt = parseFloat(qs.get("at") || "0.5") * _clip.dur;
-        if (!moveStillApplied) {
-          window.BNRMovimentos.apply(THREE, glbBones, glbRoot, { x: 0, y: 0, z: 0 }, state.move, _mt);
-          moveStillApplied = true;
-        }
+        // mixer.setTime() reseta os ossos todo frame: reaplicar sempre,
+        // senao a pose still some no frame seguinte (print saia parado).
+        window.BNRMovimentos.apply(THREE, glbBones, glbRoot, { x: 0, y: 0, z: 0 }, state.move, _mt);
       } else {
         if (moveStart === null) moveStart = t;
         var _cycle = _clip.loop ? _clip.dur : _clip.dur + 0.45;
@@ -1713,6 +1719,11 @@
       if (state.move === "embaixadinha") {
         ballGroup.position.set(Math.sin(_u * Math.PI * 2) * 0.20,
           0.50 + Math.abs(Math.sin(_u * Math.PI * 2)) * 0.60, 0.55);
+      } else if (state.move === "drible") {
+        // bola colada na frente durante as pedaladas; no contato sai pro lado
+        var _exit = Math.max(0, (_u - _c) / (1 - _c));
+        ballGroup.position.set(Math.sin(_u * Math.PI * 4) * 0.03 + _exit * 0.55,
+          0.21, 0.62 + _exit * 0.55);
       } else if (state.move === "conducao") {
         ballGroup.position.set(Math.sin(_u * Math.PI * 2) * 0.24, 0.21, 0.60 + Math.sin(_u * Math.PI * 4) * 0.07);
       } else if (state.move === "goleiro") {
