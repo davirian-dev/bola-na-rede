@@ -120,7 +120,7 @@ export default function SuportePage() {
             </h2>
             <p className="text-xs md:text-sm text-zinc-300 leading-relaxed">
               É por aqui que a gente responde de verdade — dúvida de Pix/PRO, comprovante e
-              pedido de reembolso/arrependimento em até 7 dias (ver Termos). O formulário
+              pedido de reembolso/arrependimento em até 7 dias (<Link href="/termos" className="underline text-emerald-400 hover:text-emerald-300">ver Termos</Link>). O formulário
               abaixo é só um registro salvo neste aparelho: ele <strong>não envia nada</strong> pra gente.
             </p>
             <div className="flex flex-col sm:flex-row gap-2.5">

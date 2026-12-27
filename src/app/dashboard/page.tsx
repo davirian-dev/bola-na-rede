@@ -488,7 +488,7 @@ export default function DashboardPage() {
 
   // Como jogar a partida: inteira / só momentos / simular (preferência salva)
   const hasMatchThisWeek = Boolean(nextFixture && nextFixture.week === currentWeek && !nextFixture.isPlayed);
-  const handlePlayMatch = () => {
+  const handlePlayMatch = (forceLive?: boolean | React.MouseEvent) => {
     if (!hasMatchThisWeek) {
       // Folga (Série D tem dezenas): um toque atravessa as semanas vazias
       // até a semana do jogo — para se chegar proposta/decisão no caminho.
@@ -497,7 +497,7 @@ export default function DashboardPage() {
       setTransferFeedback(res.message);
       return;
     }
-    if (matchPlayPreference === 'simulate') {
+    if (forceLive !== true && matchPlayPreference === 'simulate') {
       handleAdvanceWeek();
       return;
     }
@@ -2069,7 +2069,7 @@ export default function DashboardPage() {
                         VS
                       </span>
                       <span className="text-[11px] font-semibold text-emerald-500 block mt-1">
-                        Estádio {homeClub?.stadiumName}
+                        {homeClub?.stadiumName && /^est[áa]dio\b/i.test(homeClub.stadiumName) ? homeClub.stadiumName : `Estádio ${homeClub?.stadiumName || ''}`}
                       </span>
                       <button
                         type="button"
@@ -2151,7 +2151,7 @@ export default function DashboardPage() {
                       ) : (<>
                       <button
                         type="button"
-                        onClick={handlePlayMatch}
+                        onClick={() => handlePlayMatch(true)}
                         className="py-2.5 px-5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-black text-xs uppercase tracking-wider flex items-center gap-2 transition-transform active:scale-95 shadow-lg shadow-emerald-500/25 cursor-pointer"
                       >
                         <Play className="w-4 h-4 fill-current" />

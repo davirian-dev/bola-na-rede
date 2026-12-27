@@ -52,7 +52,7 @@ export function InstallAppModal({ isOpen, onClose }: InstallAppModalProps) {
     }
   };
 
-  const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(appUrl)}&color=10-185-129&bgcolor=9-19-13`;
+  const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${encodeURIComponent(appUrl)}&color=0-0-0&bgcolor=255-255-255`;
 
   return createPortal(
     <div className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-5 bg-black/90 backdrop-blur-md animate-in fade-in duration-200">

@@ -124,7 +124,7 @@ export default function LojaPixPage() {
               <strong>Pagamento em breve, entrega manual pelo {CHANNEL_LABEL}:</strong> esta página não
               gera código Pix nem libera itens automaticamente. Toque em um pacote para pedir pelo {CHANNEL_LABEL},
               combine a chave Pix na conversa, envie o comprovante e aguarde a entrega manual
-              após a confirmação — prazo: {MANUAL_DELIVERY_DEADLINE}. Arrependimento em até 7 dias: ver Termos.
+              após a confirmação — prazo: {MANUAL_DELIVERY_DEADLINE}. Arrependimento em até 7 dias: <Link href="/termos" className="underline text-emerald-400 hover:text-emerald-300">ver Termos</Link>.
             </p>
           </div>
 

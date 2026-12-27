@@ -844,7 +844,7 @@ export function LiveMatchModal({
           generateRandomMatchEvent(nextMin);
         } else if (nextMin % 10 === 0 && nextMin !== 45 && nextMin < 90) {
           setComments((c) => [
-            { minute: nextMin, text: `⏱️ ${nextMin}' — jogo segue disputado no meio-campo, ${homeClub.name} ${homeScore} x ${awayScore} ${awayClub.name}.`, type: 'normal' as const },
+            { minute: nextMin, text: `⏱️ ${nextMin}' — jogo segue disputado no meio-campo, ${homeClub.name} ${prevScoreRef.current.home} x ${prevScoreRef.current.away} ${awayClub.name}.`, type: 'normal' as const },
             ...c,
           ]);
         }
@@ -1881,7 +1881,7 @@ export function LiveMatchModal({
             <div className="font-display text-2xl sm:text-5xl font-black tracking-wider text-foreground whitespace-nowrap">
               {homeScore} <span className="text-muted-foreground text-2xl sm:text-3xl">-</span> {awayScore}
             </div>
-            <span className="hidden sm:block text-[10px] text-muted-foreground mt-0.5 max-w-[180px] truncate">Estádio {homeClub.stadiumName}</span>
+            <span className="hidden sm:block text-[10px] text-muted-foreground mt-0.5 max-w-[180px] truncate">{homeClub.stadiumName && /^est[áa]dio\b/i.test(homeClub.stadiumName) ? homeClub.stadiumName : `Estádio ${homeClub.stadiumName}`}</span>
           </div>
 
           {/* Clube Visitante */}
@@ -2569,7 +2569,7 @@ export function LiveMatchModal({
                       className="w-full max-w-[340px] h-[140px] rounded-xl border border-emerald-800 shadow-md"
                     />
                     <span className="text-[10px] text-emerald-400/80 font-bold mt-1">
-                      🟢 11 {homeClub.shortName} x 11 {awayClub.shortName} • Anel dourado = você
+                      🟢 {11 - (isUserHome && userSentOff ? 1 : 0)} {homeClub.shortName} x {11 - (!isUserHome && userSentOff ? 1 : 0)} {awayClub.shortName} • Anel dourado = você
                     </span>
                   </div>
                 ) : (
@@ -2686,9 +2686,9 @@ export function LiveMatchModal({
                         setIsPlaying(false);
                         setIsSubModalOpen(true);
                       }}
-                      disabled={subsLeft <= 0}
+                      disabled={subsLeft <= 0 || isFinished}
                       className={`px-2.5 py-1 rounded-lg font-black text-[10px] uppercase cursor-pointer transition-all flex items-center gap-1 ml-auto ${
-                        subsLeft > 0 
+                        subsLeft > 0 && !isFinished 
                           ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md active:scale-95' 
                           : 'bg-zinc-800 text-zinc-500 cursor-not-allowed'
                       }`}

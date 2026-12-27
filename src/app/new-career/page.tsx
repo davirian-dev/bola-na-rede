@@ -1739,7 +1739,7 @@ export default function NewCareerPage() {
                         <div>
                           <h4 className="text-sm font-black text-foreground">{selectedClub.name}</h4>
                           <span className="text-xs text-muted-foreground block">
-                            Estádio {selectedClub.stadiumName}
+                            {selectedClub.stadiumName && /^est[áa]dio\b/i.test(selectedClub.stadiumName) ? selectedClub.stadiumName : `Estádio ${selectedClub.stadiumName}`}
                           </span>
                         </div>
                       </div>
