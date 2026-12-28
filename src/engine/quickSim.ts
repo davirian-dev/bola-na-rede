@@ -2,6 +2,7 @@
 // BOLA NA REDE: CARREIRA - QUICK MATCH SIMULATION ENGINE (src/engine/quickSim.ts)
 // ==============================================================================
 
+import { isUserPlayerEvent } from '@/lib/userIdentity';
 import { 
   Club, 
   Player, 
@@ -693,7 +694,7 @@ export function simulateWeekMatches(
       const oppClub = isHome ? awayClub : homeClub;
 
       const formattedScorers: GoalEvent[] = (customUserMatchResult.scorers || []).map((s) => {
-        const isUserScorer = s.playerId === state.playerProfile?.id;
+        const isUserScorer = isUserPlayerEvent(state.mode, state.playerProfile?.id, s.playerId);
         const isTeammateScorer = s.playerId === 'teammate-scorer';
         const isMyTeammateInRoster =
           myClub.roster?.some((p) => p.id === s.playerId) ||
@@ -701,7 +702,7 @@ export function simulateWeekMatches(
         const isOppScorer = !isUserScorer && !isTeammateScorer && !isMyTeammateInRoster;
         const scorerClubId = isOppScorer ? oppClub.id : myClub.id;
         const scorerName: string = s.playerName || (isUserScorer ? (state.playerProfile?.nickname || state.playerProfile?.name || 'Craque') : 'Atacante');
-        const isUserAssist = s.assistPlayerId === state.playerProfile?.id;
+        const isUserAssist = isUserPlayerEvent(state.mode, state.playerProfile?.id, s.assistPlayerId);
         const assistName: string | undefined = isUserAssist 
           ? (state.playerProfile?.nickname || state.playerProfile?.name) 
           : s.assistPlayerName;

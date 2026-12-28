@@ -32,9 +32,13 @@ export function generateSpecialMatchEvent(
   recentType?: SpecialMatchEventType,
   rng: () => number = Math.random
 ): SpecialMatchEvent {
-  const allTypes: SpecialMatchEventType[] = isDerby
-    ? ['high_stakes_derby', 'board_double_bonus', 'scout_attendance']
-    : ['scout_attendance', 'board_double_bonus', 'golden_opportunity'];
+  // Pool por modo: olheiro/titularidade são de atleta; técnico recebe
+  // bicho da diretoria e clássico (resolvidos por vitória do time).
+  const allTypes: SpecialMatchEventType[] = mode === 'manager'
+    ? ['board_double_bonus', 'high_stakes_derby']
+    : isDerby
+      ? ['high_stakes_derby', 'board_double_bonus', 'scout_attendance']
+      : ['scout_attendance', 'board_double_bonus', 'golden_opportunity'];
   // Nunca o mesmo plot twist duas vezes seguidas.
   const eventTypes = allTypes.filter((t) => t !== recentType);
   const chosenType = eventTypes[Math.floor(rng() * eventTypes.length)] || allTypes[0];
@@ -103,6 +107,11 @@ export function resolveSpecialMatchEvent(
   let bonusMorale = 0;
   let transferOfferToTrigger: TransferOffer | undefined;
   let success = false;
+
+  // Evento de atleta herdado (save antigo) não resolve no modo técnico.
+  if (mode === 'manager' && (event.type === 'scout_attendance' || event.type === 'golden_opportunity')) {
+    return { message: '', bonusMoney: 0, bonusXP: 0, bonusMorale: 0, success: false };
+  }
 
   switch (event.type) {
     case 'scout_attendance':

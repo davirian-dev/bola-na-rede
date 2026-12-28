@@ -278,6 +278,14 @@ export function generateFlashMissions(
   return missions;
 }
 
+/** Missão pertence ao modo? Legada sem forMode infere pelo prefixo do tipo. */
+export function missionBelongsToMode(m: FlashMission, mode: 'player' | 'manager'): boolean {
+  if (m.forMode) return m.forMode === mode;
+  if (m.type.startsWith('player_')) return mode === 'player';
+  if (m.type === 'manager_clean_sheet') return true; // defensor e técnico têm essa
+  return mode === 'manager';
+}
+
 export function evaluateFlashMissions(
   missions: FlashMission[],
   ctx: MissionEvaluationContext
@@ -310,6 +318,9 @@ export function evaluateFlashMissions(
   const isWin = myGoals > oppGoals;
 
   const updatedMissions = missions.map((m) => {
+    // Missão de outro modo nunca completa nem paga (save antigo/troca de
+    // carreira pode deixar missão de jogador ativa no modo técnico).
+    if (!missionBelongsToMode(m, ctx.mode)) return { ...m, completed: false };
     let done = false;
 
     switch (m.type) {

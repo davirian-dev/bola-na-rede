@@ -39,9 +39,13 @@ export function AchievementsModal({ isOpen, onClose }: AchievementsModalProps) {
 
   if (!isOpen) return null;
 
+  const PLAYER_ONLY_ACH = ['ach-pro-promotion', 'ach-hat-trick-hero', 'ach-versatility-master'];
+  const visibleAchievements = mode === 'manager'
+    ? tieredAchievements.filter((a) => !PLAYER_ONLY_ACH.includes(a.id))
+    : tieredAchievements;
   const filteredAchievements = activeTier === 'all'
-    ? tieredAchievements
-    : tieredAchievements.filter((a) => a.tier === activeTier);
+    ? visibleAchievements
+    : visibleAchievements.filter((a) => a.tier === activeTier);
 
   const totalUnlocked = tieredAchievements.filter((a) => a.unlocked).length;
   const totalClaimable = tieredAchievements.filter((a) => a.unlocked && !a.claimed).length;
