@@ -254,7 +254,7 @@ export function GoalkeeperMinigame({
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [gameState, targetZone, difficulty, weather, variant, finishResult, playerName]);
+  }, [gameState, targetZone, effectiveDifficulty, balance.keeperSpeedMult, weather, variant, finishResult, playerName]);
 
   const handleZoneClick = (clickedZone: number) => {
     if (gameState !== 'playing' || endedRef.current) return;

@@ -2,7 +2,7 @@
 
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { 
   Download, 
   Share2, 
@@ -43,7 +43,7 @@ export function CareerCardGenerator({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   useModalDismiss(Boolean(onClose), () => onClose?.());
 
-  const drawCard = () => {
+  const drawCard = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -153,11 +153,11 @@ export function CareerCardGenerator({
     ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
     ctx.font = '500 24px sans-serif';
     ctx.fillText('Crie sua história no futebol brasileiro: bolanarede.davirian.live', width / 2, footerY);
-  };
+  }, [format, playerName, clubName, position, overall, seasonYear, stats]);
 
   useEffect(() => {
     drawCard();
-  }, [format, playerName, clubName, position, overall, seasonYear, stats]);
+  }, [drawCard]);
 
   const handleDownload = () => {
     const canvas = canvasRef.current;

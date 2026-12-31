@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { PRO_LIFETIME_LABEL } from '@/lib/pricing';
 import Link from 'next/link';
 import { useGameStore } from '@/store/gameStore';
@@ -91,7 +91,7 @@ export default function OnlineModePage() {
     ? (playerProfile?.clubId ? clubs[playerProfile.clubId] : undefined)
     : (managerProfile?.clubId ? clubs[managerProfile.clubId] : undefined);
 
-  const loadRankings = async () => {
+  const loadRankings = useCallback(async () => {
     setIsLoadingRankings(true);
     try {
       const data = await fetchOnlineLeaderboard(mode);
@@ -99,7 +99,7 @@ export default function OnlineModePage() {
     } finally {
       setIsLoadingRankings(false);
     }
-  };
+  }, [mode, fetchOnlineLeaderboard]);
 
   // Carrega ranking ao abrir a aba
   useEffect(() => {
@@ -108,7 +108,7 @@ export default function OnlineModePage() {
       void loadRankings();
     }, 0);
     return () => clearTimeout(timer);
-  }, [activeTab]);
+  }, [activeTab, loadRankings]);
 
   const handleSyncCareer = async () => {
     setIsSyncing(true);

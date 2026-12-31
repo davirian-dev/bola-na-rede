@@ -441,7 +441,7 @@ export function MomentPlayMinigame({
   const executeRef = useRef(execute);
   useEffect(() => {
     executeRef.current = execute;
-  }, [execute]);
+  });
 
   // Fim da animação da trajetória → resolve a etapa/lance.
   useEffect(() => {
@@ -537,7 +537,7 @@ export function MomentPlayMinigame({
       if (mode === 'training') reportResult(playResult);
       else pendingMatchResult.current = playResult;
     },
-    [mode, reportResult, swipe.teammates, swipe.defenders],
+    [mode, recordMomentRecord, reportResult, swipe.teammates, swipe.defenders, setFeedback],
   );
 
   const resetAttempt = (nextMode?: MomentPlayMode) => {

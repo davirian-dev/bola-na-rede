@@ -339,7 +339,7 @@ export function DefenseMinigame({
     return () => {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
     };
-  }, [gameState, variant, difficulty, weather, handleAction]);
+  }, [gameState, variant, effectiveDifficulty, balance.defenderSpeedMult, weather, handleAction]);
 
   const primaryAction = variant === 'tackle_1v1' ? 'tackle' : variant === 'interception' ? 'intercept' : 'jump';
 
