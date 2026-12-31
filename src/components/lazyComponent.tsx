@@ -22,6 +22,7 @@ export function lazyComponent<C extends React.FunctionComponent<any>>(
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
+      if (cached) return;
       let cancelled = false;
       loader()
         .then((mod) => {

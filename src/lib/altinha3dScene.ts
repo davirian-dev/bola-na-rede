@@ -8,7 +8,6 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { ETAPA_C_B64 } from './etapaCAssets';
-import { ETAPA_D_B64 } from './etapaDAssets';
 
 export type AltinhaAction = 'idle' | 'embaixadinha' | 'chute' | 'comemorar' | 'correr' | 'drible' | 'goleiro';
 export type AltinhaQuality = 'basico' | 'equilibrado' | 'alto' | 'ultra';
@@ -19,7 +18,7 @@ function bufferFrom(b64: string): ArrayBuffer {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes.buffer;
 }
-const buffer = (key: string) => bufferFrom(ETAPA_C_B64[key] ?? ETAPA_D_B64[key]);
+const buffer = (key: string) => bufferFrom(ETAPA_C_B64[key]);
 
 // Ultra = DPR nativo do aparelho (sem teto), pedido do Davi 23/12: puxar o máximo.
 const DPR: Record<AltinhaQuality, number> = { basico: 1, equilibrado: 1.25, alto: 1.5, ultra: Number.POSITIVE_INFINITY };

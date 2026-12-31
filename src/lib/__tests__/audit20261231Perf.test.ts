@@ -17,4 +17,15 @@ describe('Auditoria 2026-12-31 — Performance Celular Fraco', () => {
     const storySrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/game/CareerStoryPanel.tsx'), 'utf8');
     expect(storySrc).not.toMatch(/useGameStore\(\s*\)/);
   });
+
+  it('altinha3dScene não importa etapaDAssets morto, layout remove preconnect ocioso e lazyComponent evita re-load', () => {
+    const sceneSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/altinha3dScene.ts'), 'utf8');
+    expect(sceneSrc).not.toContain('etapaDAssets');
+
+    const layoutSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/layout.tsx'), 'utf8');
+    expect(layoutSrc).not.toContain('fonts.googleapis.com');
+
+    const lazySrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/lazyComponent.tsx'), 'utf8');
+    expect(lazySrc).toContain('if (cached) return;');
+  });
 });

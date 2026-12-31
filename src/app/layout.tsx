@@ -87,7 +87,6 @@ export default function RootLayout({
         <meta name="apple-mobile-web-app-title" content="Bola na Rede" />
         <meta name="application-name" content="Bola na Rede: Carreira" />
         <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

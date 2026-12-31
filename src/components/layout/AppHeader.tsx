@@ -42,7 +42,10 @@ export function AppHeader() {
   const mode = useGameStore((s) => s.mode);
   const playerProfile = useGameStore((s) => s.playerProfile);
   const managerProfile = useGameStore((s) => s.managerProfile);
-  const clubs = useGameStore((s) => s.clubs);
+  const activeClub = useGameStore((s) => {
+    const id = s.mode === 'player' ? s.playerProfile?.clubId : s.managerProfile?.clubId;
+    return id ? s.clubs[id] : undefined;
+  });
   const seasonYear = useGameStore((s) => s.seasonYear);
   const currentWeek = useGameStore((s) => s.currentWeek);
   const planTier = useGameStore((s) => s.planTier);
