@@ -198,7 +198,7 @@ export function OnlinePvPArena() {
   const startMatch = (opp: OpponentData) => {
     // Trava curta de entrada: double-tap no "Jogar Outro X1" não cobra a 1ª bola.
     setInputLocked(true);
-    setTimeout(() => setInputLocked(false), 900);
+    scheduleTimeout(() => setInputLocked(false), 900);
     setCurrentOpponent(opp);
     setCurrentRound(0);
     setTurn('user_shooting');
@@ -216,7 +216,7 @@ export function OnlinePvPArena() {
     // Double-tap no replay: o 2º toque atravessava e consumia a 1ª cobrança.
     if (startLockRef.current) return;
     startLockRef.current = true;
-    setTimeout(() => { startLockRef.current = false; }, 900);
+    scheduleTimeout(() => { startLockRef.current = false; }, 900);
     setMatchType(type);
     sound.playWhistle();
     // Rival da CPU na hora, perto do Elo e sem repetir o anterior:
@@ -239,7 +239,7 @@ export function OnlinePvPArena() {
     setUserScoreBoard(updatedUser);
     setLastEventText(`⚽ GOLAÇO! Você converteu a cobrança com categoria no ângulo!`);
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       // Passa a vez para o rival chutar (usuário no gol)
       setTurn('user_goalkeeping');
       setKeeperChoice(null);
@@ -255,7 +255,7 @@ export function OnlinePvPArena() {
     setUserScoreBoard(updatedUser);
     setLastEventText(`❌ PERDEU! O goleiro adversário defendeu a cobrança!`);
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       setTurn('user_goalkeeping');
       setKeeperChoice(null);
       setKeeperDefending(false);
@@ -275,12 +275,16 @@ export function OnlinePvPArena() {
     const saveChance = Math.max(0.55, Math.min(0.9, 0.85 - ((currentOpponent?.overall ?? 75) - 70) * 0.02));
     const oppScores = oppSide !== side || rollSave(saveChance);
 
-    setTimeout(() => {
+    scheduleTimeout(() => {
       const updatedOpp = [...oppScoreBoard];
       if (oppScores) {
         updatedOpp[currentRound] = 'goal';
         setOppScoreBoard(updatedOpp);
-        setLastEventText(`⚽ GOL DO ADVERSÁRIO! ${currentOpponent?.name} bateu no canto oposto!`);
+        setLastEventText(
+          oppSide === side
+            ? `⚽ GOL DO ADVERSÁRIO! Acertou o canto, mas a batida de ${currentOpponent?.name} foi forte demais!`
+            : `⚽ GOL DO ADVERSÁRIO! ${currentOpponent?.name} bateu no canto oposto!`,
+        );
         sound.playKick();
       } else {
         updatedOpp[currentRound] = 'miss';
@@ -290,7 +294,7 @@ export function OnlinePvPArena() {
       }
 
       // Verifica se encerrou o duelo ou passa para a próxima rodada
-      setTimeout(() => {
+      scheduleTimeout(() => {
         if (currentRound >= 4) {
           // Fim do Duelo!
           finalizeMatch(userScoreBoard, updatedOpp);
