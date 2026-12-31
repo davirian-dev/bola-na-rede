@@ -9,8 +9,8 @@
  * fallback agora mora aqui (fonte única) e mailto vazio é impossível.
  */
 
-/** Chave Pix/e-mail de vendas exibida no modal PRO (fonte única). */
-export const SALES_PIX_EMAIL = 'elisantos157h@gmail.com';
+/** Chave Pix/e-mail de vendas exibida no modal PRO (lida de NEXT_PUBLIC_PIX_KEY). */
+export const SALES_PIX_EMAIL = (process.env.NEXT_PUBLIC_PIX_KEY || '').trim();
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

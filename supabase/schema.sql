@@ -55,7 +55,7 @@ alter table public.leaderboard enable row level security;
 alter table public.community_packs enable row level security;
 
 -- Políticas de Acesso
-create policy "Perfis públicos para leitura" on public.profiles for select using (true);
+create policy "Usuário lê apenas próprio perfil" on public.profiles for select using (auth.uid() = id);
 create policy "Usuário edita o próprio perfil" on public.profiles for update using (auth.uid() = id) with check (auth.uid() = id);
 create policy "Usuário cria o próprio perfil" on public.profiles for insert with check (auth.uid() = id and plan = 'free');
 -- plan fora do alcance do cliente: grant por COLUNA (revoke de coluna não
@@ -73,7 +73,7 @@ create policy "Ranking público para leitura" on public.leaderboard for select u
 revoke insert, update, delete on public.leaderboard from anon, authenticated;
 
 create policy "Pacotes da comunidade públicos" on public.community_packs for select using (true);
-create policy "Usuários logados criam pacotes" on public.community_packs for insert with check (auth.uid() = author_id);
+create policy "Usuários logados criam pacotes" on public.community_packs for insert with check (auth.uid() = author_id and pg_column_size(data) <= 524288);
 
 -- RPC do ranking: ver supabase/migrations/20261221_01_ranking_pro_lock.sql
 -- (num banco novo, rode a fase 1 depois deste schema; a fase 2 já está

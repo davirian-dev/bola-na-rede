@@ -35,10 +35,10 @@ describe('reporte de bug', () => {
     expect(url).not.toContain('pedido%2Fcomprovante');
   });
 
-  it('sem e-mail configurado, cai no e-mail conhecido do Davi', () => {
-    expect(bugReportContactUrl('teste de reporte', '  ')).toContain(
-      'mailto:elisantos157h@gmail.com?',
-    );
+  it('sem e-mail configurado, não expõe e-mail hardcoded e mantém mailto seguro', () => {
+    const url = bugReportContactUrl('teste de reporte', '  ');
+    expect(url.startsWith('mailto:')).toBe(true);
+    expect(decodeURIComponent(url)).toContain('subject=Bola na Rede — reporte de bug');
   });
 
   it('Brave não vira Chrome: user agent igual, isBrave diferencia', () => {

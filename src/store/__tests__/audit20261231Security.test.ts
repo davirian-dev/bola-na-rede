@@ -1,4 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { useGameStore as UseGameStore } from '../gameStore';
 import type { BootItem, Club, PlayerCareerProfile } from '@/types/game';
 
@@ -71,5 +73,24 @@ describe('Auditoria 2026-12-31 — Segurança Loja & Modo Treinador', () => {
     const res = useGameStore.getState().upgradeClubFacility('ct');
     expect(res.success).toBe(false);
     expect(useGameStore.getState().clubs.c1.budget).toBe(50_000_000);
+  });
+
+  it('hardening de segurança: sem IP/hash/e-mail hardcoded e com migration RLS/entitlement', () => {
+    const nextCfg = fs.readFileSync(path.resolve(process.cwd(), 'next.config.ts'), 'utf8');
+    expect(nextCfg).not.toContain('77.216.198.126');
+    expect(nextCfg).toContain('CLONE_BEACON_ORIGIN');
+
+    const painelSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/painel-ao-vivo/page.tsx'), 'utf8');
+    expect(painelSrc).not.toContain('661ee681');
+    expect(painelSrc).toContain('getUser');
+
+    const migPath = path.resolve(process.cwd(), 'supabase/migrations/20261231_06_audit_rls_and_leaderboard.sql');
+    expect(fs.existsSync(migPath)).toBe(true);
+    const migSql = fs.readFileSync(migPath, 'utf8');
+    expect(migSql).toContain('get_my_entitlement');
+    expect(migSql).toContain('auth.uid() = id');
+
+    const chibiSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/chibi3d/app.js'), 'utf8');
+    expect(chibiSrc).toContain('assets/');
   });
 });

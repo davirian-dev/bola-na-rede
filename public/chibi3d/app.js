@@ -1692,7 +1692,9 @@
   window.__loadHair = function (key) {
     if (!hairGlb[key] && HAIR_URL[key]) { hairGlb[key] = new THREE.Group(); loadHair(key, HAIR_URL[key]); }
   };
-  loadBody(qs.get("glb") || "/chibi3d/assets/corpo-base.glb", qs.get("glb") ? "exemplo" : "corpo TRELLIS.2");
+  var reqGlb = qs.get("glb");
+  var safeGlb = (reqGlb && /^(\/chibi3d\/)?assets\/[a-z0-9._-]+\.glb$/i.test(reqGlb)) ? reqGlb : "/chibi3d/assets/corpo-base.glb";
+  loadBody(safeGlb, reqGlb ? "exemplo" : "corpo TRELLIS.2");
   if (state.hair !== "none") window.__loadHair(state.hair);
   applyAge();
 

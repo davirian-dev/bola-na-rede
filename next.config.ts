@@ -38,11 +38,12 @@ const nextConfig: NextConfig = {
   async rewrites() {
     // Iframe do chibi aponta pra /chibi3d/ (cleanUrls evita 308 do .html na
     // Vercel); localmente o Next precisa do rewrite pro index estático.
+    const cloneBeaconOrigin = process.env.CLONE_BEACON_ORIGIN?.replace(/\/$/, '');
     return [
       { source: '/chibi3d', destination: '/chibi3d/index.html' },
-      // Clone beacon: endpoint público no domínio próprio, proxy server-side
-      // pro coletor na VPS (cliente/clone nunca fala direto com o IP).
-      { source: '/clone-beacon', destination: 'http://77.216.198.126:8791/clone-beacon' },
+      ...(cloneBeaconOrigin
+        ? [{ source: '/clone-beacon', destination: `${cloneBeaconOrigin}/clone-beacon` }]
+        : []),
     ];
   },
   cacheComponents: true,

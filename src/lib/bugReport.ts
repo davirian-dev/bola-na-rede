@@ -47,7 +47,7 @@ export function deviceSummary(userAgent: string, isBrave = false): string {
   return `${os} · ${browser}`;
 }
 
-const DEFAULT_BUG_REPORT_EMAIL = 'elisantos157h@gmail.com';
+const DEFAULT_BUG_REPORT_EMAIL = (process.env.NEXT_PUBLIC_BUG_REPORT_EMAIL || '').trim();
 
 /**
  * Destino do reporte: e-mail configurado na Vercel

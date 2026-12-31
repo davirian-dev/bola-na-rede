@@ -1,11 +1,10 @@
 'use client';
 // Painel privado tempo real: jogadores agora (presença anônima) + GA4 dos sites.
-// Acesso por link com chave (?k=...); só o hash da chave fica no código.
+// Acesso restrito a sessão autenticada no Supabase (opcionalmente filtrada por NEXT_PUBLIC_ADMIN_USER_IDS).
 import { useEffect, useState } from 'react';
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase/client';
 import { PRESENCE_CHANNEL } from '@/components/layout/PresenceHeartbeat';
 
-const KEY_HASH = '18c9be2ddb5b792d5b8f313baebee3f49f34fea2af732bf122b1a4932adc471e';
 const SITES = [
   ['Bola na Rede', 'bolanarede.davirian.live'],
   ['Portal FutGamer', 'davirian.live'],
@@ -15,11 +14,6 @@ const SITES = [
   ['Família em Foco', 'familia.davirian.live'],
   ['Acervo VIP', 'vip.davirian.live'],
 ] as const;
-
-async function sha256(text: string): Promise<string> {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 export default function PainelAoVivo() {
   const [ok, setOk] = useState<boolean | null>(null);
@@ -33,8 +27,30 @@ export default function PainelAoVivo() {
     : erroConexao;
 
   useEffect(() => {
-    const k = new URLSearchParams(location.search).get('k') ?? '';
-    sha256(k).then((h) => setOk(h === KEY_HASH));
+    let active = true;
+    (async () => {
+      if (!isSupabaseConfigured()) {
+        if (active) setOk(false);
+        return;
+      }
+      const supabase = await getSupabase();
+      if (!supabase) {
+        if (active) setOk(false);
+        return;
+      }
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        if (active) setOk(false);
+        return;
+      }
+      const allowlist = (process.env.NEXT_PUBLIC_ADMIN_USER_IDS || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const allowed = allowlist.length === 0 || allowlist.includes(user.id);
+      if (active) setOk(allowed);
+    })();
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -61,7 +77,7 @@ export default function PainelAoVivo() {
   }, [ok]);
 
   if (ok === null) return <main style={{ padding: 24 }}>Carregando…</main>;
-  if (!ok) return <main style={{ padding: 24 }}><h1>Painel privado</h1><p>Abre pelo link completo que a Muse te mandou.</p></main>;
+  if (!ok) return <main style={{ padding: 24 }}><h1>Painel privado</h1><p>Entre com sua conta autorizada para acessar o painel ao vivo.</p></main>;
 
   return (
     <main style={{ padding: 24, maxWidth: 640, margin: '0 auto', fontFamily: 'system-ui' }}>
