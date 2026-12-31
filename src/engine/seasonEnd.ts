@@ -325,9 +325,19 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     // Quem rende renova (salário reajustado pelo OVR); veterano fraco ou
     // caro demais p/ divisão sai e a base repõe (youthIntake abaixo).
     const renewOrRelease = (pl: Player): Player | null => {
-      if (isUserEntry(pl) || pl.contractWeeks > 0) return pl;
+      if (isUserEntry(pl) || pl.contractWeeks > 0 || Boolean(pl.loanFromClubId)) return pl;
       const fairWage = Math.round(800 * Math.exp((pl.overall - 50) * 0.16) / 100) * 100;
-      const divisionWageCeiling = club.division === 'A' ? 400_000 : club.division === 'B' ? 120_000 : club.division === 'C' ? 45_000 : 18_000;
+      const foreignHighCeilings = ['PL', 'LALIGA', 'SERIE_A_ITA', 'BUNDESLIGA', 'LIGUE_1', 'EUROPA', 'SAUDI_PRO', 'SELECOES'];
+      const foreignMidCeilings = ['ARG', 'MLS', 'MEX', 'JAP', 'POR', 'HOL', 'TUR', 'CHN', 'LIBERTADORES'];
+      const divisionWageCeiling = club.division === 'A' || foreignHighCeilings.includes(club.division)
+        ? 400_000
+        : foreignMidCeilings.includes(club.division)
+          ? 180_000
+          : club.division === 'B'
+            ? 120_000
+            : club.division === 'C'
+              ? 45_000
+              : 18_000;
       const wanted = Math.max(pl.wage, fairWage);
       if (pl.age >= 34 && pl.overall < 68) return null;
       if (wanted > divisionWageCeiling && pl.overall < 78) return null;
@@ -336,11 +346,14 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     const agedRoster = club.roster.map(agePlayer).map(renewOrRelease).filter((pl): pl is Player => pl !== null);
     const agedYouth = club.youthRoster.map(agePlayer);
     // Base estourada de idade: 22+ sobe pro profissional ou sai.
-    const promoted = agedYouth.filter((p) => p.age >= 22 && (isUserEntry(p) || p.overall >= 62));
-    const newYouth = agedYouth.filter((p) => p.age < 22 || (isUserEntry(p) && p.age < 24));
+    const promoted = agedYouth
+      .filter((p) => p.age >= 22 && (isUserEntry(p) || p.overall >= 62))
+      .map((p) => ({ ...p, isYouth: false }));
+    const promotedIds = new Set(promoted.map((p) => p.id));
+    const newYouth = agedYouth.filter((p) => !promotedIds.has(p.id) && (p.age < 22 || (isUserEntry(p) && p.age < 24)));
     const survivors = agedRoster.filter((p) => !retiredNpc(p));
     const newRoster = [...survivors, ...promoted.filter((p) => !survivors.some((q) => q.id === p.id))];
-    while (newRoster.length < Math.min(23, agedRoster.length)) newRoster.push(youthIntake());
+    while (newRoster.length < Math.min(23, Math.max(18, club.roster.length))) newRoster.push(youthIntake());
     while (newYouth.length < Math.min(8, agedYouth.length)) newYouth.push(youthIntake());
 
     const divRank: Record<string, number> = { A: 1, B: 2, C: 3, D: 4 };
@@ -499,6 +512,7 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     updatedPlayerProfile = {
       ...updatedPlayerProfile,
       age: updatedPlayerProfile.age + 1,
+      isYouthTeam: updatedPlayerProfile.age + 1 >= 22 ? false : updatedPlayerProfile.isYouthTeam,
       energy: Math.min(100, Math.max(88,(updatedPlayerProfile.energy??75)+28)),
       morale: Math.min(100,(updatedPlayerProfile.morale??70)+8+consequences.morale),
       reputation: Math.min(100, updatedPlayerProfile.reputation + consequences.reputation),
