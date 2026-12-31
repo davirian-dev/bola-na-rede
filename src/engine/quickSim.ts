@@ -208,7 +208,7 @@ export function simulateMatch(
   const userProfile = userState?.playerProfile;
   const userClubId = userState?.userClubOverrideId || userProfile?.clubId;
   // Lesionado/suspenso NÃO é forçado na escalação (antes entrava mesmo no DM).
-  const userUnavailable = !!userProfile?.isInjured || (userProfile?.suspensionMatches ?? 0) > 0;
+  const userUnavailable = !!userProfile?.isInjured || (userProfile?.suspensionMatches ?? 0) > 0 || !!userProfile?.isFreeAgent;
   const userEligibleForFixture = !userUnavailable
     && (!!userState?.userClubOverrideId || Boolean(userProfile?.isYouthTeam) === isYouth);
   if (userPlayerId && userProfile && userEligibleForFixture && (userClubId === homeClub.id || userClubId === awayClub.id)) {

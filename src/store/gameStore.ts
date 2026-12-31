@@ -3911,6 +3911,15 @@ export const useGameStore = create<GameStore>()(
               isCaptain: outcome.renewed ? updatedPlayerProfile.isCaptain : false,
               morale: Math.max(5, Math.min(100, updatedPlayerProfile.morale + (outcome.renewed ? 4 : -12))),
             };
+            if (!outcome.renewed && expiryClub) {
+              const uid = updatedPlayerProfile.id;
+              healedClubs[expiryClub.id] = {
+                ...expiryClub,
+                roster: expiryClub.roster.filter((p) => p.id !== uid),
+                youthRoster: (expiryClub.youthRoster || []).filter((p) => p.id !== uid),
+                lineup: expiryClub.lineup?.filter((id) => id !== uid),
+              };
+            }
             contractExpiryNews = {
               id: `news-contrato-${Date.now()}`,
               week: state.currentWeek,
@@ -4598,7 +4607,7 @@ export const useGameStore = create<GameStore>()(
           pendingControversy: nextPendingControversy,
           pendingDilemma: nextDilemma,
           // Proposta expira quando a janela fecha.
-          pendingTransferOffer: isTransferWindowOpen(nextWeek) ? newTransferOffer : undefined,
+          pendingTransferOffer: (isTransferWindowOpen(nextWeek) || updatedPlayerProfile?.isFreeAgent) ? newTransferOffer : undefined,
           // Partida da semana resolvida: snapshot ao vivo não sobrevive.
           liveMatchSnapshot: undefined,
           recentDilemmaIds: updatedRecentDilemmas,
