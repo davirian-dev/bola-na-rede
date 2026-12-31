@@ -31,7 +31,7 @@
     --card-foreground: #09130c;
     --popover: #ffffff;
     --popover-foreground: #09130c;
-    --primary: #059669;
+    --primary: #047857;
     --primary-foreground: #ffffff;
     --secondary: #edf3ee;
     --secondary-foreground: #142a1b;
@@ -39,7 +39,7 @@
     --muted-foreground: #526658;
     --accent: #e1ede4;
     --accent-foreground: #09130c;
-    --destructive: #ef4444;
+    --destructive: #dc2626;
     --destructive-foreground: #ffffff;
     --border: #d5e3d9;
     --input: #d5e3d9;
@@ -236,12 +236,18 @@ button:active, a[role="button"]:active, .btn:active {
   }
 }
 
+@media (max-width: 768px) {
+  .profitize-aurora {
+    animation: none;
+  }
+}
+
 /* Correção definitiva de Select e Option em Dark Mode (Linux / Chromium / WebKit) */
-select {
+.dark select {
   color-scheme: dark;
 }
 
-select option {
+.dark select option {
   background-color: #0f1f15;
   color: #f4fbf6;
 }

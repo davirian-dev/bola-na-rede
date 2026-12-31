@@ -1407,7 +1407,7 @@
     return new THREE.Color(want.r * 1.04, want.g * 0.84, want.b * 0.60);
   }
   function applyGlbColors() {
-    if (typeof drawGlbFace === "function") drawGlbFace();
+    if (glbFaceMesh.visible && typeof drawGlbFace === "function") drawGlbFace();
     if (skinUniform) skinUniform.value.copy(skinFactor());
     if (typeof skinOverlayMat !== "undefined" && skinOverlayMat)
       skinOverlayMat.color.set(shade(state.skin, 0.68));
@@ -1916,6 +1916,21 @@
     if (e.origin !== location.origin) return;
     var d = e.data;
     if (d && d.type === "bnr-chibi" && d.state) window.__qa(d.state);
+  });
+  addEventListener("pagehide", function () {
+    scene.traverse(function (obj) {
+      if (obj.geometry && typeof obj.geometry.dispose === "function") obj.geometry.dispose();
+      if (obj.material) {
+        var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(function (m) {
+          ["map", "normalMap", "roughnessMap", "metalnessMap", "emissiveMap", "aoMap"].forEach(function (k) {
+            if (m[k] && typeof m[k].dispose === "function") m[k].dispose();
+          });
+          if (typeof m.dispose === "function") m.dispose();
+        });
+      }
+    });
+    if (renderer && typeof renderer.dispose === "function") renderer.dispose();
   });
   tick();
 })();

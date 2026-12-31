@@ -38,4 +38,18 @@ describe('Auditoria 2026-12-31 — Acessibilidade (WCAG 2.2 AA)', () => {
     const themeSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/layout/ThemeToggle.tsx'), 'utf8');
     expect(themeSrc).toContain('min-w-11');
   });
+
+  it('globals.css garante contraste AA no tema claro, escopa select para .dark e reduz aurora no mobile; Sidebar/MobileBottomNav têm ARIA/Escape', () => {
+    const css = fs.readFileSync(path.resolve(process.cwd(), 'src/app/globals.css'), 'utf8');
+    expect(css).toContain('--primary: #047857;');
+    expect(css).toContain('--destructive: #dc2626;');
+    expect(css).toContain('.dark select');
+
+    const sidebar = fs.readFileSync(path.resolve(process.cwd(), 'src/components/layout/DesktopSidebar.tsx'), 'utf8');
+    expect(sidebar).toContain('aria-label="Navegação lateral"');
+    expect(sidebar).toContain('aria-expanded={!collapsed}');
+
+    const mobileNav = fs.readFileSync(path.resolve(process.cwd(), 'src/components/layout/MobileBottomNav.tsx'), 'utf8');
+    expect(mobileNav).toContain('useModalDismiss');
+  });
 });

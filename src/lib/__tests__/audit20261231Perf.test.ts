@@ -27,5 +27,9 @@ describe('Auditoria 2026-12-31 — Performance Celular Fraco', () => {
 
     const lazySrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/lazyComponent.tsx'), 'utf8');
     expect(lazySrc).toContain('if (cached) return;');
+
+    const chibiSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/chibi3d/app.js'), 'utf8');
+    expect(chibiSrc).toContain('if (glbFaceMesh.visible && typeof drawGlbFace === "function")');
+    expect(chibiSrc).toContain('pagehide');
   });
 });

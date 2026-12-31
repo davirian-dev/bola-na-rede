@@ -107,6 +107,9 @@ export function DesktopSidebar() {
     >
       {/* Botão de Colapsar */}
       <button
+        type="button"
+        aria-label={collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
+        aria-expanded={!collapsed}
         onClick={() => setCollapsed(!collapsed)}
         className="absolute -right-3 top-6 w-6 h-6 rounded-full bg-card border border-border flex items-center justify-center text-muted-foreground hover:text-foreground shadow-sm cursor-pointer z-20"
         title={collapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
@@ -124,7 +127,7 @@ export function DesktopSidebar() {
         </div>
       )}
       {/* Navegação agrupada e enxuta: preset filtra, grupos colapsáveis mantêm foco */}
-      <nav className="flex-1 p-3 space-y-2.5 overflow-y-auto">
+      <nav aria-label="Navegação lateral" className="flex-1 p-3 space-y-2.5 overflow-y-auto">
         {navGroups.map((group) => {
           const visibleItems = allowedHrefs
             ? group.items.filter((item) => allowedHrefs.has(item.href))
@@ -162,6 +165,7 @@ export function DesktopSidebar() {
                             : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                         }`}
                         title={collapsed ? item.label : undefined}
+                        aria-label={collapsed ? item.label : undefined}
                       >
                         <Icon className="w-4 h-4 shrink-0" />
                         {!collapsed && (

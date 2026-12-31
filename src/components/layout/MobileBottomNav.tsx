@@ -1,4 +1,5 @@
 'use client';
+import { useModalDismiss } from '@/hooks/useModalDismiss';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -13,6 +14,7 @@ export function MobileBottomNav() {
   const pathname = usePathname();
   const [sheet, setSheet] = useState<Porta | 'mais' | null>(null);
   const [busca, setBusca] = useState('');
+  useModalDismiss(Boolean(sheet), () => setSheet(null));
   const navPreset = useGameStore((s) => resolveNavPreset(s.navPreset));
   const setNavPreset = useGameStore((s) => s.setNavPreset);
   const itens = sheet === 'mais' ? (busca.trim() ? buscarItens(busca) : itensDoPreset(navPreset)) : sheet ? itensDaPorta(sheet) : [];
