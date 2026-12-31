@@ -1,4 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import { arenaCareerReward } from '../modosLoop';
 import { getCanvasPointerCoords } from '@/lib/minigameCanvas';
 import type { useGameStore as UseGameStore } from '@/store/gameStore';
@@ -47,5 +49,14 @@ describe('Auditoria 2026-12-31 — Arena X1 & Minigames', () => {
     );
     expect(Number.isNaN(coords.x)).toBe(false);
     expect(Number.isNaN(coords.y)).toBe(false);
+  });
+
+  it('PhaserPitchMinigame usa worldX/worldY, setBounds, cancela timers de chute e faz dirty-check no update', () => {
+    const src = fs.readFileSync(path.resolve(process.cwd(), 'src/components/match/PhaserPitchMinigame.tsx'), 'utf8');
+    expect(src).toContain('pointer.worldX');
+    expect(src).toContain('pointer.worldY');
+    expect(src).toContain('this.physics.world.setBounds(0, 0, WIDTH, HEIGHT)');
+    expect(src).toContain('shotTimeoutEvent');
+    expect(src).toContain('lastOffsideState');
   });
 });

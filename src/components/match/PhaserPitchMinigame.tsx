@@ -196,6 +196,10 @@ export default function PhaserPitchMinigame({
 
         private isDragging = false;
         private shotActive = false;
+        private shotTimeoutEvent?: Phaser.Time.TimerEvent;
+        private passTimeoutEvent?: Phaser.Time.TimerEvent;
+        private lastOffsideState: boolean | null = null;
+        private lastViaPassPhase: boolean | null = null;
         private passInFlight = false;
         private passWasOffside = false;
         private viaPassPhase = false;
@@ -507,6 +511,7 @@ export default function PhaserPitchMinigame({
           this.ball.setBounce(0.7);
           this.ball.setDamping(true);
           this.ball.setDrag(0.982);
+          this.physics.world.setBounds(0, 0, WIDTH, HEIGHT);
           this.ball.setCollideWorldBounds(true);
 
           // Colisões
@@ -613,8 +618,8 @@ export default function PhaserPitchMinigame({
           // Input Touch/Mouse
           this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
             if (this.shotActive || this.passInFlight) return;
-            const distBall = Phaser.Math.Distance.Between(pointer.x, pointer.y, this.ball.x, this.ball.y);
-            const distMate = Phaser.Math.Distance.Between(pointer.x, pointer.y, this.teammate.x, this.teammate.y);
+            const distBall = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, this.ball.x, this.ball.y);
+            const distMate = Phaser.Math.Distance.Between(pointer.worldX, pointer.worldY, this.teammate.x, this.teammate.y);
 
             // Se estiver no modo PASSE e tocar direto no companheiro, toca direto!
             if (actionModeRef.current === 'pass' && !this.viaPassPhase && distMate <= 38) {
@@ -635,8 +640,8 @@ export default function PhaserPitchMinigame({
 
             const isPass = actionModeRef.current === 'pass' && !this.viaPassPhase;
             // No modo chute arrasta estilo estilingue; no passe pode apontar direto ou estilingue
-            const dx = isPass ? pointer.x - this.dragStart.x : this.dragStart.x - pointer.x;
-            const dy = isPass ? pointer.y - this.dragStart.y : this.dragStart.y - pointer.y;
+            const dx = isPass ? pointer.worldX - this.dragStart.x : this.dragStart.x - pointer.worldX;
+            const dy = isPass ? pointer.worldY - this.dragStart.y : this.dragStart.y - pointer.worldY;
             const power = Math.min(Math.hypot(dx, dy), 145);
             const angle = Math.atan2(dy, dx);
             const ratio = power / 145;
@@ -676,8 +681,8 @@ export default function PhaserPitchMinigame({
             this.aimLine.clear();
 
             const isPass = actionModeRef.current === 'pass' && !this.viaPassPhase;
-            const dx = isPass ? pointer.x - this.dragStart.x : this.dragStart.x - pointer.x;
-            const dy = isPass ? pointer.y - this.dragStart.y : this.dragStart.y - pointer.y;
+            const dx = isPass ? pointer.worldX - this.dragStart.x : this.dragStart.x - pointer.worldX;
+            const dy = isPass ? pointer.worldY - this.dragStart.y : this.dragStart.y - pointer.worldY;
             const power = Math.min(Math.hypot(dx, dy), 145);
 
             if (power < 14) {
@@ -721,7 +726,8 @@ export default function PhaserPitchMinigame({
           const speed = 560;
           this.ball.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
 
-          this.time.delayedCall(1500, () => {
+          this.passTimeoutEvent?.remove(false);
+          this.passTimeoutEvent = this.time.delayedCall(1500, () => {
             if (this.passInFlight) {
               this.passInFlight = false;
               this.finishShot(false, 'Passe foi pra fora!');
@@ -752,7 +758,8 @@ export default function PhaserPitchMinigame({
           const speedMultiplier = 6.4;
           this.ball.setVelocity(dx * speedMultiplier, dy * speedMultiplier);
 
-          this.time.delayedCall(2100, () => {
+          this.shotTimeoutEvent?.remove(false);
+          this.shotTimeoutEvent = this.time.delayedCall(2100, () => {
             if (this.shotActive) {
               this.finishShot(false, 'Pra fora! Passou raspando!');
             }
@@ -791,6 +798,8 @@ export default function PhaserPitchMinigame({
 
         private finishShot(isGoal: boolean, msg: string) {
           this.shotActive = false;
+          this.shotTimeoutEvent?.remove(false);
+          this.passTimeoutEvent?.remove(false);
           this.passInFlight = false;
           this.ball.setVelocity(0, 0);
 
@@ -861,6 +870,8 @@ export default function PhaserPitchMinigame({
 
         private resetRound() {
           this.shotActive = false;
+          this.shotTimeoutEvent?.remove(false);
+          this.passTimeoutEvent?.remove(false);
           this.passInFlight = false;
           this.passWasOffside = false;
           this.viaPassPhase = false;
@@ -891,7 +902,12 @@ export default function PhaserPitchMinigame({
           this.currentOffsideY = minDefY;
 
           const offsideNow = !this.viaPassPhase && this.teammate.y < minDefY - 4;
-          setIsTeammateOffside(offsideNow);
+          if (this.lastOffsideState !== offsideNow) {
+            this.lastOffsideState = offsideNow;
+            setIsTeammateOffside(offsideNow);
+            this.offsideLabel.setText(offsideNow ? '🚩 IMPEDIMENTO' : 'LINHA DEFENSIVA');
+            this.offsideLabel.setColor(offsideNow ? '#fca5a5' : '#fef08a');
+          }
 
           // Desenha linha tracejada de impedimento
           this.offsideLineGfx.clear();
@@ -901,8 +917,6 @@ export default function PhaserPitchMinigame({
             this.offsideLineGfx.lineBetween(x, minDefY, x + 8, minDefY);
           }
           this.offsideLabel.setPosition(20, minDefY - 16);
-          this.offsideLabel.setText(offsideNow ? '🚩 IMPEDIMENTO' : 'LINHA DEFENSIVA');
-          this.offsideLabel.setColor(offsideNow ? '#fca5a5' : '#fef08a');
 
           // Anel pulsante + nome do striker controlado
           const ringPulse = 1 + Math.sin(this.time.now / 280) * 0.12;
@@ -914,12 +928,17 @@ export default function PhaserPitchMinigame({
 
           // Badge do Companheiro
           this.teammateBadge.setPosition(this.teammate.x, this.teammate.y - 26);
-          if (this.viaPassPhase) {
-            this.teammateBadge.setText('CHUTE LIVRE!');
-            this.teammateBadge.setColor('#4ade80');
-          } else if (offsideNow) {
-            this.teammateBadge.setText('IMPEDIDO!');
-            this.teammateBadge.setColor('#f87171');
+          if (this.lastViaPassPhase !== this.viaPassPhase || this.lastOffsideState === offsideNow) {
+            if (this.lastViaPassPhase !== this.viaPassPhase) {
+              this.lastViaPassPhase = this.viaPassPhase;
+            }
+            const nextText = this.viaPassPhase ? 'CHUTE LIVRE!' : offsideNow ? 'IMPEDIDO!' : 'PARCEIRO';
+            const nextColor = this.viaPassPhase ? '#4ade80' : offsideNow ? '#f87171' : '#38bdf8';
+            if (this.teammateBadge.text !== nextText) {
+              this.teammateBadge.setText(nextText);
+              this.teammateBadge.setColor(nextColor);
+            }
+          }
           } else {
             this.teammateBadge.setText('LIVRE (TOQUE)');
             this.teammateBadge.setColor('#67e8f9');
