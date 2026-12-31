@@ -176,4 +176,46 @@ describe('Auditoria 2026-12-31 — Store & Carreira', () => {
     const res = useGameStore.getState().holdLockerRoomMeeting();
     expect(res.success).toBe(true);
   });
+
+  it('continueAsHeir e continueAsManager isolam estado da carreira anterior', () => {
+    useGameStore.setState({
+      mode: 'player',
+      trophies: [{ id: 't1', title: 'Série A', category: 'league', seasonYear: 2026, awardedTo: 'Pai' }],
+      playerProfile: makePlayer({
+        id: 'player-user-1',
+        clubId: 'c1',
+        retired: true,
+        isCaptain: true,
+        isFreeAgent: true,
+        suspensionMatches: 2,
+        yellowAccumulation: 2,
+        lifestyleAssets: ['Mansão'],
+        unlockedEpicSkills: ['epic_trivela'],
+      }),
+      pendingTransferOffer: { id: 'old-offer' } as unknown as NonNullable<ReturnType<typeof useGameStore.getState>['pendingTransferOffer']>,
+    });
+
+    const heirRes = useGameStore.getState().continueAsHeir('Filho');
+    expect(heirRes.success).toBe(true);
+    const heir = useGameStore.getState().playerProfile!;
+    expect(heir.isCaptain).toBe(false);
+    expect(heir.isFreeAgent).toBe(false);
+    expect(heir.suspensionMatches).toBe(0);
+    expect(heir.lifestyleAssets).toEqual([]);
+    expect(heir.unlockedEpicSkills).toEqual([]);
+
+    // Agora testa continueAsManager para c2 limpando fantasma de c1 e pendências
+    useGameStore.setState((s) => ({
+      playerProfile: makePlayer({ id: 'player-user-1', clubId: 'c1', retired: true }),
+      clubs: {
+        ...s.clubs,
+        c1: { ...s.clubs.c1, roster: [makeNpc('player-user-1'), ...s.clubs.c1.roster] },
+      },
+      pendingTransferOffer: { id: 'old-offer' } as unknown as NonNullable<ReturnType<typeof useGameStore.getState>['pendingTransferOffer']>,
+    }));
+    const mgrRes = useGameStore.getState().continueAsManager('c2');
+    expect(mgrRes.success).toBe(true);
+    expect(useGameStore.getState().clubs.c1.roster.some((p) => p.id === 'player-user-1')).toBe(false);
+    expect(useGameStore.getState().pendingTransferOffer).toBeUndefined();
+  });
 });

@@ -2457,6 +2457,16 @@ export const useGameStore = create<GameStore>()(
           sponsors: [], staff: {},
           isInjured: false, injuryWeeks: 0, careerInjuries: 0,
           retired: false, retiredAge: undefined,
+          isCaptain: false,
+          isFreeAgent: false,
+          freeAgentSinceWeek: undefined,
+          suspensionMatches: 0,
+          yellowAccumulation: 0,
+          lifestyleAssets: [],
+          unlockedEpicSkills: [],
+          activeBoot: undefined,
+          secondaryPositions: [],
+          positionAdaptability: {},
           dynasty: {
             generation: (state.generation || 1) + 1,
             surname: heir.surname,
@@ -2540,14 +2550,30 @@ export const useGameStore = create<GameStore>()(
           careerRecords: { derbyPlayed: 0, derbyWins: 0, invincibleStreak: 0, bestInvincibleStreak: 0 },
           avatar: parent.avatar,
         };
+        const updatedClubsForManager = { ...state.clubs };
+        const oldClub = updatedClubsForManager[parent.clubId];
+        if (oldClub) {
+          updatedClubsForManager[parent.clubId] = {
+            ...oldClub,
+            roster: (oldClub.roster || []).filter((pl) => pl.id !== parent.id),
+            youthRoster: (oldClub.youthRoster || []).filter((pl) => pl.id !== parent.id),
+            lineup: oldClub.lineup?.filter((id) => id !== parent.id),
+          };
+        }
+        updatedClubsForManager[club.id] = {
+          ...updatedClubsForManager[club.id],
+          roster: (updatedClubsForManager[club.id]?.roster || []).filter((pl) => pl.id !== parent.id),
+        };
         set({
           mode: 'manager',
           managerProfile,
           playerProfile: undefined,
-          clubs: { ...state.clubs, [club.id]: {
-            ...club,
-            roster: (club.roster || []).filter((pl) => pl.id !== parent.id),
-          } },
+          pendingTransferOffer: undefined,
+          pendingDilemma: null,
+          pendingControversy: undefined,
+          flashMissions: [],
+          seasonRivalry: undefined,
+          clubs: updatedClubsForManager,
           newsFeed: [{
             id: `news-mgr-legacy-${Date.now()}`, week: state.currentWeek, seasonYear: state.seasonYear,
             category: 'destaque' as const,
@@ -4919,11 +4945,15 @@ export const useGameStore = create<GameStore>()(
           return { success: false, message: 'Banco de dados não disponível.' };
         }
 
-        const { data, error } = await supabase
+        const { data: { user } } = await supabase.auth.getUser();
+        let query = supabase
           .from('saves')
           .select('game_state, updated_at')
-          .eq('id', saveId)
-          .single();
+          .eq('id', saveId);
+        if (user) {
+          query = query.eq('user_id', user.id);
+        }
+        const { data, error } = await query.single();
 
         if (error || !data) {
           return { success: false, message: 'Não foi possível carregar o save especificado.' };
@@ -4932,10 +4962,13 @@ export const useGameStore = create<GameStore>()(
         const loadedState = data.game_state as Partial<GameState>;
         // planTier dentro do JSON da nuvem não é entitlement: quem manda
         // é profiles.plan da conta logada (sem perfil, mantém o local).
-        const { data: { user } } = await supabase.auth.getUser();
         const serverPlan = user ? await fetchServerPlan(supabase, user.id) : null;
+        const replaced = buildReplacementState(
+          get() as unknown as Record<string, unknown>,
+          loadedState as unknown as Record<string, unknown>,
+        ) as Partial<GameState>;
         set({
-          ...loadedState,
+          ...replaced,
           planTier: resolvePlanTier(get().planTier, serverPlan?.plan ?? null, serverPlan?.proExpiresAt ?? null),
           isGuest: false,
           lastSavedAt: new Date().toISOString(),
