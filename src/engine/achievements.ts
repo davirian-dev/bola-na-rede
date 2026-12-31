@@ -253,12 +253,14 @@ export function achievementStatsFromProfiles(input: {
   mode: 'player' | 'manager';
   playerProfile?: {
     stats: { goals: number; assists: number; matchesPlayed: number };
+    careerStats?: { goals: number; assists: number; matchesPlayed: number };
     careerRecords?: { hatTricks: number; derbyPlayed: number; derbyWins: number; bestInvincibleStreak: number; promotedToSenior: boolean };
     secondaryPositions?: string[];
     positionAdaptability?: Record<string, number | undefined>;
   } | null;
   managerProfile?: {
     stats: { wins: number; matchesPlayed: number };
+    careerStats?: { wins: number; matchesPlayed: number };
     careerRecords?: { derbyPlayed: number; derbyWins: number; bestInvincibleStreak: number };
   } | null;
   trophiesCount: number;
@@ -269,10 +271,12 @@ export function achievementStatsFromProfiles(input: {
   const isPlayer = input.mode === 'player';
   return {
     mode: input.mode,
-    goals: p?.stats.goals || 0,
-    assists: p?.stats.assists || 0,
-    wins: m?.stats.wins || 0,
-    matchesPlayed: isPlayer ? (p?.stats.matchesPlayed || 0) : (m?.stats.matchesPlayed || 0),
+    goals: (p?.careerStats?.goals || 0) + (p?.stats.goals || 0),
+    assists: (p?.careerStats?.assists || 0) + (p?.stats.assists || 0),
+    wins: (m?.careerStats?.wins || 0) + (m?.stats.wins || 0),
+    matchesPlayed: isPlayer
+      ? ((p?.careerStats?.matchesPlayed || 0) + (p?.stats.matchesPlayed || 0))
+      : ((m?.careerStats?.matchesPlayed || 0) + (m?.stats.matchesPlayed || 0)),
     hatTricks: p?.careerRecords?.hatTricks || 0,
     derbyPlayed: isPlayer ? (p?.careerRecords?.derbyPlayed || 0) : (m?.careerRecords?.derbyPlayed || 0),
     derbyWins: isPlayer ? (p?.careerRecords?.derbyWins || 0) : (m?.careerRecords?.derbyWins || 0),

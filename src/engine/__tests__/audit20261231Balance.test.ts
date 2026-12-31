@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { processSeasonEnd } from '../seasonEnd';
+import { achievementStatsFromProfiles } from '../achievements';
+import { calculateCareerScore } from '../scoringEngine';
 import type { Club, GameState, Player } from '@/types/game';
 
 function makeNpc(id: string, overrides: Partial<Player> = {}): Player {
@@ -151,5 +153,33 @@ describe('Auditoria 2026-12-31 — Balanceamento Longo (seasonEnd)', () => {
     expect(nextBraA.roster.some((p) => p.id === 'player-user-1')).toBe(true);
     expect(nextBraA.youthRoster.some((p) => p.id === 'player-user-1')).toBe(false);
     expect(next.playerProfile?.isYouthTeam).toBe(false);
+  });
+
+  it('soma careerStats + stats em achievementStatsFromProfiles e calculateCareerScore e evita dupla contagem de troféus', () => {
+    const ach = achievementStatsFromProfiles({
+      mode: 'player',
+      playerProfile: {
+        stats: { goals: 0, assists: 0, matchesPlayed: 0 },
+        careerStats: { goals: 120, assists: 40, matchesPlayed: 200 },
+      },
+      trophiesCount: 1,
+    });
+    expect(ach.goals).toBe(120);
+    expect(ach.assists).toBe(40);
+    expect(ach.matchesPlayed).toBe(200);
+
+    const scoreState = minimalState({
+      'bra-a': makeClub('bra-a', 'A', [makeNpc('bra-1')]),
+    });
+    scoreState.playerProfile!.stats = { matchesPlayed: 0, goals: 0, assists: 0, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: 7 };
+    scoreState.playerProfile!.careerStats = { matchesPlayed: 100, goals: 30, assists: 15, cleanSheets: 0, yellowCards: 0, redCards: 0, averageRating: 7.2 };
+    scoreState.trophies = [
+      { id: 't1', title: 'Campeão da Libertadores 2026', category: 'cup', seasonYear: 2026, awardedTo: 'User' },
+    ];
+
+    const score = calculateCareerScore(scoreState);
+    expect(score.breakdown.cups.points).toBe(0);
+    expect(score.breakdown.internationals.points).toBe(18);
+    expect(score.breakdown.individual.points).toBeGreaterThan(0);
   });
 });

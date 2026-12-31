@@ -35,11 +35,20 @@ export function calculateCareerScore(state: GameState): CareerScoreResult {
   const manager = state.managerProfile;
   const trophies = state.trophies || [];
 
+  const isIntlTrophy = (t: { title: string }) =>
+    t.title.includes('Libertadores')
+    || t.title.includes('Champions')
+    || t.title.includes('Mundial')
+    || t.title.includes('Mundo')
+    || t.title.includes('Sul-Americana');
+  const isYouthTrophy = (t: { title: string }) =>
+    t.title.toLowerCase().includes('sub-20') || t.title.toLowerCase().includes('copinha');
+
   // 1. TÍTULOS DE LIGA
   const leagueItems: { label: string; pts: number }[] = [];
   let leaguePts = 0;
 
-  trophies.filter((t) => t.category === 'league').forEach((t) => {
+  trophies.filter((t) => t.category === 'league' && !isIntlTrophy(t) && !isYouthTrophy(t)).forEach((t) => {
     let pts = 5;
     if (t.division === 'A') pts = 12;
     else if (t.division === 'B') pts = 7;
@@ -51,7 +60,7 @@ export function calculateCareerScore(state: GameState): CareerScoreResult {
   });
 
   // Títulos de Base Sub-20
-  trophies.filter((t) => t.title.toLowerCase().includes('sub-20') || t.title.toLowerCase().includes('copinha')).forEach((t) => {
+  trophies.filter((t) => isYouthTrophy(t)).forEach((t) => {
     leagueItems.push({ label: `${t.title} (${t.seasonYear})`, pts: 3 });
     leaguePts += 3;
   });
@@ -60,7 +69,7 @@ export function calculateCareerScore(state: GameState): CareerScoreResult {
   const cupItems: { label: string; pts: number }[] = [];
   let cupPts = 0;
 
-  trophies.filter((t) => t.category === 'cup').forEach((t) => {
+  trophies.filter((t) => t.category === 'cup' && !isIntlTrophy(t) && !isYouthTrophy(t)).forEach((t) => {
     let pts = 10;
     if (t.title.includes('Copa do Brasil')) pts = 10;
     else if (t.title.includes('Nordeste') || t.title.includes('Estadual')) pts = 6;
@@ -96,6 +105,10 @@ export function calculateCareerScore(state: GameState): CareerScoreResult {
   let indPts = 0;
 
   if (isPlayer && player) {
+    const totalGoals = (player.careerStats?.goals || 0) + (player.stats.goals || 0);
+    const totalAssists = (player.careerStats?.assists || 0) + (player.stats.assists || 0);
+    const totalCleanSheets = (player.careerStats?.cleanSheets || 0) + (player.stats.cleanSheets || 0);
+
     // Bola de Ouro se Overall >= 85
     if (player.overall >= 85) {
       indItems.push({ label: 'Candidato / Vencedor Bola de Ouro', pts: 10 });
@@ -103,34 +116,35 @@ export function calculateCareerScore(state: GameState): CareerScoreResult {
     }
 
     // Artilharia em competições
-    if (player.stats.goals >= 20) {
-      const artilheiroPts = Math.min(25, Math.floor(player.stats.goals / 10) * 5);
-      indItems.push({ label: `Artilheiro da Temporada (${player.stats.goals} gols)`, pts: artilheiroPts });
+    if (totalGoals >= 20) {
+      const artilheiroPts = Math.min(25, Math.floor(totalGoals / 10) * 5);
+      indItems.push({ label: `Artilheiro da Temporada (${totalGoals} gols)`, pts: artilheiroPts });
       indPts += artilheiroPts;
-    } else if (player.stats.goals >= 5) {
-      indItems.push({ label: `Gols Marcados na Carreira (${player.stats.goals} gols)`, pts: 5 });
+    } else if (totalGoals >= 5) {
+      indItems.push({ label: `Gols Marcados na Carreira (${totalGoals} gols)`, pts: 5 });
       indPts += 5;
     }
 
     // Líder em Assistências
-    if (player.stats.assists >= 10) {
-      indItems.push({ label: `Garçom do Ano (${player.stats.assists} assistências)`, pts: 4 });
+    if (totalAssists >= 10) {
+      indItems.push({ label: `Garçom do Ano (${totalAssists} assistências)`, pts: 4 });
       indPts += 4;
     }
 
     // Goleiro / Luva de Ouro
-    if (player.position === 'GOL' && player.stats.cleanSheets >= 10) {
-      indItems.push({ label: `Muralha / Luva de Ouro (${player.stats.cleanSheets} jogos sem sofrer gols)`, pts: 5 });
+    if (player.position === 'GOL' && totalCleanSheets >= 10) {
+      indItems.push({ label: `Muralha / Luva de Ouro (${totalCleanSheets} jogos sem sofrer gols)`, pts: 5 });
       indPts += 5;
     }
   } else if (manager) {
+    const totalWins = (manager.careerStats?.wins || 0) + (manager.stats.wins || 0);
     if (manager.stats.titlesWon > 0) {
       const managerPts = manager.stats.titlesWon * 5;
       indItems.push({ label: `Técnico Campeão (${manager.stats.titlesWon} taças levantadas)`, pts: managerPts });
       indPts += managerPts;
     }
-    if (manager.stats.wins >= 25) {
-      indItems.push({ label: `Comandante Vencedor (${manager.stats.wins} vitórias)`, pts: 6 });
+    if (totalWins >= 25) {
+      indItems.push({ label: `Comandante Vencedor (${totalWins} vitórias)`, pts: 6 });
       indPts += 6;
     }
   }
