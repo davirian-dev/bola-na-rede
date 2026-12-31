@@ -70,4 +70,14 @@ describe('Auditoria 2026-12-31 — Save 3 Slots', () => {
     expect(quarantineCorruptMainSave(quotaStorage)).toBe(true);
     expect(quotaStorage.getItem(SAVE_STORAGE_KEY)).toBeNull();
   });
+
+  it('createCompressedPersistStorage bloqueia gravação se outra aba trocou ACTIVE_SLOT_KEY', () => {
+    const mem = makeMemStorage();
+    mem.setItem('bola-na-rede-active-slot', '1');
+    const storage = createCompressedPersistStorage(() => mem);
+    mem.setItem('bola-na-rede-active-slot', '2');
+    storage.setItem(SAVE_STORAGE_KEY, { state: { mode: 'player' }, version: 1 });
+    flushPersistStorage();
+    expect(mem.getItem(SAVE_STORAGE_KEY)).toBeNull();
+  });
 });

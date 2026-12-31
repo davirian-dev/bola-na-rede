@@ -25,7 +25,7 @@ export function PersistFailureBanner() {
       <p className="flex-1 text-xs font-bold">
         ⚠️ Não consegui salvar neste aparelho (espaço cheio). Exporte o backup agora para não perder a carreira.
       </p>
-      <Link href="/jogar" className="shrink-0 rounded-xl bg-red-500 text-white text-xs font-black px-3 min-h-[44px] flex items-center">
+      <Link href="/dashboard#gestao" className="shrink-0 rounded-xl bg-red-600 text-white text-xs font-black px-3 min-h-[44px] flex items-center">
         Exportar
       </Link>
     </div>

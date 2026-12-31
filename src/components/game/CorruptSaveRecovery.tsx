@@ -45,7 +45,7 @@ export function CorruptSaveRecovery() {
     a.href = url;
     a.download = 'bola-na-rede-save-corrompido.txt';
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
   };
 
   const startNew = () => {

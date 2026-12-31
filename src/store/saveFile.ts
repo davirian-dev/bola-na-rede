@@ -345,6 +345,10 @@ export function cancelPendingPersist(): void {
 
 export function createCompressedPersistStorage(getStorage: () => StorageLike) {
   const stringStorage = createCompressedStorage(getStorage);
+  let mountedSlot: number | null = null;
+  try {
+    mountedSlot = readActiveSlot(getStorage());
+  } catch { /* sem storage no SSR */ }
   if (!flushHooked && typeof window !== 'undefined') {
     flushHooked = true;
     const flush = () => flushPersistStorage();
@@ -366,7 +370,17 @@ export function createCompressedPersistStorage(getStorage: () => StorageLike) {
       if (persistPaused) return;
       // Coalesce: serializar+comprimir o mundo inteiro (>10 MB) a cada clique
       // congelava o celular. Junta rajadas e grava 800ms depois do último set.
-      pendingPersist = { write: () => stringStorage.setItem(name, JSON.stringify(value)) };
+      pendingPersist = {
+        write: () => {
+          try {
+            if (mountedSlot !== null && name === SAVE_STORAGE_KEY) {
+              const currentSlot = readActiveSlot(getStorage());
+              if (currentSlot !== mountedSlot) return;
+            }
+          } catch { /* segue */ }
+          stringStorage.setItem(name, JSON.stringify(value));
+        },
+      };
       if (persistTimer) clearTimeout(persistTimer);
       persistTimer = setTimeout(() => {
         persistTimer = null;
