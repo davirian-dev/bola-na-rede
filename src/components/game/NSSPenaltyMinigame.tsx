@@ -75,14 +75,6 @@ export function NSSPenaltyMinigame({
   const [isDraggingBall, setIsDraggingBall] = useState<boolean>(false);
 
   // Referências físicas (declaradas antes dos effects)
-  // Watchdog: rAF/física travada não congela o lance.
-  useShotWatchdog(shotResult === 'shooting', () => {
-    gameStateRef.current.inPlay = false;
-    setShotResult('out');
-    setFeedbackText('Pra fora! Lance encerrado.');
-    onMiss?.();
-  });
-
   const gameStateRef = useRef({
     ball: { 
       x: 200, 
@@ -175,6 +167,13 @@ export function NSSPenaltyMinigame({
   };
 
   // Referências físicas já declaradas acima
+  // Watchdog: rAF/física travada não congela o lance.
+  useShotWatchdog(shotResult === 'shooting', () => {
+    gameStateRef.current.inPlay = false;
+    setShotResult('out');
+    setFeedbackText('Pra fora! Lance encerrado.');
+    onMiss?.();
+  });
 
   const resetBall = useCallback(() => {
     const s = gameStateRef.current;
