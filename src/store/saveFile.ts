@@ -807,7 +807,7 @@ export function buildReplacementState(current: UnknownRecord, imported: UnknownR
     if (typeof value === 'function') continue;
     if (!(key in imported)) replacement[key] = undefined;
   }
-  const next = { ...replacement, ...stripTransientState(imported) };
+  const next = rebuildDuplicatedFixtures({ ...replacement, ...stripTransientState(imported) });
   next.planTier = current.planTier === 'pro' ? 'pro' : 'free';
   return next;
 }
@@ -885,6 +885,7 @@ export function activateSlot(storage: StorageLike, slot: number): boolean {
 export function prepareEmptySlot(storage: StorageLike, slot: number): boolean {
   if (!isValidSlot(slot)) return false;
   try {
+    cancelPendingPersist();
     storage.removeItem(SAVE_STORAGE_KEY);
     storage.removeItem(saveSlotKey(slot));
     storage.removeItem(saveSlotMetaKey(slot));
@@ -1046,11 +1047,15 @@ export function quarantineCorruptMainSave(storage: StorageLike): boolean {
     const raw = storage.getItem(SAVE_STORAGE_KEY);
     if (!raw) return true;
     if (!isCorruptRawSave(raw)) return false;
-    const existing = storage.getItem(`${SAVE_STORAGE_KEY}:corrupt-backup`);
-    if (!existing) storage.setItem(`${SAVE_STORAGE_KEY}:corrupt-backup`, raw);
-    else if (existing !== raw) storage.setItem(`${SAVE_STORAGE_KEY}:corrupt-backup-2`, raw);
     storage.removeItem(SAVE_STORAGE_KEY);
     lastCorruptCheckRaw = null;
+    try {
+      const existing = storage.getItem(`${SAVE_STORAGE_KEY}:corrupt-backup`);
+      if (!existing) storage.setItem(`${SAVE_STORAGE_KEY}:corrupt-backup`, raw);
+      else if (existing !== raw) storage.setItem(`${SAVE_STORAGE_KEY}:corrupt-backup-2`, raw);
+    } catch {
+      // Cota cheia: não bloquear recuperação/limpeza do save principal.
+    }
     return true;
   } catch {
     return false;
