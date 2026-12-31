@@ -1133,6 +1133,9 @@ export const useGameStore = create<GameStore>()(
         const state = get();
         const player = state.playerProfile;
         if (!player) return { success: false, message: 'Apenas no Modo Jogador.' };
+        if (!Number.isInteger(count) || count <= 0 || !Number.isFinite(totalCost) || totalCost <= 0) {
+          return { success: false, message: 'Quantidade ou valor inválido.' };
+        }
         if (player.bankBalance < totalCost) return { success: false, message: 'Saldo bancário insuficiente!' };
 
         const currentInv: NRGInventory = player.nrgInventory || { 
@@ -1232,6 +1235,9 @@ export const useGameStore = create<GameStore>()(
         const state = get();
         const player = state.playerProfile;
         if (!player) return { success: false, message: 'Apenas no Modo Jogador.' };
+        if (!boot || !Number.isFinite(boot.price) || boot.price <= 0) {
+          return { success: false, message: 'Chuteira inválida.' };
+        }
         if (player.bankBalance < boot.price) return { success: false, message: 'Saldo bancário insuficiente!' };
 
         const equippedBoot: BootItem = {
@@ -5540,6 +5546,9 @@ export const useGameStore = create<GameStore>()(
 
       upgradeClubFacility: (facility: 'comfort' | 'vip' | 'marketing' | 'ct' | 'medical') => {
         const state = get();
+        if (state.mode !== 'manager' || !state.managerProfile) {
+          return { success: false, message: 'Disponível apenas no Modo Treinador.' };
+        }
         const clubId = state.managerProfile?.clubId || state.playerProfile?.clubId || '';
         const club = state.clubs[clubId];
         if (!club) return { success: false, message: 'Clube não encontrado.' };
