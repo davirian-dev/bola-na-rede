@@ -217,10 +217,20 @@ export function CommunityKitHub({ initialClubId }: CommunityKitHubProps) {
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 512 * 1024) {
+      setStatusMessage('Use PNG, JPG ou WebP de até 512 KB.');
+      setTimeout(() => setStatusMessage(null), 3500);
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
       const base64 = event.target?.result as string;
+      if (typeof base64 !== 'string' || !/^data:image\/(png|jpeg|webp);base64,/i.test(base64)) {
+        setStatusMessage('Formato de imagem inválido.');
+        setTimeout(() => setStatusMessage(null), 3000);
+        return;
+      }
       setKit((prev) => ({
         ...prev,
         sponsorLogoUrl: base64,
@@ -292,14 +302,29 @@ export function CommunityKitHub({ initialClubId }: CommunityKitHubProps) {
   const handleImportKitJson = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 512 * 1024) {
+      setStatusMessage('Arquivo JSON excede o limite de 512 KB.');
+      setTimeout(() => setStatusMessage(null), 3000);
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
-        const parsed = JSON.parse(event.target?.result as string);
-        if (parsed.kit) {
-          setKit(parsed.kit);
-          setStatusMessage(`Uniforme da comunidade "${parsed.kit.name || parsed.clubName || 'Personalizado'}" importado!`);
+        const parsed = JSON.parse(event.target?.result as string, (k, v) =>
+          (k === '__proto__' || k === 'constructor' || k === 'prototype') ? undefined : v,
+        );
+        if (parsed && typeof parsed === 'object' && parsed.kit && typeof parsed.kit === 'object') {
+          const importedKit = { ...parsed.kit };
+          if (
+            typeof importedKit.sponsorLogoUrl === 'string'
+            && importedKit.sponsorLogoUrl.length > 0
+            && !/^data:image\/(png|jpeg|webp);base64,/i.test(importedKit.sponsorLogoUrl)
+          ) {
+            importedKit.sponsorLogoUrl = '';
+          }
+          setKit(importedKit);
+          setStatusMessage(`Uniforme da comunidade "${importedKit.name || parsed.clubName || 'Personalizado'}" importado!`);
           setTimeout(() => setStatusMessage(null), 3500);
         }
       } catch {

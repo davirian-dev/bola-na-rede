@@ -92,5 +92,9 @@ describe('Auditoria 2026-12-31 — Segurança Loja & Modo Treinador', () => {
 
     const chibiSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/chibi3d/app.js'), 'utf8');
     expect(chibiSrc).toContain('assets/');
+
+    const kitSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/editor/CommunityKitHub.tsx'), 'utf8');
+    expect(kitSrc).toContain('512 * 1024');
+    expect(kitSrc).toContain('data:image\\/(png|jpeg|webp);base64,');
   });
 });
