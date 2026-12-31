@@ -598,6 +598,7 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     const titlesThisSeason = updatedManagerProfile.dismissed ? 0 : Math.max(0, newTrophies.length - (state.trophies || []).length);
     updatedManagerProfile = {
       ...updatedManagerProfile,
+      lastLockerRoomMeetingWeek: undefined,
       age: updatedManagerProfile.age + 1,
       // titlesWon finalmente incrementa (antes ficava 0 para sempre).
       careerStats: {

@@ -5830,7 +5830,7 @@ export const useGameStore = create<GameStore>()(
 
         const lastWeek = state.managerProfile.lastLockerRoomMeetingWeek || 0;
         const currentWeek = state.currentWeek;
-        if (lastWeek > 0 && currentWeek - lastWeek < 4) {
+        if (lastWeek > 0 && lastWeek <= currentWeek && currentWeek - lastWeek < 4) {
           const weeksLeft = 4 - (currentWeek - lastWeek);
           return {
             success: false,

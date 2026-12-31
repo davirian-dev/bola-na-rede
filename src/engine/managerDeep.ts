@@ -41,7 +41,7 @@ export function pressQuestionForWeek(seed: string, week: number): ManagerPressQu
 
 export interface YouthProspect { id: string; name: string; age: number; position: string; overall: number; potential: number; note: string; }
 const YOUTH_NAMES = ['Kayque', 'Enzo', 'Rian', 'Théo', 'Miguel', 'Davi', 'Gael', 'Arthur', 'Heitor', 'Bernardo', 'Samuel', 'Levi'];
-const POSITIONS = ['ATA', 'MEI', 'VOL', 'ZAG', 'LD', 'LE', 'GOL', 'PON'];
+const POSITIONS = ['ATA', 'MEI', 'VOL', 'ZAG', 'LD', 'LE', 'GOL', 'PE', 'PD'];
 export function scoutReport(seed: string, week: number, scoutingLevel: number): YouthProspect[] {
   const rng = seededRng(`olheiro-${seed}-${week}`);
   const count = 2 + Math.min(3, Math.max(0, scoutingLevel - 1));

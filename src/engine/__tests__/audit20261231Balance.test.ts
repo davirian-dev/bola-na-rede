@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { processSeasonEnd } from '../seasonEnd';
 import { achievementStatsFromProfiles } from '../achievements';
 import { calculateCareerScore } from '../scoringEngine';
+import { scoutReport } from '../managerDeep';
+import { weightedOverall } from '@/lib/ovrModel';
 import type { Club, GameState, Player } from '@/types/game';
 
 function makeNpc(id: string, overrides: Partial<Player> = {}): Player {
@@ -181,5 +183,16 @@ describe('Auditoria 2026-12-31 — Balanceamento Longo (seasonEnd)', () => {
     expect(score.breakdown.cups.points).toBe(0);
     expect(score.breakdown.internationals.points).toBe(18);
     expect(score.breakdown.individual.points).toBeGreaterThan(0);
+  });
+
+  it('scoutReport nunca gera posição inválida PON e todas funcionam em weightedOverall', () => {
+    const attrs = { pace: 70, dribbling: 70, tackling: 70, defending: 70, attacking: 70, finishing: 70, passing: 70, positioning: 70, heading: 70, crossing: 70, shooting: 70, jumping: 70, playmaker: 70, elasticity: 70 };
+    for (let w = 1; w <= 30; w++) {
+      const list = scoutReport('club-seed', w, 3);
+      for (const p of list) {
+        expect(p.position).not.toBe('PON');
+        expect(() => weightedOverall(p.position as Parameters<typeof weightedOverall>[0], attrs)).not.toThrow();
+      }
+    }
   });
 });

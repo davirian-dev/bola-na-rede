@@ -151,4 +151,29 @@ describe('Auditoria 2026-12-31 — Store & Carreira', () => {
     useGameStore.getState().advanceWeek();
     expect(useGameStore.getState().pendingTransferOffer?.id).toBe('offer-fa-1');
   });
+
+  it('holdLockerRoomMeeting não trava por 49 semanas na virada de temporada (semana 46 -> semana 1)', () => {
+    useGameStore.setState({
+      mode: 'manager',
+      currentWeek: 46,
+      seasonYear: 2026,
+      playerProfile: undefined,
+      managerProfile: {
+        id: 'mgr-1',
+        name: 'Tite',
+        age: 50,
+        clubId: 'c1',
+        reputation: 70,
+        boardConfidence: 70,
+        fansConfidence: 70,
+        entrosamento: 70,
+        lastLockerRoomMeetingWeek: 46,
+        stats: { matchesPlayed: 10, wins: 6, draws: 2, losses: 2, titlesWon: 0 },
+      } as unknown as NonNullable<ReturnType<typeof useGameStore.getState>['managerProfile']>,
+    });
+
+    useGameStore.setState({ currentWeek: 1, seasonYear: 2027 });
+    const res = useGameStore.getState().holdLockerRoomMeeting();
+    expect(res.success).toBe(true);
+  });
 });
