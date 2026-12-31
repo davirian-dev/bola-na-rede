@@ -345,7 +345,8 @@ export default function DashboardPage() {
       && Boolean(localStorage.getItem('bola-na-rede-storage'));
 
     const saveCorrupt = hasStoredSave && inspectMainSave(localStorage).status === 'corrupt';
-    if (!playerProfile && !managerProfile && !hasStoredSave) {
+    const isHydrated = useGameStore.persist.hasHydrated();
+    if (!playerProfile && !managerProfile && (!hasStoredSave || (isHydrated && !saveCorrupt))) {
       router.push('/jogar');
     } else if (!saveCorrupt && !initRanRef.current) {
       // initDatabaseIfEmpty varre 466 elencos (~0,6s): uma vez por visita,
