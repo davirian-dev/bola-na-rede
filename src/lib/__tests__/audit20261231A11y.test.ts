@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+
+describe('Auditoria 2026-12-31 — Acessibilidade (WCAG 2.2 AA)', () => {
+  it('cards principais de /new-career não usam <div onClick> inacessível por teclado', () => {
+    const src = fs.readFileSync(path.resolve(process.cwd(), 'src/app/new-career/page.tsx'), 'utf8');
+    expect(src).not.toMatch(/<div[^>]*onClick=\{\(\)\s*=>\s*handleSelectMode\(/);
+    expect(src).not.toMatch(/<div[^>]*onClick=\{\(\)\s*=>\s*setManagerArchetype\(/);
+    expect(src).not.toMatch(/<div[^>]*onClick=\{\(\)\s*=>\s*setManagerPhilosophy\(/);
+  });
+
+  it('ProModal e NSSPlayerShopModal possuem role="dialog", aria-modal="true" e aria-labelledby', () => {
+    const proSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/game/ProModal.tsx'), 'utf8');
+    expect(proSrc).toContain('role="dialog"');
+    expect(proSrc).toContain('aria-modal="true"');
+    expect(proSrc).toContain('aria-labelledby="pro-modal-title"');
+    expect(proSrc).toContain('aria-label="Fechar"');
+
+    const shopSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/game/NSSPlayerShopModal.tsx'), 'utf8');
+    expect(shopSrc).toContain('role="dialog"');
+    expect(shopSrc).toContain('aria-modal="true"');
+    expect(shopSrc).toContain('aria-labelledby="nss-shop-title"');
+  });
+
+  it('DeleteSlotConfirm usa bg-rose-600 para contraste >= 4.5:1 com text-white', () => {
+    const delSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/game/DeleteSlotConfirm.tsx'), 'utf8');
+    expect(delSrc).toContain('bg-rose-600');
+  });
+});

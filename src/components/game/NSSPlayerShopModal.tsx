@@ -86,7 +86,7 @@ export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps)
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/85 backdrop-blur-md animate-in fade-in duration-200">
-      <div className="bg-card text-foreground border border-emerald-500/40 rounded-3xl max-w-2xl w-full p-4 sm:p-8 shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]">
+      <div role="dialog" aria-modal="true" aria-labelledby="nss-shop-title" className="bg-card text-foreground border border-emerald-500/40 rounded-3xl max-w-2xl w-full p-4 sm:p-8 shadow-2xl relative overflow-hidden flex flex-col max-h-[92vh]">
         {/* Glow decorativo de fundo */}
         <div className="absolute -top-24 -right-24 w-60 h-60 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-24 -left-24 w-60 h-60 bg-amber-500/15 rounded-full blur-3xl pointer-events-none" />
@@ -101,7 +101,7 @@ export function NSSPlayerShopModal({ isOpen, onClose }: NSSPlayerShopModalProps)
               <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 block truncate">
                 Loja Oficial do Atleta • Estilo NSS
               </span>
-              <h3 className="font-display text-base sm:text-xl font-black text-foreground leading-tight">
+              <h3 id="nss-shop-title" className="font-display text-base sm:text-xl font-black text-foreground leading-tight">
                 Equipamentos, Energéticos & Staff
               </h3>
             </div>

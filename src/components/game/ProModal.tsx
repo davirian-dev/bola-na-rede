@@ -164,7 +164,10 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
 
   return createPortal(
     <div className="fixed inset-0 z-[999999] flex items-center justify-center p-3 sm:p-5 bg-black/95 backdrop-blur-xl animate-in fade-in duration-200 overflow-y-auto">
-      <div 
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="pro-modal-title"
         style={{ backgroundColor: '#09090b', opacity: 1 }}
         className="bg-[#09090b] text-white border-2 border-amber-500/60 rounded-3xl max-w-lg w-full p-5 sm:p-7 shadow-[0_0_80px_rgba(245,158,11,0.25)] relative overflow-hidden flex flex-col max-h-[94vh] z-10 my-auto"
       >
@@ -174,7 +177,9 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
 
         {/* Botão Fechar */}
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Fechar"
           className="absolute top-4 right-4 p-2 rounded-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer z-10"
         >
           <X className="w-5 h-5" />
@@ -185,7 +190,7 @@ export function ProModal({ isOpen, onClose, onOpenDonation }: ProModalProps) {
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-zinc-950 shadow-lg shadow-amber-500/20 mb-2">
             <Crown className="w-6 h-6" />
           </div>
-          <h2 className="font-display text-xl sm:text-2xl font-black text-white">
+          <h2 id="pro-modal-title" className="font-display text-xl sm:text-2xl font-black text-white">
             BOLA NA REDE <span className="text-amber-400">PRO ⭐</span>
           </h2>
           <p className="text-xs text-zinc-300 mt-1 max-w-sm mx-auto leading-relaxed">

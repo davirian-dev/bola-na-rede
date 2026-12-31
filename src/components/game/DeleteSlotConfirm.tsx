@@ -142,7 +142,7 @@ export function DeleteSlotConfirm({
           type="button"
           onClick={confirmDelete}
           disabled={deleting}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 disabled:opacity-60 text-white font-black text-xs px-3 min-h-[44px] cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white font-black text-xs px-3 min-h-[44px] cursor-pointer"
         >
           <Download className="w-4 h-4" />
           <Trash2 className="w-4 h-4" />

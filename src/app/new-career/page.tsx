@@ -734,12 +734,13 @@ export default function NewCareerPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl mx-auto">
               {/* Card Modo Jogador */}
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   setChosenMode('player');
                   setStep(2);
                 }}
-                className="group relative p-6 sm:p-8 rounded-3xl bg-card border-2 border-emerald-500/30 hover:border-emerald-500 transition-all cursor-pointer shadow-lg hover:shadow-emerald-500/10 flex flex-col justify-between overflow-hidden"
+                className="group relative p-6 sm:p-8 rounded-3xl bg-card border-2 border-emerald-500/30 hover:border-emerald-500 transition-all cursor-pointer shadow-lg hover:shadow-emerald-500/10 flex flex-col justify-between overflow-hidden text-left"
               >
                 <div className="space-y-4">
                   <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
@@ -762,10 +763,11 @@ export default function NewCareerPage() {
                   <span>Jogar como Atleta</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
-              </div>
+              </button>
 
               {/* Card Modo Treinador */}
-              <div
+              <button
+                type="button"
                 onClick={() => {
                   setChosenMode('manager');
                   setStep(2);
@@ -793,7 +795,7 @@ export default function NewCareerPage() {
                   <span>Entrar como Treinador</span>
                   <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                 </div>
-              </div>
+              </button>
             </div>
           </div>
         )}
@@ -1942,10 +1944,12 @@ export default function NewCareerPage() {
                       {managerArchetypesList.map((arch) => {
                         const isSelected = managerArchetype === arch.id;
                         return (
-                          <div
+                          <button
+                            type="button"
                             key={arch.id}
+                            aria-pressed={isSelected}
                             onClick={() => setManagerArchetype(arch.id)}
-                            className={`p-4 rounded-2xl border transition-all cursor-pointer space-y-2 ${
+                            className={`w-full text-left p-4 rounded-2xl border transition-all cursor-pointer space-y-2 ${
                               isSelected
                                 ? 'border-emerald-500 bg-emerald-500/15 shadow-sm'
                                 : 'border-border bg-secondary/50 hover:bg-secondary'
@@ -1979,7 +1983,7 @@ export default function NewCareerPage() {
                                 </span>
                               ))}
                             </div>
-                          </div>
+                          </button>
                         );
                       })}
                     </div>
