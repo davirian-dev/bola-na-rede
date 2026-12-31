@@ -209,4 +209,18 @@ describe('Auditoria 2026-12-31 — Store & Carreira', () => {
     expect(useGameStore.getState().clubs.c1.roster.some((p) => p.id === 'player-user-1')).toBe(false);
     expect(useGameStore.getState().pendingTransferOffer).toBeUndefined();
   });
+
+  it('continueAsHeir em clube estrangeiro inicia no profissional (isYouthTeam: false) sem softlock Sub-20', () => {
+    useGameStore.setState((s) => ({
+      mode: 'player',
+      clubs: {
+        ...s.clubs,
+        rma: makeClub('rma', 'LALIGA', [makeNpc('rma-1')]),
+      },
+      playerProfile: makePlayer({ id: 'player-user-1', clubId: 'rma', retired: true }),
+    }));
+    const res = useGameStore.getState().continueAsHeir('Filho Madrid');
+    expect(res.success).toBe(true);
+    expect(useGameStore.getState().playerProfile?.isYouthTeam).toBe(false);
+  });
 });

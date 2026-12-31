@@ -296,10 +296,24 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
       const growth = isUserEntry(p) || decline > 0 ? 0
         : age <= 21 && p.potential > p.overall ? 2
         : age <= 25 && p.potential >= p.overall + 3 ? 1 : 0;
+      const nextOverall = Math.max(45, Math.min(p.potential || 99, p.overall - decline + growth));
+      const delta = nextOverall - p.overall;
+      let nextAttributes = p.attributes;
+      if (!isUserEntry(p) && delta !== 0 && p.attributes) {
+        const updatedAttrs = { ...p.attributes } as Record<string, number>;
+        for (const key of Object.keys(updatedAttrs)) {
+          const val = updatedAttrs[key];
+          if (typeof val === 'number') {
+            updatedAttrs[key] = Math.max(30, Math.min(99, val + delta));
+          }
+        }
+        nextAttributes = updatedAttrs as unknown as Player['attributes'];
+      }
       return {
         ...p,
         age,
-        overall: Math.max(45, Math.min(p.potential || 99, p.overall - decline + growth)),
+        overall: nextOverall,
+        attributes: nextAttributes,
         contractWeeks: Math.max(0, p.contractWeeks - 48),
       };
     };

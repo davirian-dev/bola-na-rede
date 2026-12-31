@@ -195,4 +195,24 @@ describe('Auditoria 2026-12-31 — Balanceamento Longo (seasonEnd)', () => {
       }
     }
   });
+
+  it('envelhecimento de veterano NPC sincroniza attributes junto com overall', () => {
+    const vet = makeNpc('pl-vet', {
+      age: 37,
+      overall: 80,
+      potential: 80,
+      contractWeeks: 96,
+    });
+    const clubs = {
+      'pl-1': makeClub('pl-1', 'PL', [vet, ...Array.from({ length: 18 }, (_, i) => makeNpc(`pl-${i}`, { contractWeeks: 96 }))]),
+      'bra-a': makeClub('bra-a', 'A', [makeNpc('bra-1')]),
+      'bra-b': makeClub('bra-b', 'B', [makeNpc('bra-2')]),
+      'bra-c': makeClub('bra-c', 'C', [makeNpc('bra-3')]),
+      'bra-d': makeClub('bra-d', 'D', [makeNpc('bra-4')]),
+    };
+    const { nextState } = processSeasonEnd(minimalState(clubs));
+    const nextVet = nextState.clubs!['pl-1'].roster.find((p) => p.id === 'pl-vet')!;
+    expect(nextVet.overall).toBeLessThan(80);
+    expect(nextVet.attributes.finishing).toBeLessThan(75);
+  });
 });

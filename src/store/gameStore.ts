@@ -2440,7 +2440,7 @@ export const useGameStore = create<GameStore>()(
           name,
           nickname: name.split(' ')[0],
           age: heir.age,
-          isYouthTeam: true,
+          isYouthTeam: ['A', 'B', 'C', 'D'].includes(club.division),
           attributes: attrs,
           overall,
           potential: heir.potential,
