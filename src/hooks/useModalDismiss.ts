@@ -17,6 +17,13 @@ export function useModalDismiss(isOpen: boolean, onClose: () => void) {
 
   useEffect(() => {
     if (!isOpen) return;
-    return registerModal(() => closeRef.current());
+    const prevFocus = typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null;
+    const unregister = registerModal(() => closeRef.current());
+    return () => {
+      unregister();
+      if (prevFocus && typeof prevFocus.focus === 'function' && prevFocus.isConnected) {
+        prevFocus.focus();
+      }
+    };
   }, [isOpen]);
 }

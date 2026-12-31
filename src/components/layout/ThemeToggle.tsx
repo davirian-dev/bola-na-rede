@@ -11,7 +11,7 @@ export function ThemeToggle() {
 
   if (!mounted) {
     return (
-      <div className="w-9 h-9 rounded-lg border border-emerald-900/30 bg-emerald-950/20" />
+      <div className="min-w-11 min-h-11 sm:w-9 sm:h-9 sm:min-w-9 sm:min-h-9 rounded-lg border border-emerald-900/30 bg-emerald-950/20" />
     );
   }
 

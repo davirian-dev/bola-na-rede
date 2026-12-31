@@ -27,4 +27,15 @@ describe('Auditoria 2026-12-31 — Acessibilidade (WCAG 2.2 AA)', () => {
     const delSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/game/DeleteSlotConfirm.tsx'), 'utf8');
     expect(delSrc).toContain('bg-rose-600');
   });
+
+  it('useModalDismiss restaura foco, layout tem Skip Link e ThemeToggle tem alvo >= 44px', () => {
+    const hookSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/hooks/useModalDismiss.ts'), 'utf8');
+    expect(hookSrc).toContain('activeElement');
+
+    const layoutSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/app/layout.tsx'), 'utf8');
+    expect(layoutSrc).toContain('#main-content');
+
+    const themeSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/layout/ThemeToggle.tsx'), 'utf8');
+    expect(themeSrc).toContain('min-w-11');
+  });
 });

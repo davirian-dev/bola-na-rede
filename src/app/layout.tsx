@@ -120,6 +120,12 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${anton.variable} font-sans antialiased bg-background text-foreground min-h-screen overflow-x-hidden selection:bg-emerald-500 selection:text-white`}
       >
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[9999] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-emerald-500 focus:text-zinc-950 focus:font-black"
+        >
+          Pular para o conteúdo
+        </a>
         <div className="profitize-aurora" aria-hidden="true" />
         <ThemeProvider
           attribute="class"
