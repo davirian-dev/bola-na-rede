@@ -338,7 +338,7 @@ export default function Altinha3DPage() {
   }, []);
 
   useEffect(() => {
-    if (!started) return;
+    if (!started || !rodaAberta) return;
     let cancelled = false;
     import('@/lib/altinha3dScene')
       .then(({ createAltinhaScene }) => {
@@ -362,7 +362,7 @@ export default function Altinha3DPage() {
     };
     // quality inicial só: troca depois vai por setQuality, sem recriar a cena.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [started]);
+  }, [started, rodaAberta]);
 
   const chooseAction = (next: AltinhaAction) => {
     setAction(next);

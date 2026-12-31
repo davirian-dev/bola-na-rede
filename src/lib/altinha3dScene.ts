@@ -532,6 +532,7 @@ export async function createAltinhaScene(
     camera.position.x += (targetCamX - camera.position.x) * Math.min(1, dt * 4);
     camera.position.z = 9.3 - kickPunch * 0.16;
     camera.lookAt(bola.position.x * 0.15, 1.0, 0);
+    if (typeof document !== 'undefined' && document.hidden) return;
     renderer.render(scene, camera);
   };
   frame();
@@ -570,6 +571,23 @@ export async function createAltinhaScene(
       disposed = true;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      scene.traverse((obj) => {
+        const mesh = obj as THREE.Mesh;
+        if (mesh.geometry) mesh.geometry.dispose();
+        const mat = mesh.material;
+        if (mat) {
+          const mats = Array.isArray(mat) ? mat : [mat];
+          for (const m of mats) {
+            const std = m as unknown as Record<string, unknown>;
+            for (const key of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap']) {
+              const tex = std[key] as THREE.Texture | undefined;
+              if (tex && typeof tex.dispose === 'function') tex.dispose();
+            }
+            m.dispose();
+          }
+        }
+      });
+      sun.shadow.map?.dispose();
       renderer.dispose();
     },
   };

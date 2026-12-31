@@ -9,6 +9,7 @@
 // ==============================================================================
 
 import React, { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { BookOpen, Check, Flag, Mic, Star, Target, X } from 'lucide-react';
 import { useGameStore } from '@/store/gameStore';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
@@ -46,7 +47,18 @@ export function deltaLabel(delta: RelationshipDelta, mode: 'player' | 'manager')
 
 /** Painel da história: escada, capítulos, relações e objetivo. */
 export function CareerStoryPanel() {
-  const state = useGameStore();
+  const state = useGameStore(
+    useShallow((s) => ({
+      mode: s.mode,
+      playerProfile: s.playerProfile,
+      managerProfile: s.managerProfile,
+      clubs: s.clubs,
+      careerStory: s.careerStory,
+      trophies: s.trophies,
+      seasonYear: s.seasonYear,
+      currentWeek: s.currentWeek,
+    })),
+  );
   const dismissDecisionPause = useGameStore((s) => s.dismissDecisionPause);
   const [showChapters, setShowChapters] = useState(false);
 
