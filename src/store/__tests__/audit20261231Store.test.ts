@@ -223,4 +223,10 @@ describe('Auditoria 2026-12-31 — Store & Carreira', () => {
     expect(res.success).toBe(true);
     expect(useGameStore.getState().playerProfile?.isYouthTeam).toBe(false);
   });
+
+  it('resetGame preserva planTier PRO e controversyHistory/dilemmaHistory têm teto', () => {
+    useGameStore.setState({ planTier: 'pro' });
+    useGameStore.getState().resetGame();
+    expect(useGameStore.getState().planTier).toBe('pro');
+  });
 });

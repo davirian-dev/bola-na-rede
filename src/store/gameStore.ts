@@ -1028,7 +1028,7 @@ export const useGameStore = create<GameStore>()(
             body: 'Tudo pronto para uma nova trajetória rumo ao estrelato ou à glória como treinador.',
           }),
           mode: 'player',
-          planTier: 'free',
+          planTier: get().planTier,
           playerProfile: undefined,
           managerProfile: undefined,
           clubs: combinedClubs,
@@ -1579,7 +1579,7 @@ export const useGameStore = create<GameStore>()(
           answeredAt: new Date().toISOString(),
         };
 
-        const updatedHistory = [newHistoryItem, ...(state.controversyHistory || [])];
+        const updatedHistory = [newHistoryItem, ...(state.controversyHistory || [])].slice(0, 40);
 
         set({
           playerProfile: updatedPlayerProfile,
@@ -5846,7 +5846,7 @@ export const useGameStore = create<GameStore>()(
             answeredAtWeek: state.currentWeek,
             seasonYear: state.seasonYear,
           },
-        ];
+        ].slice(-40);
 
         set({
           ...partialUpdates,
