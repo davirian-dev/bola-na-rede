@@ -51,7 +51,7 @@ describe('Auditoria 2026-12-31 — Save 3 Slots', () => {
     (globalThis as Record<string, unknown>).localStorage = mem;
     try {
       const storage = createCompressedPersistStorage(() => mem);
-      storage.setItem(SAVE_STORAGE_KEY, JSON.stringify({ state: { mode: 'player' }, version: 1 }));
+      storage.setItem(SAVE_STORAGE_KEY, { state: { mode: 'player' }, version: 1 });
       expect(prepareEmptySlot(mem, 1)).toBe(true);
       flushPersistStorage();
       expect(mem.getItem(SAVE_STORAGE_KEY)).toBeNull();

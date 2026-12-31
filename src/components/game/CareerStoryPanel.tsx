@@ -64,11 +64,11 @@ export function CareerStoryPanel() {
 
   if (!state.playerProfile && !state.managerProfile) return null;
 
-  const story = ensureCareerStory(state);
-  const meters = deriveRelationships(state);
+  const story = ensureCareerStory(state as unknown as Parameters<typeof ensureCareerStory>[0]);
+  const meters = deriveRelationships(state as unknown as Parameters<typeof deriveRelationships>[0]);
   const fx = relationshipGameplayEffects(meters);
-  const ladder = careerLadder(state);
-  const objective = buildObjectiveCard(state);
+  const ladder = careerLadder(state as unknown as Parameters<typeof careerLadder>[0]);
+  const objective = buildObjectiveCard(state as unknown as Parameters<typeof buildObjectiveCard>[0]);
   const lastObjective = story.objectiveHistory[0];
   const unlockedIds = new Set(story.chaptersUnlocked.map((c) => c.id));
   const currentChapter = [...CAREER_CHAPTERS].reverse().find((c) => unlockedIds.has(c.id));

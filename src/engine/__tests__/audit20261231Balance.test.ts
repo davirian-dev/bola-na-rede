@@ -125,7 +125,7 @@ describe('Auditoria 2026-12-31 — Balanceamento Longo (seasonEnd)', () => {
     const plRoster = [
       ...Array.from({ length: 14 }, (_, i) => makeNpc(`pl-mid-${i}`, { overall: 75, wage: 60_000, contractWeeks: 48 })),
       ...Array.from({ length: 5 }, (_, i) => makeNpc(`pl-star-${i}`, { overall: 84, wage: 150_000, contractWeeks: 48 })),
-      makeNpc('pl-loan-1', { overall: 73, wage: 50_000, contractWeeks: 48, loanFromClubId: 'bra-a', loanWeeksRemaining: 4 }),
+      makeNpc('pl-loan-1', { overall: 73, wage: 50_000, contractWeeks: 48, loanFromClubId: 'bra-a', loanWeeksRemaining: 4 } as Partial<Player>),
     ];
     const userYouth = makeNpc('player-user-1', { age: 21, overall: 70, isYouth: true, contractWeeks: 96 });
     const clubs: Record<string, Club> = {
@@ -137,7 +137,7 @@ describe('Auditoria 2026-12-31 — Balanceamento Longo (seasonEnd)', () => {
     };
 
     const { nextState: next } = processSeasonEnd(minimalState(clubs));
-    const nextPl = next.clubs['pl-1'];
+    const nextPl = next.clubs!['pl-1'];
 
     // 1. Estrelas PL não podem ter salário cortado para teto de Série D (18k)
     const star = nextPl.roster.find((p) => p.id === 'pl-star-0');
@@ -151,7 +151,7 @@ describe('Auditoria 2026-12-31 — Balanceamento Longo (seasonEnd)', () => {
     expect(nextPl.roster.some((p) => p.id === 'pl-loan-1')).toBe(true);
 
     // 4. Usuário da base chegando a 22 anos sobe pro profissional sem ficar duplicado na base
-    const nextBraA = next.clubs['bra-a'];
+    const nextBraA = next.clubs!['bra-a'];
     expect(nextBraA.roster.some((p) => p.id === 'player-user-1')).toBe(true);
     expect(nextBraA.youthRoster.some((p) => p.id === 'player-user-1')).toBe(false);
     expect(next.playerProfile?.isYouthTeam).toBe(false);

@@ -134,18 +134,9 @@ describe('Auditoria 2026-12-31 — Store & Carreira', () => {
 
   it('agente livre não entra em campo pelo ex-clube no simulateMatch e mantém proposta fora da janela no advanceWeek', () => {
     const state = useGameStore.getState();
-    const fixture: Fixture = {
-      id: 'fix-1',
-      week: 10,
-      homeClubId: 'c1',
-      awayClubId: 'c2',
-      competition: 'brasileirao_a',
-      isPlayed: false,
-      homeGoals: 0,
-      awayGoals: 0,
-    };
-    const sim = simulateMatch(fixture, state.clubs.c1, state.clubs.c2, false, state);
-    const userPlayed = Object.values(sim.playerStats || {}).some((p) => p.playerId === 'player-user-1');
+    const sim = simulateMatch(state.clubs.c1, state.clubs.c2, false, undefined, state);
+    const statsMap = (sim as unknown as { playerStats?: Record<string, { playerId: string }> }).playerStats || {};
+    const userPlayed = Object.values(statsMap).some((p) => p.playerId === 'player-user-1');
     expect(userPlayed).toBe(false);
 
     useGameStore.getState().advanceWeek();

@@ -939,10 +939,6 @@ export default function PhaserPitchMinigame({
               this.teammateBadge.setColor(nextColor);
             }
           }
-          } else {
-            this.teammateBadge.setText('LIVRE (TOQUE)');
-            this.teammateBadge.setColor('#67e8f9');
-          }
 
           // Sombra e rotação da bola
           this.ballShadow.setPosition(this.ball.x, this.ball.y + 8);

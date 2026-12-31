@@ -325,7 +325,8 @@ export function processSeasonEnd(state: GameState): SeasonSummaryResult {
     // Quem rende renova (salário reajustado pelo OVR); veterano fraco ou
     // caro demais p/ divisão sai e a base repõe (youthIntake abaixo).
     const renewOrRelease = (pl: Player): Player | null => {
-      if (isUserEntry(pl) || pl.contractWeeks > 0 || Boolean(pl.loanFromClubId)) return pl;
+      const loanInfo = pl as unknown as { loanFromClubId?: string; isOnLoan?: boolean };
+      if (isUserEntry(pl) || pl.contractWeeks > 0 || Boolean(loanInfo.loanFromClubId || loanInfo.isOnLoan)) return pl;
       const fairWage = Math.round(800 * Math.exp((pl.overall - 50) * 0.16) / 100) * 100;
       const foreignHighCeilings = ['PL', 'LALIGA', 'SERIE_A_ITA', 'BUNDESLIGA', 'LIGUE_1', 'EUROPA', 'SAUDI_PRO', 'SELECOES'];
       const foreignMidCeilings = ['ARG', 'MLS', 'MEX', 'JAP', 'POR', 'HOL', 'TUR', 'CHN', 'LIBERTADORES'];

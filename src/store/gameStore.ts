@@ -15,6 +15,7 @@ import {
   serializeSaveFile,
   setPersistPaused,
   stripTransientState,
+  buildReplacementState,
 } from './saveFile';
 import { decideCloudSync, readCloudBase, writeCloudBase } from './cloudSyncGuard';
 import { normalizeOusadia } from '@/engine/ousadia';
