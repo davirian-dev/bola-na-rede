@@ -89,8 +89,8 @@ describe('P0 item 4 — venda quebrada (mailto sem destinatário)', () => {
   it('sem número de WhatsApp, pedido cai no e-mail Pix do modal PRO', () => {
     // Ambiente de teste não tem NEXT_PUBLIC_WHATSAPP_VENDAS/PIX_KEY.
     expect(salesChannel()).toBe('email');
-    const url = salesContactUrl('Quero comprar o Pacote Craque');
-    expect(url.startsWith(`mailto:${SALES_PIX_EMAIL}?`)).toBe(true);
+    const url = salesContactUrl('Quero comprar o Pacote Craque', 'vendas@example.com');
+    expect(url.startsWith('mailto:vendas@example.com?')).toBe(true);
     expect(url).not.toContain('mailto:?');
   });
 

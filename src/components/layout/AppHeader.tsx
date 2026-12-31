@@ -51,8 +51,7 @@ export function AppHeader() {
   const planTier = useGameStore((s) => s.planTier);
   const trophies = useGameStore((s) => s.trophies);
 
-  const activeClubId = mode === 'player' ? playerProfile?.clubId : managerProfile?.clubId;
-  const currentClub = activeClubId ? clubs[activeClubId] : null;
+  const currentClub = activeClub ?? null;
 
   return (
     <header className="sticky top-0 z-40 w-full max-w-full border-b border-border bg-card/90 backdrop-blur-xl supports-[backdrop-filter]:bg-card/75 px-3 sm:px-4 lg:px-6 py-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 shadow-[0_8px_30px_rgba(0,0,0,.12)]">
