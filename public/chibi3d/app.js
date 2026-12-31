@@ -1275,7 +1275,7 @@
       hand.position.set(0.985 * sd, 0.825, 0.085);
       hand.scale.set(0.074, 0.118, 0.050);
       hand.rotation.z = -0.42 * sd;
-      part(alwaysParts, hand, sd < 0 ? "ForearmL" : "ForearmR");
+      hand.userData.isHand = sd; part(alwaysParts, hand, sd < 0 ? "ForearmL" : "ForearmR"); (window.__hands=window.__hands||[]).push(hand);
       var thumb = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), skinOverlayMat);
       thumb.position.set(0.928 * sd, 0.855, 0.118);
       thumb.scale.set(0.032, 0.062, 0.034);
@@ -1387,6 +1387,105 @@
     if (decal) decal.visible = !suit;
     tatMeshes.forEach(function (m) { m.visible = state.tattoo && agePhase().tattoo > 0 && !suit; m.material.opacity = agePhase().tattoo; });
   }
+
+  // ---------- articulações: ossos de apoio (reel @pixelvitor Dhc-WP-hsSf, adaptado) ----------
+  // Reel: ombro/ quadril/ joelho amassam ao dobrar; ossos de apoio seguram volume;
+  // ângulo de cada junta medido quadro a quadro; frente pode parecer certo e perfil quebrado.
+  // Adaptação Bola (golden aprovado, sem re-rig): pads corretivos de volume nas juntas,
+  // escala guiada pelo ângulo real da junta; Básico não paga nada.
+  var APOIO = qs.get("apoio") !== "0";
+  var padKitMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.95, metalness: 0 });
+  var padShortsMat = new THREE.MeshStandardMaterial({ color: 0x0e6b2e, roughness: 0.95, metalness: 0 });
+  var padSkinMat = new THREE.MeshStandardMaterial({ color: 0xc68642, roughness: 0.62, metalness: 0 });
+  var supportPads = []; // {obj,bone,joint,base:Vector3,k}
+  var JOINTS = [
+    // nome, osso pai(segmento antes), junta, osso filho(segmento depois), pos, raio, mat, osso p/ anexar, k
+    ["ombroL","Chest","UpperArmL","ForearmL",[-0.34,1.60,0],[0.160,0.145,0.155],padKitMat,"UpperArmL",0.10],
+    ["ombroR","Chest","UpperArmR","ForearmR",[0.34,1.60,0],[0.160,0.145,0.155],padKitMat,"UpperArmR",0.10],
+    ["cotoveloL","UpperArmL","ForearmL",null,[-0.69,1.29,0.02],[0.105,0.100,0.105],padSkinMat,"ForearmL",0.16],
+    ["cotoveloR","UpperArmR","ForearmR",null,[0.69,1.29,0.02],[0.105,0.100,0.105],padSkinMat,"ForearmR",0.16],
+    ["quadrilL","Hips","ThighL","ShinL",[-0.20,1.00,0],[0.205,0.19,0.195],padShortsMat,"ThighL",0.12],
+    ["quadrilR","Hips","ThighR","ShinR",[0.20,1.00,0],[0.205,0.19,0.195],padShortsMat,"ThighR",0.12],
+    ["joelhoL","ThighL","ShinL","FootL",[-0.19,0.56,0],[0.125,0.120,0.125],padSkinMat,"ShinL",0.18],
+    ["joelhoR","ThighR","ShinR","FootR",[0.19,0.56,0],[0.125,0.120,0.125],padSkinMat,"ShinR",0.18]
+  ];
+  (function(){
+    var seg = QUALITY === "equilibrado" ? [10,8] : [20,14];
+    JOINTS.forEach(function(j){
+      var m = new THREE.Mesh(new THREE.SphereGeometry(1, seg[0], seg[1]), j[6]);
+      m.position.set(j[4][0], j[4][1], j[4][2]);
+      m.scale.set(j[5][0], j[5][1], j[5][2]);
+      m.castShadow = true;
+      m.visible = APOIO && QUALITY !== "basico";
+      glbRoot.add(m);
+      supportPads.push({ obj:m, bone:j[7], joint:j, base:new THREE.Vector3(j[5][0],j[5][1],j[5][2]), k:j[8], baseScale:null });
+    });
+  })();
+  function boneWorld(name, out){ var b=glbBones[name]; if(!b) return null; return b.getWorldPosition(out||new THREE.Vector3()); }
+  function jointBendDeg(j){
+    // ângulo de dobra: 0 = reto. Ombro/quadril medem contra o tronco (cima).
+    var a=boneWorld(j[1]), b=boneWorld(j[2]); if(!a||!b) return 0;
+    var v1=a.clone().sub(b);
+    var v2;
+    if(j[3]){ var c=boneWorld(j[3]); if(!c) return 0; v2=c.clone().sub(b); }
+    else { var hd=(window.__hands||[]).filter(function(h){return (j[0].slice(-1)==="L")==(h.userData.isHand<0);})[0];
+      if(!hd) return 0; v2=hd.getWorldPosition(new THREE.Vector3()).sub(b); }
+    if(v1.lengthSq()<1e-8||v2.lengthSq()<1e-8) return 0;
+    var ang=v1.angleTo(v2)*180/Math.PI; // 180 = reto (segmentos opostos)
+    return Math.max(0, 180-ang);
+  }
+  var jointHud=null;
+  if(APOIO && qs.get("debug")==="1"){
+    jointHud=document.createElement("div"); jointHud.id="jointHud";
+    jointHud.style.cssText="position:fixed;left:8px;bottom:8px;z-index:9;background:rgba(6,20,12,.78);color:#d9f7e3;font:12px/1.5 system-ui;padding:8px 10px;border-radius:10px;white-space:pre";
+    document.body.appendChild(jointHud);
+  }
+  function updateSupportPads(){
+    if(!glbActive) return;
+    padKitMat.color.set(shade(state.kit,0.80));
+    padShortsMat.color.set(shade(state.kit,0.58));
+    padSkinMat.color.set(shade(state.skin,0.86));
+    var suit = state.scene==="terno";
+    var lines=[];
+    supportPads.forEach(function(p){
+      var bend=jointBendDeg(p.joint);
+      // repouso medido na auditoria: pad escondido dentro da malha, só emerge
+      // segurando volume quando a junta dobra além do repouso (osso de apoio)
+      var REST={ombroL:71,ombroR:71,cotoveloL:17,cotoveloR:17,quadrilL:54,quadrilR:54,joelhoL:18,joelhoR:18};
+      var delta=Math.max(0,bend-(REST[p.joint[0]]||0));
+      var bulge=0.58+Math.min(0.44, delta/90*0.44)+p.k*0.2*Math.sin(Math.min(delta,90)*Math.PI/180);
+      if(p.baseScale){
+        p.obj.scale.set(p.baseScale.x*bulge, p.baseScale.y*Math.sqrt(bulge), p.baseScale.z*bulge);
+      }
+      p.obj.visible = APOIO && QUALITY!=="basico" && !suit;
+      if(jointHud) lines.push(p.joint[0]+" "+Math.round(bend)+"°");
+    });
+    if(jointHud) jointHud.textContent="Articulações (dobra)\n"+lines.join("  ");
+    window.__jointBends = supportPads.map(function(p){return {joint:p.joint[0], bend:Math.round(jointBendDeg(p.joint))};});
+  }
+  // auditoria quadro a quadro: amostra cada clipe a 60fps, ângulo por junta
+  window.__jointAudit = function(){
+    if(!glbMixer) return {error:"sem mixer"};
+    var out={};
+    Object.keys(glbActions).forEach(function(name){
+      Object.keys(glbActions).forEach(function(k){ glbActions[k].stop(); });
+      var act=glbActions[name]; act.reset().play();
+      var dur=act.getClip().duration, frames=Math.max(2,Math.round(dur*60));
+      var stats={};
+      JOINTS.forEach(function(j){ stats[j[0]]={min:999,max:-1,worstAt:0}; });
+      for(var i=0;i<=frames;i++){
+        var t=dur*i/frames; glbMixer.setTime(t); scene.updateMatrixWorld(true);
+        JOINTS.forEach(function(j){
+          var b=jointBendDeg(j), st=stats[j[0]];
+          if(b<st.min)st.min=b; if(b>st.max){st.max=b;st.worstAt=t;}
+        });
+      }
+      Object.keys(stats).forEach(function(k){ stats[k]={min:Math.round(stats[k].min),max:Math.round(stats[k].max),worstAt:+stats[k].worstAt.toFixed(2)}; });
+      out[name]={duration:+dur.toFixed(2),frames:frames+1,joints:stats};
+    });
+    glbAnimName=null; playSceneAnim();
+    return out;
+  };
 
   function classifyMat(name) {
     var n = (name || "").toLowerCase();
@@ -1632,6 +1731,9 @@
       attachToBone(tatMeshes[0], "ForearmL");
       attachToBone(tatMeshes[1], "ForearmR");
       kitParts.concat(suitParts, alwaysParts).forEach(function (e) { attachToBone(e.obj, e.bone); });
+      // pads anexam na pose animada (coords da prévia aprovada), não na bind pose
+      scene.updateMatrixWorld(true);
+      supportPads.forEach(function(p){ var b=glbBones[p.bone]; if(b) b.attach(p.obj); p.baseScale=p.obj.scale.clone(); });
       applySuitVisibility();
       Object.keys(hairGlb).forEach(function (k) {
         if (hairGlb[k] && hairGlb[k].children !== undefined && hairGlb[k].type !== "Group")
@@ -1879,6 +1981,7 @@
     );
     if (window.__goals) window.__goals.forEach(function (gl) { gl.visible = Math.sign(gl.userData.gz) !== Math.sign(camera.position.z); });
     camera.lookAt(0, parseFloat(qs.get("ty") || (EMBED ? "1.32" : "0.70")), 0);
+    updateSupportPads();
     if (!document.hidden) renderer.render(scene, camera);
     if (window.__glbReady && !window.__readySent) { window.__readySent = true; try { parent.postMessage({ type: "bnr-chibi-ready" }, location.origin); } catch (e) {} }
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { missionBelongsToMode } from '@/engine/missionEngine';
 import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -178,7 +179,8 @@ export default function DashboardPage() {
   const dismissDilemma = useGameStore((s) => s.dismissDilemma);
   const holdLockerRoomMeeting = useGameStore((s) => s.holdLockerRoomMeeting);
   const equippedBallId = useGameStore((s) => s.equippedBallId);
-  const flashMissions = useGameStore((s) => s.flashMissions);
+  const flashMissionsRaw = useGameStore((s) => s.flashMissions);
+  const flashMissions = flashMissionsRaw?.filter((m) => missionBelongsToMode(m, mode));
   const onFireStreak = useGameStore((s) => s.onFireStreak);
   const specialMatchEvent = useGameStore((s) => s.specialMatchEvent);
   const seasonRivalry = useGameStore((s) => s.seasonRivalry);
@@ -650,17 +652,17 @@ export default function DashboardPage() {
                   {mode === 'player' ? playerProfile?.age : managerProfile?.age} anos
                 </span>
               </p>
-              <span className="bnr-chip shrink-0" aria-label="Energia">
+              <span className="bnr-chip shrink-0" aria-label={mode === 'player' ? 'Energia' : 'Confiança da diretoria'}>
                 ❤️ {mode === 'player' ? Math.round(playerProfile?.energy ?? 0) : Math.round(managerProfile?.boardConfidence ?? 0)}
               </span>
             </div>
             <div className="grid grid-cols-3 gap-2">
               {([
-                ['Habilidades', mode === 'player' ? (playerProfile?.overall ?? 0) : (managerProfile?.boardConfidence ?? 0), 'bg-emerald-500'],
-                ['Felicidade', mode === 'player' ? (playerProfile?.morale ?? 0) : (managerProfile?.fansConfidence ?? 0), 'bg-amber-400'],
-                ['Estilo de Vida', mode === 'player'
+                [mode === 'player' ? 'Habilidades' : 'Diretoria', mode === 'player' ? (playerProfile?.overall ?? 0) : (managerProfile?.boardConfidence ?? 0), 'bg-emerald-500'],
+                [mode === 'player' ? 'Felicidade' : 'Torcida', mode === 'player' ? (playerProfile?.morale ?? 0) : (managerProfile?.fansConfidence ?? 0), 'bg-amber-400'],
+                [mode === 'player' ? 'Estilo de Vida' : 'Elenco', mode === 'player'
                   ? Math.min(100, (playerProfile?.lifestyleAssets?.length ?? 0) * 12 + (playerProfile?.relationshipFamily ?? 0) / 2)
-                  : (managerProfile?.fansConfidence ?? 0), 'bg-sky-400'],
+                  : (managerProfile?.squadMorale ?? managerProfile?.entrosamento ?? 0), 'bg-sky-400'],
               ] as const).map(([label, value, color]) => (
                 <div key={label}>
                   <div className="flex justify-between text-[10px] font-black uppercase tracking-wide">
@@ -678,6 +680,7 @@ export default function DashboardPage() {
               <Link href="/competicoes" className="min-h-12 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
                 <Trophy className="w-5 h-5" aria-hidden /> Liga
               </Link>
+              {mode === 'player' ? (<>
               <button type="button" onClick={() => { setTrainingType('penalty'); setIsTrainingModalOpen(true); }}
                 className="min-h-12 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
                 <Target className="w-5 h-5" aria-hidden /> Habilidades
@@ -686,6 +689,14 @@ export default function DashboardPage() {
                 className="min-h-12 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
                 <Users className="w-5 h-5" aria-hidden /> Vida
               </button>
+              </>) : (<>
+              <Link href="/transferencias" className="min-h-12 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform">
+                <Target className="w-5 h-5" aria-hidden /> Mercado
+              </Link>
+              <button type="button" onClick={() => { setActiveTab('roster'); setPainelMais(true); setMenuAberto(false); }} className="min-h-12 rounded-xl bg-emerald-500 text-zinc-950 font-black text-sm flex flex-col items-center justify-center gap-0.5 active:scale-95 transition-transform cursor-pointer">
+                <Users className="w-5 h-5" aria-hidden /> Elenco
+              </button>
+              </>)}
             </div>
             <Link href="/noticias" className="block overflow-hidden rounded-lg bg-zinc-950/60 border border-border py-1.5" aria-label="Notícias da carreira">
               <span className="bnr-ticker-track text-[11px] font-bold text-amber-300">
@@ -875,20 +886,20 @@ export default function DashboardPage() {
                           Modo On Fire • {onFireStreak.currentStreak} Jogos em Alta
                         </span>
                         <span className="text-xs font-mono font-bold text-amber-300">
-                          +2 em Todos os Atributos • Bônus 1.5x XP/R$
+                          {mode === 'player' ? '+2 em Todos os Atributos' : 'Elenco e torcida em alta'}
                         </span>
                       </div>
                       <h4 className="font-display text-sm sm:text-base font-black text-white mt-0.5">
-                        Você está impossível dentro das quatro linhas!
+                        {mode === 'player' ? 'Você está impossível dentro das quatro linhas!' : 'Seu time está impossível: sequência de vitórias!'}
                       </h4>
                       <p className="text-xs text-zinc-200 mt-0.5">
-                        A imprensa e a torcida estão em êxtase com sua sequência. Mantenha nota acima de 7.0 para continuar Em Chamas!
+                        {mode === 'player' ? 'A imprensa e a torcida estão em êxtase com sua sequência. Mantenha nota acima de 7.0 para continuar Em Chamas!' : 'A imprensa e a torcida estão em êxtase. Continue vencendo para manter a sequência!'}
                       </p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="px-3 py-1.5 rounded-xl bg-zinc-950/80 border border-amber-500/40 text-amber-300 font-mono text-xs font-black">
-                      ⚡ x1.5 Multiplicador
+                      🔥 Sequência viva
                     </span>
                   </div>
                 </div>
@@ -2107,11 +2118,11 @@ export default function DashboardPage() {
                           <Users className="w-3.5 h-3.5 text-emerald-400" />
                           {mode === 'player' ? 'Seus Companheiros Titulares no Time' : 'Escalação Titular do seu Clube'}
                         </span>
-                        <span className="text-[10px] text-muted-foreground font-mono">Formação 4-3-3</span>
+                        <span className="text-[10px] text-muted-foreground font-mono">Formação {managerProfile?.formation || currentClub.tactics?.formation || '4-3-3'}</span>
                       </div>
                       <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
                         {((isYouth ? currentClub.youthRoster : currentClub.roster) || []).slice(0, 11).map((teammate, idx) => {
-                          const isUser = mode === 'player' && (teammate.id === playerProfile?.id || idx === 10);
+                          const isUser = mode === 'player' && !!playerProfile?.id && teammate.id === playerProfile.id;
                           return (
                             <div
                               key={teammate.id}
@@ -3227,19 +3238,19 @@ export default function DashboardPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setTrainingType('penalty');
-                  setIsTrainingModalOpen(true);
+                  if (mode === 'player') { setTrainingType('penalty'); setIsTrainingModalOpen(true); }
+                  else setActiveTab('roster');
                 }}
                 className="flex-1 py-2 px-1.5 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer text-muted-foreground hover:text-foreground hover:bg-secondary/60"
               >
                 <Target className="w-4 h-4 mb-0.5 text-emerald-400" />
-                <span className="text-[10px] uppercase font-bold tracking-wider">Habilidades</span>
+                <span className="text-[10px] uppercase font-bold tracking-wider">{mode === 'player' ? 'Habilidades' : 'Elenco'}</span>
               </button>
 
               {/* 3. Vida (Lifestyle / Bens) */}
               <button
                 type="button"
-                onClick={() => setActiveTab('life')}
+                onClick={() => setActiveTab(mode === 'player' ? 'life' : 'overview')}
                 className={`flex-1 py-2 px-1.5 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer ${
                   activeTab === 'life' 
                     ? 'bg-emerald-500/20 text-emerald-400 font-black border border-emerald-500/40' 
@@ -3247,7 +3258,7 @@ export default function DashboardPage() {
                 }`}
               >
                 <Users className="w-4 h-4 mb-0.5 text-sky-400" />
-                <span className="text-[10px] uppercase font-bold tracking-wider">Vida</span>
+                <span className="text-[10px] uppercase font-bold tracking-wider">{mode === 'player' ? 'Vida' : 'Diretoria'}</span>
               </button>
 
               {/* 4. O Grande Botão JOGAR com a Bola Verde do New Star Soccer */}

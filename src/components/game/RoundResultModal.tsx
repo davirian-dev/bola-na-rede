@@ -1,5 +1,6 @@
 'use client';
 
+import { missionBelongsToMode } from '@/engine/missionEngine';
 import { useModalDismiss } from '@/hooks/useModalDismiss';
 
 import React from 'react';
@@ -8,6 +9,7 @@ import { ClubBadge } from '@/components/game/ClubBadge';
 import { SignatureBadge } from '@/components/game/SignatureBadge';
 import { WhatsAppShareButton } from '@/components/share/WhatsAppShareButton';
 import { buildRoundResultShareText } from '@/lib/shareResult';
+import { isUserPlayerEvent } from '@/lib/userIdentity';
 import { 
   Trophy, 
   Flame, 
@@ -40,7 +42,8 @@ export function RoundResultModal({
   const managerProfile = useGameStore((s) => s.managerProfile);
   const mode = useGameStore((s) => s.mode);
   const pendingControversy = useGameStore((s) => s.pendingControversy);
-  const completedFlashMissionsLastMatch = useGameStore((s) => s.completedFlashMissionsLastMatch);
+  const completedFlashMissionsLastMatchRaw = useGameStore((s) => s.completedFlashMissionsLastMatch);
+  const completedFlashMissionsLastMatch = completedFlashMissionsLastMatchRaw?.filter((m) => missionBelongsToMode(m, mode));
   const onFireStreak = useGameStore((s) => s.onFireStreak);
 
   if (!isOpen || !lastRoundResult) return null;
@@ -191,8 +194,8 @@ export function RoundResultModal({
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {userFixture.scorers.map((s, idx) => {
-                      const isUserScorer = s.playerId === playerProfile?.id;
-                      const isUserAssist = s.assistPlayerId === playerProfile?.id;
+                      const isUserScorer = isUserPlayerEvent(mode, playerProfile?.id, s.playerId);
+                      const isUserAssist = isUserPlayerEvent(mode, playerProfile?.id, s.assistPlayerId);
                       return (
                         <span
                           key={idx}
@@ -207,6 +210,7 @@ export function RoundResultModal({
                           ⚽ {s.minute}&apos; {s.playerName || 'Gol'}
                           {isUserScorer && <span className="text-[9px] bg-emerald-500 text-zinc-950 px-1 rounded uppercase font-black">Você!</span>}
                           {isUserAssist && <span className="text-[9px] bg-blue-500 text-white px-1 rounded uppercase font-black">Sua Assist!</span>}
+                          {!isUserAssist && s.assistPlayerName && <span className="text-[10px] text-muted-foreground font-semibold">(assist: {s.assistPlayerName})</span>}
                           {s.signatureLabel && <SignatureBadge label={s.signatureLabel} clutch={s.clutch} />}
                           {!s.signatureLabel && s.assistSignatureLabel && <SignatureBadge label={s.assistSignatureLabel} clutch={s.clutch} />}
                         </span>
@@ -279,7 +283,7 @@ export function RoundResultModal({
                         SEQUÊNCIA EM CHAMAS! ({onFireStreak.currentStreak} JOGOS)
                       </span>
                       <span className="text-[11px] text-muted-foreground block">
-                        Multiplicador de 1.5x ativado e +2 bônus em todos os atributos!
+                        {mode === 'player' ? 'Multiplicador de 1.5x ativado e +2 bônus em todos os atributos!' : 'Elenco confiante: moral e confiança em alta na sequência!'}
                       </span>
                     </div>
                   </div>

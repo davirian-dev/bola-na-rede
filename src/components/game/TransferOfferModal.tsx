@@ -118,15 +118,15 @@ export function TransferOfferModal({ isOpen, onClose }: TransferOfferModalProps)
         {/* Detalhes Financeiros e Contratuais */}
         <div className="grid grid-cols-2 gap-3">
           <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 space-y-0.5">
-            <span className="text-[10px] uppercase font-bold text-emerald-500 block">Novo Salário</span>
+            <span className="text-[10px] uppercase font-bold text-emerald-500 block">{mode === 'player' ? 'Novo Salário' : 'Projeto'}</span>
             <span className="font-display text-base font-black text-foreground">
-              {formatCurrency(pendingTransferOffer.weeklyWageOffer)}
+              {mode === 'player' ? formatCurrency(pendingTransferOffer.weeklyWageOffer) : `${pendingTransferOffer.contractDurationYears} anos`}
             </span>
-            <span className="text-[10px] text-muted-foreground block">por semana</span>
+            <span className="text-[10px] text-muted-foreground block">{mode === 'player' ? 'por semana' : 'de vínculo'}</span>
           </div>
 
           <div className="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 space-y-0.5">
-            <span className="text-[10px] uppercase font-bold text-amber-500 block">Luvas na Assinatura</span>
+            <span className="text-[10px] uppercase font-bold text-amber-500 block">{mode === 'player' ? 'Luvas na Assinatura' : 'Verba Inicial no Clube'}</span>
             <span className="font-display text-base font-black text-foreground">
               +{formatCurrency(pendingTransferOffer.signingBonus)}
             </span>

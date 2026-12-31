@@ -70,7 +70,8 @@ import {
   TieredAchievement
 } from '@/types/game';
 import { progressPositionTraining, calculatePositionPenalty, TRAINABLE_POSITIONS, organizeRosterForFormation } from '@/engine/positionEngine';
-import { generateFlashMissions, evaluateFlashMissions } from '@/engine/missionEngine';
+import { generateFlashMissions, evaluateFlashMissions, missionBelongsToMode } from '@/engine/missionEngine';
+import { isUserPlayerEvent, countUserPlayerEvents } from '@/lib/userIdentity';
 import { evaluateOnFireStreak } from '@/engine/streakEngine';
 import { shouldTriggerSpecialEvent, generateSpecialMatchEvent, resolveSpecialMatchEvent } from '@/engine/specialEventsEngine';
 import { initializeSeasonRivalry, updateSeasonRivalryRound } from '@/engine/rivalryEngine';
@@ -1728,6 +1729,15 @@ export const useGameStore = create<GameStore>()(
 
           set({
             managerProfile: updatedManager,
+            // Luvas prometidas ao técnico entram como verba do clube novo.
+            clubs: {
+              ...state.clubs,
+              [targetClub.id]: {
+                ...targetClub,
+                budget: (targetClub.budget || 0) + offer.signingBonus,
+                transferBudget: (targetClub.transferBudget ?? targetClub.budget ?? 0) + offer.signingBonus,
+              },
+            },
             pendingTransferOffer: undefined,
             newsFeed: [newsItem, ...state.newsFeed].slice(0, 60),
             lastSavedAt: new Date().toISOString(),
@@ -2569,11 +2579,17 @@ export const useGameStore = create<GameStore>()(
           mode: 'manager',
           managerProfile,
           playerProfile: undefined,
+          // Estado de atleta não vaza pra carreira de técnico (C1).
+          flashMissions: generateFlashMissions('manager', 'ATA', false),
+          completedFlashMissionsLastMatch: [],
+          seasonRivalry: initializeSeasonRivalry(state.seasonYear, 'manager', club, state.clubs),
+          onFireStreak: { currentStreak: 0, bestStreak: 0, isOnFire: false, multiplier: 1.0, lastMatchSuccess: false },
+          specialMatchEvent: undefined,
           pendingTransferOffer: undefined,
-          pendingDilemma: null,
           pendingControversy: undefined,
-          flashMissions: [],
-          seasonRivalry: undefined,
+          pendingDilemma: null,
+          lastRoundResult: undefined,
+          roundResultModalOpen: false,
           clubs: updatedClubsForManager,
           newsFeed: [{
             id: `news-mgr-legacy-${Date.now()}`, week: state.currentWeek, seasonYear: state.seasonYear,
@@ -4193,11 +4209,13 @@ export const useGameStore = create<GameStore>()(
           (f) => f.id !== userMatch?.id && f.competition === targetCompetition
         ).slice(0, 8);
 
-        const userGoalsThisWeek = userMatch ? (userMatch.scorers || []).filter((s) => s.playerId === updatedPlayerProfile?.id).length : 0;
-        const userAssistsThisWeek = userMatch ? (userMatch.scorers || []).filter((s) => s.assistPlayerId === updatedPlayerProfile?.id).length : 0;
-        const userYellowsThisWeek = userMatch ? (userMatch.cards || []).filter((c) => c.playerId === updatedPlayerProfile?.id && c.type === 'yellow').length : 0;
-        const userRedsThisWeek = userMatch ? (userMatch.cards || []).filter((c) => c.playerId === updatedPlayerProfile?.id && c.type === 'red').length : 0;
-        const userRatingThisWeek = userMatch?.ratings?.[updatedPlayerProfile?.id || ''] || 6.0;
+        const userGoalsThisWeek = countUserPlayerEvents(state.mode, updatedPlayerProfile?.id, userMatch?.scorers, 'goal');
+        const userAssistsThisWeek = countUserPlayerEvents(state.mode, updatedPlayerProfile?.id, userMatch?.scorers, 'assist');
+        const userYellowsThisWeek = userMatch ? (userMatch.cards || []).filter((c) => isUserPlayerEvent(state.mode, updatedPlayerProfile?.id, c.playerId) && c.type === 'yellow').length : 0;
+        const userRedsThisWeek = userMatch ? (userMatch.cards || []).filter((c) => isUserPlayerEvent(state.mode, updatedPlayerProfile?.id, c.playerId) && c.type === 'red').length : 0;
+        const userRatingThisWeek = state.mode === 'player'
+          ? (userMatch?.ratings?.[updatedPlayerProfile?.id || ''] || 6.0)
+          : 0; // técnico não tem nota individual (C14)
 
         const isUserWin = userMatch?.isPlayed && ((userMatch.homeClubId === (updatedPlayerProfile?.clubId || updatedManagerProfile?.clubId) && (userMatch.homeGoals || 0) > (userMatch.awayGoals || 0)) || (userMatch.awayClubId === (updatedPlayerProfile?.clubId || updatedManagerProfile?.clubId) && (userMatch.awayGoals || 0) > (userMatch.homeGoals || 0)));
         const isUserLoss = userMatch?.isPlayed && ((userMatch.homeClubId === (updatedPlayerProfile?.clubId || updatedManagerProfile?.clubId) && (userMatch.homeGoals || 0) < (userMatch.awayGoals || 0)) || (userMatch.awayClubId === (updatedPlayerProfile?.clubId || updatedManagerProfile?.clubId) && (userMatch.awayGoals || 0) < (userMatch.homeGoals || 0)));
@@ -4227,8 +4245,9 @@ export const useGameStore = create<GameStore>()(
         }
 
         // 7. MISSÕES RELÂMPAGO PRÉ-JOGO: AVALIAÇÃO E RECOMPENSA IMEDIATA
-        const activeMissions = state.flashMissions && state.flashMissions.length > 0 
-          ? state.flashMissions 
+        const missionsDoModo = (state.flashMissions || []).filter((m) => missionBelongsToMode(m, state.mode));
+        const activeMissions = missionsDoModo.length > 0
+          ? missionsDoModo
           : generateFlashMissions(state.mode, updatedPlayerProfile?.position || 'ATA', false);
 
         const missionEval = evaluateFlashMissions(activeMissions, {
@@ -4242,7 +4261,29 @@ export const useGameStore = create<GameStore>()(
           userCards: { yellow: userYellowsThisWeek, red: userRedsThisWeek },
         });
 
-        if (updatedPlayerProfile && (missionEval.totalRewardMoney > 0 || missionEval.totalRewardXP > 0)) {
+        if (state.mode === 'manager' && updatedManagerProfile && (missionEval.totalRewardMoney > 0 || missionEval.totalRewardXP > 0 || missionEval.totalRewardMorale > 0)) {
+          // Prêmio de missão do técnico tem destino real: verba do clube,
+          // moral do elenco e pontos táticos (antes o modal mostrava +R$
+          // que não caía em lugar nenhum).
+          const mgrClubNow = healedClubs[updatedManagerProfile.clubId];
+          if (mgrClubNow && missionEval.totalRewardMoney > 0) {
+            healedClubs = {
+              ...healedClubs,
+              [mgrClubNow.id]: {
+                ...mgrClubNow,
+                budget: (mgrClubNow.budget || 0) + missionEval.totalRewardMoney,
+                transferBudget: (mgrClubNow.transferBudget ?? mgrClubNow.budget ?? 0) + missionEval.totalRewardMoney,
+              },
+            };
+          }
+          updatedManagerProfile = {
+            ...updatedManagerProfile,
+            squadMorale: Math.min(100, (updatedManagerProfile.squadMorale ?? updatedManagerProfile.entrosamento ?? 65) + missionEval.totalRewardMorale),
+            tacticalPoints: (updatedManagerProfile.tacticalPoints ?? 0) + missionEval.totalRewardXP,
+          };
+        }
+
+        if (state.mode === 'player' && updatedPlayerProfile && (missionEval.totalRewardMoney > 0 || missionEval.totalRewardXP > 0)) {
           // XP de missão vira progresso de treino (antes era só exibido).
           updatedPlayerProfile = applyMissionXp(
             {
@@ -4266,7 +4307,7 @@ export const useGameStore = create<GameStore>()(
         // 8. SISTEMA DE SEQUÊNCIA ("EM CHAMAS 🔥")
         const isMatchSuccess = state.mode === 'player'
           ? (userGoalsThisWeek > 0 || userAssistsThisWeek > 0 || userRatingThisWeek >= 7.5)
-          : (isUserWin || (!isUserLoss && isUserWin !== false));
+          : Boolean(userMatch?.isPlayed && isUserWin);
 
         const actorName = state.mode === 'player' 
           ? (updatedPlayerProfile?.name || 'Seu Atleta') 
@@ -4291,11 +4332,29 @@ export const useGameStore = create<GameStore>()(
             userRatingThisWeek,
             state.mode
           );
-          if (resSpecial.bonusMoney > 0 && updatedPlayerProfile) {
-            updatedPlayerProfile = {
+          if ((resSpecial.bonusMoney > 0 || resSpecial.bonusXP > 0) && state.mode === 'player' && updatedPlayerProfile) {
+            updatedPlayerProfile = applyMissionXp({
               ...updatedPlayerProfile,
               bankBalance: updatedPlayerProfile.bankBalance + resSpecial.bonusMoney,
               morale: Math.min(100, updatedPlayerProfile.morale + resSpecial.bonusMorale),
+            }, resSpecial.bonusXP);
+          } else if ((resSpecial.bonusMoney > 0 || resSpecial.bonusXP > 0) && state.mode === 'manager' && updatedManagerProfile) {
+            // Bônus do técnico: verba do clube + moral do elenco.
+            const mgrClubSpecial = healedClubs[updatedManagerProfile.clubId];
+            if (mgrClubSpecial) {
+              healedClubs = {
+                ...healedClubs,
+                [mgrClubSpecial.id]: {
+                  ...mgrClubSpecial,
+                  budget: (mgrClubSpecial.budget || 0) + resSpecial.bonusMoney,
+                  transferBudget: (mgrClubSpecial.transferBudget ?? mgrClubSpecial.budget ?? 0) + resSpecial.bonusMoney,
+                },
+              };
+            }
+            updatedManagerProfile = {
+              ...updatedManagerProfile,
+              squadMorale: Math.min(100, (updatedManagerProfile.squadMorale ?? updatedManagerProfile.entrosamento ?? 65) + resSpecial.bonusMorale),
+              tacticalPoints: (updatedManagerProfile.tacticalPoints ?? 0) + resSpecial.bonusXP,
             };
           }
           if (resSpecial.transferOfferToTrigger && !newTransferOffer) {
@@ -4359,14 +4418,24 @@ export const useGameStore = create<GameStore>()(
           }
         }
         if (updatedRivalry) {
+          const teamGoalsThisWeek = userMatch
+            ? (userMatch.homeClubId === (updatedManagerProfile?.clubId || updatedPlayerProfile?.clubId) ? (userMatch.homeGoals || 0) : (userMatch.awayGoals || 0))
+            : 0;
           updatedRivalry = updateSeasonRivalryRound(
             updatedRivalry,
-            {
-              goals: userGoalsThisWeek,
-              assists: userAssistsThisWeek,
-              rating: userRatingThisWeek,
-              isWin: Boolean(isUserWin),
-            },
+            state.mode === 'manager'
+              ? {
+                  goals: teamGoalsThisWeek,
+                  assists: 0,
+                  rating: isUserWin ? 7.5 : isUserLoss ? 6.0 : 6.8,
+                  isWin: Boolean(isUserWin),
+                }
+              : {
+                  goals: userGoalsThisWeek,
+                  assists: userAssistsThisWeek,
+                  rating: userRatingThisWeek,
+                  isWin: Boolean(isUserWin),
+                },
             nextWeek > 48
           );
         }
@@ -4443,7 +4512,7 @@ export const useGameStore = create<GameStore>()(
         // Ritmo narrativo: polêmica era TODA rodada (22/temporada, pool de
         // 9 = repetição + pilha de modal). Agora é tempero: ~1 em 4 jogos
         // e nunca na mesma semana de um dilema novo.
-        if (!silent && userMatch && !nextPendingControversy && !state.pendingDilemma && Math.random() < 0.25) {
+        if (!silent && state.mode === 'player' && userMatch && !nextPendingControversy && !state.pendingDilemma && Math.random() < 0.25) {
           const answeredIds = (state.controversyHistory || []).map((h) => h.event.id);
           const unvisited = HISTORICAL_CONTROVERSIES.filter((c) => !answeredIds.includes(c.id));
           const pool = unvisited.length > 0 ? unvisited : HISTORICAL_CONTROVERSIES;
@@ -5207,7 +5276,7 @@ export const useGameStore = create<GameStore>()(
           updated_at: new Date().toISOString(),
         };
 
-        const combined = [...realEntries, userEntry];
+        const combined = selectedMode === state.mode ? [...realEntries, userEntry] : realEntries;
         const map = new Map<string, OnlineLeaderboardEntry>();
         for (const item of combined) {
           map.set(item.username, item);
@@ -6004,16 +6073,16 @@ export const useGameStore = create<GameStore>()(
         let updatedOnlineStats = state.onlineStats;
 
         let updatedClubs = state.clubs;
-        if (target.rewardType === 'money' && updatedPlayer) {
+        if (target.rewardType === 'money' && state.mode === 'player' && updatedPlayer) {
           updatedPlayer = {
             ...updatedPlayer,
             bankBalance: updatedPlayer.bankBalance + target.rewardValue,
           };
-        } else if (target.rewardType === 'money' && state.managerProfile && state.clubs[state.managerProfile.clubId]) {
+        } else if (target.rewardType === 'money' && state.mode === 'manager' && state.managerProfile && state.clubs[state.managerProfile.clubId]) {
           const mgrClub = state.clubs[state.managerProfile.clubId];
           updatedClubs = {
             ...state.clubs,
-            [mgrClub.id]: { ...mgrClub, budget: (mgrClub.budget || 0) + target.rewardValue },
+            [mgrClub.id]: { ...mgrClub, budget: (mgrClub.budget || 0) + target.rewardValue, transferBudget: (mgrClub.transferBudget ?? mgrClub.budget ?? 0) + target.rewardValue },
           };
         } else if (target.rewardType === 'points' && updatedOnlineStats) {
           updatedOnlineStats = {

@@ -138,6 +138,10 @@ export function migratePersistedState(persistedState: unknown, version: number):
   if (!isPlainRecord(persistedState)) return {};
 
   const migrated = stripTransientState(persistedState);
+  // S1: save com os dois perfis — o do modo errado sai, senão salário/
+  // evolução de jogador roda na carreira de técnico (e vice-versa).
+  if (migrated.mode === 'manager') delete migrated.playerProfile;
+  if (migrated.mode === 'player') delete migrated.managerProfile;
   // Save de versão futura (build mais nova): preserva como veio, sem defaults.
   if (typeof version === 'number' && version > SAVE_VERSION) {
     return migrated;
