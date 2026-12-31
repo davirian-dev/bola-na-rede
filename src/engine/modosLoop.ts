@@ -76,22 +76,23 @@ export function arenaCareerReward(input: {
   const none: ArenaCareerReward = { money: 0, morale: 0, boardConfidence: 0, fanApproval: 0, countedForCap: false };
   if (input.result !== 'win') return none;
   const paid = input.rewardsThisWeek < 3;
+  if (!paid) return none;
   const streakBonus = input.winStreak >= 3 ? 2 : 0;
   if (input.mode === 'player') {
     return {
-      money: paid ? 2500 : 0,
-      morale: (paid ? 10 : 3) + streakBonus,
+      money: 2500,
+      morale: 10 + streakBonus,
       boardConfidence: 0,
       fanApproval: 0,
-      countedForCap: paid,
+      countedForCap: true,
     };
   }
   return {
-    money: paid ? 15000 : 0,
+    money: 15000,
     morale: 0,
-    boardConfidence: paid ? 2 : 0,
-    fanApproval: (paid ? 3 : 1) + streakBonus,
-    countedForCap: paid,
+    boardConfidence: 2,
+    fanApproval: 3 + streakBonus,
+    countedForCap: true,
   };
 }
 

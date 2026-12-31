@@ -5022,12 +5022,16 @@ export const useGameStore = create<GameStore>()(
         // (Arena não é caixa eletrônico nem farm de confiança).
         const sameRewardWeek = currentStats.rewardWeek === state.currentWeek && currentStats.rewardSeasonYear === state.seasonYear;
         const rewardsThisWeek = sameRewardWeek ? (currentStats.rewardsThisWeek || 0) : 0;
-        const careerReward = arenaCareerReward({
+        const hasActiveCareerProfile = state.mode === 'manager' ? Boolean(state.managerProfile) : Boolean(state.playerProfile);
+        const rawCareerReward = arenaCareerReward({
           result,
           mode: state.mode === 'manager' ? 'manager' : 'player',
           rewardsThisWeek,
           winStreak,
         });
+        const careerReward = hasActiveCareerProfile
+          ? rawCareerReward
+          : { money: 0, morale: 0, boardConfidence: 0, fanApproval: 0, countedForCap: false };
         const reward = careerReward.money;
         if (result === 'win' && state.mode === 'player' && state.playerProfile) {
           set({
