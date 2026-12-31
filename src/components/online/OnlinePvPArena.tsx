@@ -172,6 +172,11 @@ export function OnlinePvPArena() {
     trainingMessage: string;
   } | null>(null);
   const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const scheduleTimeout = (fn: () => void, ms: number) => {
+    const id = setTimeout(fn, ms);
+    timeoutsRef.current.push(id);
+    return id;
+  };
 
   useEffect(() => {
     return () => {
@@ -406,11 +411,12 @@ export function OnlinePvPArena() {
             <div className="pt-2">
               <button
                 type="button"
-                onClick={() => handleStartSearch('tactical')}
-                className="w-full py-3.5 px-6 rounded-2xl bg-secondary hover:bg-secondary/80 text-foreground font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 border border-border transition-transform active:scale-95 cursor-pointer"
+                disabled
+                aria-disabled="true"
+                className="w-full py-3.5 px-6 rounded-2xl bg-secondary/50 text-muted-foreground font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 border border-border opacity-70 cursor-not-allowed"
               >
                 <Users className="w-4 h-4" />
-                Desafiar elenco da CPU
+                Amistoso 11x11 (Em breve)
               </button>
             </div>
           </div>
@@ -541,6 +547,7 @@ export function OnlinePvPArena() {
               <ChibiCharacter action="chute" facing="goal" className="pointer-events-none absolute bottom-1 left-1 z-20 h-28 w-14 object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.55)]" label="Seu chibi de costas cobrando o pênalti" />
               <NSSPenaltyMinigame
               mode="match_clutch"
+              opponentOverall={currentOpponent.overall}
               matchInfo={{
                 minute: currentRound + 1,
                 oppClubName: currentOpponent.name,

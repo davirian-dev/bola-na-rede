@@ -8,7 +8,12 @@ export const FRAME_MS_60 = 1000 / 60;
 export const MAX_FRAME_MS = 50;
 
 export function frameDtScale(previousTimestamp: number | undefined, timestamp: number): number {
-  if (previousTimestamp === undefined || !Number.isFinite(previousTimestamp) || timestamp <= previousTimestamp) {
+  if (
+    previousTimestamp === undefined
+    || !Number.isFinite(previousTimestamp)
+    || !Number.isFinite(timestamp)
+    || timestamp <= previousTimestamp
+  ) {
     return 1;
   }
   const dtMs = Math.min(MAX_FRAME_MS, timestamp - previousTimestamp);

@@ -69,5 +69,7 @@ describe('Auditoria 2026-12-31 — Arena X1 & Minigames', () => {
     expect(arenaSrc).toContain('clearTimeout');
     expect(arenaSrc).not.toContain('+35 ELO');
     expect(arenaSrc).toContain("result === 'draw'");
+    expect(arenaSrc).toContain('opponentOverall={currentOpponent.overall}');
+    expect(arenaSrc).toContain('scheduleTimeout');
   });
 });
