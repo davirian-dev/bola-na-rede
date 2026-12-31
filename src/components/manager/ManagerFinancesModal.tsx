@@ -13,12 +13,10 @@ interface ManagerFinancesModalProps {
 
 export const ManagerFinancesModal: React.FC<ManagerFinancesModalProps> = ({ isOpen, onClose }) => {
   useModalDismiss(isOpen, onClose);
-  const {
-    clubs,
-    managerProfile,
-    upgradeClubFacility,
-    setStadiumTicketPrice,
-  } = useGameStore();
+  const clubs = useGameStore((s) => s.clubs);
+  const managerProfile = useGameStore((s) => s.managerProfile);
+  const upgradeClubFacility = useGameStore((s) => s.upgradeClubFacility);
+  const setStadiumTicketPrice = useGameStore((s) => s.setStadiumTicketPrice);
 
   const [activeTab, setActiveTab] = useState<'overview' | 'stadium' | 'facility' | 'board'>('overview');
   const [feedbackMsg, setFeedbackMsg] = useState<{ success: boolean; text: string } | null>(null);

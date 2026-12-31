@@ -16,14 +16,12 @@ interface ManagerTransferModalProps {
 
 export const ManagerTransferModal: React.FC<ManagerTransferModalProps> = ({ isOpen, onClose }) => {
   useModalDismiss(isOpen, onClose);
-  const {
-    clubs,
-    managerProfile,
-    buyPlayerForClub,
-    sellPlayerFromClub,
-    currentWeek,
-    signedFreeAgentIds,
-  } = useGameStore();
+  const clubs = useGameStore((s) => s.clubs);
+  const managerProfile = useGameStore((s) => s.managerProfile);
+  const buyPlayerForClub = useGameStore((s) => s.buyPlayerForClub);
+  const sellPlayerFromClub = useGameStore((s) => s.sellPlayerFromClub);
+  const currentWeek = useGameStore((s) => s.currentWeek);
+  const signedFreeAgentIds = useGameStore((s) => s.signedFreeAgentIds);
 
   const [activeTab, setActiveTab] = useState<'search' | 'scouts' | 'sales' | 'youth'>('search');
   const [filterPos, setFilterPos] = useState<string>('ALL');

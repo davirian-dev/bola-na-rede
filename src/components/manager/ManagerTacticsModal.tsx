@@ -77,14 +77,12 @@ const FORMATION_COORDINATES: Record<TacticalFormation, { role: Position; x: numb
 
 export const ManagerTacticsModal: React.FC<ManagerTacticsModalProps> = ({ isOpen, onClose }) => {
   useModalDismiss(isOpen, onClose);
-  const {
-    clubs,
-    managerProfile,
-    setManagerHighPressure,
-    setManagerPhilosophy,
-    autoSelectLineup,
-    setClubTacticalRoles,
-  } = useGameStore();
+  const clubs = useGameStore((s) => s.clubs);
+  const managerProfile = useGameStore((s) => s.managerProfile);
+  const setManagerHighPressure = useGameStore((s) => s.setManagerHighPressure);
+  const setManagerPhilosophy = useGameStore((s) => s.setManagerPhilosophy);
+  const autoSelectLineup = useGameStore((s) => s.autoSelectLineup);
+  const setClubTacticalRoles = useGameStore((s) => s.setClubTacticalRoles);
 
   const [openFaq, setOpenFaq] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<number | null>(null);

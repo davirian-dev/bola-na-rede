@@ -14,17 +14,15 @@ interface ManagerRosterModalProps {
 
 export const ManagerRosterModal: React.FC<ManagerRosterModalProps> = ({ isOpen, onClose }) => {
   useModalDismiss(isOpen, onClose);
-  const {
-    clubs,
-    managerProfile,
-    autoSelectLineup,
-    autoSelectReserves,
-    clearReservesSelection,
-    toggleReservePlayer,
-    promoteYouthPlayer,
-    demoteToYouthRoster,
-    scoutNewYouthTalent,
-  } = useGameStore();
+  const clubs = useGameStore((s) => s.clubs);
+  const managerProfile = useGameStore((s) => s.managerProfile);
+  const autoSelectLineup = useGameStore((s) => s.autoSelectLineup);
+  const autoSelectReserves = useGameStore((s) => s.autoSelectReserves);
+  const clearReservesSelection = useGameStore((s) => s.clearReservesSelection);
+  const toggleReservePlayer = useGameStore((s) => s.toggleReservePlayer);
+  const promoteYouthPlayer = useGameStore((s) => s.promoteYouthPlayer);
+  const demoteToYouthRoster = useGameStore((s) => s.demoteToYouthRoster);
+  const scoutNewYouthTalent = useGameStore((s) => s.scoutNewYouthTalent);
 
   const [activeTab, setActiveTab] = useState<'pro' | 'youth'>('pro');
   const [filterPos, setFilterPos] = useState<string>('ALL');

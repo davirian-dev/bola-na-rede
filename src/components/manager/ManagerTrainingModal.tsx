@@ -14,11 +14,9 @@ interface ManagerTrainingModalProps {
 
 export const ManagerTrainingModal: React.FC<ManagerTrainingModalProps> = ({ isOpen, onClose }) => {
   useModalDismiss(isOpen, onClose);
-  const {
-    clubs,
-    managerProfile,
-    setPlayerIndividualTrainingFocus,
-  } = useGameStore();
+  const clubs = useGameStore((s) => s.clubs);
+  const managerProfile = useGameStore((s) => s.managerProfile);
+  const setPlayerIndividualTrainingFocus = useGameStore((s) => s.setPlayerIndividualTrainingFocus);
 
   const [faqOpen, setFaqOpen] = useState<boolean>(true);
 

@@ -124,9 +124,7 @@ export const TacticalBoardMinigame: React.FC<TacticalBoardMinigameProps> = ({
   onCompleted,
 }) => {
   useModalDismiss(isOpen, onClose);
-  const { updateManagerTacticalFamiliarity } = useGameStore() as {
-    updateManagerTacticalFamiliarity?: (bonus: number) => void;
-  };
+  const updateManagerTacticalFamiliarity = useGameStore((s) => s.updateManagerTacticalFamiliarity);
   const balance = useMinigameBalance({
     division: divisionOverride,
     opponentOverall,

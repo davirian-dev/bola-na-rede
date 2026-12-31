@@ -55,9 +55,7 @@ export const ManagerSpeechMinigame: React.FC<ManagerSpeechMinigameProps> = ({
   onCompleted,
 }) => {
   useModalDismiss(isOpen, onClose);
-  const { updateManagerMorale } = useGameStore() as {
-    updateManagerMorale?: (gain: number) => void;
-  };
+  const updateManagerMorale = useGameStore((s) => s.updateManagerMorale);
   const balance = useMinigameBalance({
     division: divisionOverride,
     opponentOverall,

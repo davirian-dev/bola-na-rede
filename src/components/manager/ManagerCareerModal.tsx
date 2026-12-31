@@ -14,12 +14,10 @@ interface ManagerCareerModalProps {
 
 export const ManagerCareerModal: React.FC<ManagerCareerModalProps> = ({ isOpen, onClose }) => {
   useModalDismiss(isOpen, onClose);
-  const {
-    clubs,
-    managerProfile,
-    trophies,
-    seasonYear,
-  } = useGameStore();
+  const clubs = useGameStore((s) => s.clubs);
+  const managerProfile = useGameStore((s) => s.managerProfile);
+  const trophies = useGameStore((s) => s.trophies);
+  const seasonYear = useGameStore((s) => s.seasonYear);
 
   const [activeTab, setActiveTab] = useState<'seasons' | 'matches'>('seasons');
 

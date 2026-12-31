@@ -1,9 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import Link from 'next/link';
 import { useGameStore } from '@/store/gameStore';
 import { calculateCareerScore } from '@/engine/scoringEngine';
+import type { GameState } from '@/types/game';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
@@ -24,10 +25,14 @@ import {
 } from 'lucide-react';
 
 export default function PontuacaoPage() {
-  const state = useGameStore();
-  const careerScore = calculateCareerScore(state);
-  const playerProfile = state.playerProfile;
-  const managerProfile = state.managerProfile;
+  const mode = useGameStore((s) => s.mode);
+  const playerProfile = useGameStore((s) => s.playerProfile);
+  const managerProfile = useGameStore((s) => s.managerProfile);
+  const trophies = useGameStore((s) => s.trophies);
+  const careerScore = useMemo(
+    () => calculateCareerScore({ mode, playerProfile, managerProfile, trophies } as GameState),
+    [mode, playerProfile, managerProfile, trophies]
+  );
   const currentActorName = playerProfile?.name || managerProfile?.name || 'Seu Personagem';
 
   return (
