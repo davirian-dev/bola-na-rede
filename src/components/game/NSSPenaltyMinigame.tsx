@@ -76,7 +76,12 @@ export function NSSPenaltyMinigame({
 
   // Referências físicas (declaradas antes dos effects)
   // Watchdog: rAF/física travada não congela o lance.
-  useShotWatchdog(shotResult === 'shooting', () => { setShotResult('out'); setFeedbackText('Pra fora! Lance encerrado.'); });
+  useShotWatchdog(shotResult === 'shooting', () => {
+    gameStateRef.current.inPlay = false;
+    setShotResult('out');
+    setFeedbackText('Pra fora! Lance encerrado.');
+    onMiss?.();
+  });
 
   const gameStateRef = useRef({
     ball: { 
@@ -840,7 +845,7 @@ export function NSSPenaltyMinigame({
           {feedbackText}
         </p>
 
-        {shotResult !== 'idle' && shotResult !== 'aiming' && shotResult !== 'shooting' && (
+        {mode !== 'match_clutch' && shotResult !== 'idle' && shotResult !== 'aiming' && shotResult !== 'shooting' && (
           <button
             type="button"
             onClick={resetBall}

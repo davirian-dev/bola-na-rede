@@ -171,6 +171,14 @@ export function OnlinePvPArena() {
     fanApproval: number;
     trainingMessage: string;
   } | null>(null);
+  const timeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  useEffect(() => {
+    return () => {
+      timeoutsRef.current.forEach((id) => clearTimeout(id));
+      timeoutsRef.current = [];
+    };
+  }, []);
 
   // Dados do usuário
   const userActorName = mode === 'player' 
@@ -347,7 +355,7 @@ export function OnlinePvPArena() {
                 </span>
                 <span className="text-xs font-black text-amber-400 flex items-center gap-1">
                   <Trophy className="w-3.5 h-3.5" />
-                  +35 ELO por Vitória
+                  Até +32 ELO por Vitória
                 </span>
               </div>
 
@@ -637,6 +645,8 @@ export function OnlinePvPArena() {
             <p className="text-xs text-muted-foreground">
               {matchResultData.result === 'win' 
                 ? `Você superou ${currentOpponent.name} com maestria nas cobranças decisivas!`
+                : matchResultData.result === 'draw'
+                ? `Duelo equilibrado! Tudo igual contra ${currentOpponent.name} nas penalidades.`
                 : `Foi por pouco! ${currentOpponent.name} levou a melhor nos pênaltis.`}
             </p>
           </div>
@@ -645,7 +655,7 @@ export function OnlinePvPArena() {
           <div className="p-4 rounded-2xl bg-secondary/60 border border-border grid grid-cols-2 gap-3 text-left">
             <div>
               <span className="text-[10px] text-muted-foreground uppercase font-black block">Pontos de ELO</span>
-              <span className={`font-mono font-black text-base sm:text-lg ${matchResultData.eloChange > 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              <span className={`font-mono font-black text-base sm:text-lg ${matchResultData.eloChange > 0 ? 'text-emerald-400' : matchResultData.eloChange < 0 ? 'text-rose-400' : 'text-muted-foreground'}`}>
                 {matchResultData.eloChange > 0 ? `+${matchResultData.eloChange}` : matchResultData.eloChange} Pts
               </span>
               <span className="text-[10px] text-muted-foreground block">Novo ELO: {matchResultData.newElo}</span>

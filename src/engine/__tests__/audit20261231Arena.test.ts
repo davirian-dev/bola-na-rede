@@ -59,4 +59,15 @@ describe('Auditoria 2026-12-31 — Arena X1 & Minigames', () => {
     expect(src).toContain('shotTimeoutEvent');
     expect(src).toContain('lastOffsideState');
   });
+
+  it('NSSPenaltyMinigame e OnlinePvPArena corrigem watchdog, re-cobrança em clutch, cleanup de timers e copy de empate/ELO', () => {
+    const penSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/game/NSSPenaltyMinigame.tsx'), 'utf8');
+    expect(penSrc).toMatch(/useShotWatchdog\([\s\S]*?inPlay\s*=\s*false[\s\S]*?onMiss\?\.\(\)/);
+    expect(penSrc).toContain("mode !== 'match_clutch'");
+
+    const arenaSrc = fs.readFileSync(path.resolve(process.cwd(), 'src/components/online/OnlinePvPArena.tsx'), 'utf8');
+    expect(arenaSrc).toContain('clearTimeout');
+    expect(arenaSrc).not.toContain('+35 ELO');
+    expect(arenaSrc).toContain("result === 'draw'");
+  });
 });
