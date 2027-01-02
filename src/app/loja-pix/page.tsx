@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { salesChannel, salesContactUrl } from '@/lib/whatsappSales';
+import { salesChannel, salesContactHref } from '@/lib/whatsappSales';
 import { PRICING, PRO_MONTHLY_LABEL, PRO_LIFETIME_LABEL, formatBRL, MANUAL_DELIVERY_DEADLINE } from '@/lib/pricing';
 import { AppHeader } from '@/components/layout/AppHeader';
 import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
@@ -75,7 +75,7 @@ const PACKAGES: ShopPackage[] = [
 ];
 
 function whatsappOrderUrl(pkg: ShopPackage): string {
-  return salesContactUrl(
+  return salesContactHref(
     `Olá! Quero comprar o ${pkg.name} (${pkg.price}) no Bola na Rede: Carreira. ` +
       'Me passa a chave Pix e como envio o comprovante? Sei que a entrega é manual, após a confirmação do pagamento.',
   );

@@ -1,14 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { ArrowLeft, ShieldCheck, Scale, FileText } from 'lucide-react';
-import { salesChannel, salesContactUrl } from '@/lib/whatsappSales';
+import { salesChannel, salesContactHref } from '@/lib/whatsappSales';
 
 // Canal oficial único: o mesmo da Loja Pix e do Suporte (salesChannel).
 // Hoje é e-mail; se o número de vendas for configurado, vira WhatsApp
 // em todas as páginas ao mesmo tempo.
 const CHANNEL_LABEL = salesChannel() === 'whatsapp' ? 'WhatsApp' : 'e-mail';
-const SUPPORT_URL = salesContactUrl('Olá! Preciso de suporte no Bola na Rede: Carreira. Meu caso é: ');
-const REFUND_URL = salesContactUrl(
+const SUPPORT_URL = salesContactHref('Olá! Preciso de suporte no Bola na Rede: Carreira. Meu caso é: ');
+const REFUND_URL = salesContactHref(
   'Olá! Quero pedir reembolso/arrependimento (7 dias) de uma compra no Bola na Rede: Carreira. O item e a data da compra são: ',
 );
 

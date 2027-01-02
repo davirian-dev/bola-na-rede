@@ -7,7 +7,7 @@ import { DesktopSidebar } from '@/components/layout/DesktopSidebar';
 import { MobileBottomNav } from '@/components/layout/MobileBottomNav';
 import { GuestBanner } from '@/components/layout/GuestBanner';
 import { BugReportButton } from '@/components/layout/BugReportButton';
-import { salesChannel, salesContactUrl } from '@/lib/whatsappSales';
+import { salesChannel, salesContactHref } from '@/lib/whatsappSales';
 import { 
   HelpCircle, 
   MessageSquare, 
@@ -25,10 +25,10 @@ import {
 // vendas for configurado — aí loja, suporte e termos viram juntos.
 const CHANNEL = salesChannel();
 const CHANNEL_LABEL = CHANNEL === 'whatsapp' ? 'WhatsApp' : 'e-mail';
-const SUPPORT_URL = salesContactUrl(
+const SUPPORT_URL = salesContactHref(
   'Olá! Preciso de suporte no Bola na Rede: Carreira. Meu caso é: ',
 );
-const REFUND_URL = salesContactUrl(
+const REFUND_URL = salesContactHref(
   'Olá! Quero pedir reembolso/arrependimento (7 dias) de uma compra no Bola na Rede: Carreira. O item e a data da compra são: ',
 );
 

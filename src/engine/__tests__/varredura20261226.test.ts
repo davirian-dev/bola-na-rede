@@ -47,7 +47,8 @@ describe('varredura 26/12 — loja honesta', () => {
     expect(loja).toContain('PRO Vitalício (pagamento único)');
     expect(loja).toContain('price: PRO_LIFETIME_LABEL');
     // O pedido sai pelo mesmo salesContactUrl dos outros pacotes.
-    expect(loja).toContain('salesContactUrl(');
+    // 02/01/2027: a loja passou a usar salesContactHref (mesmo canal, com fallback p/ /suporte sem destinatário).
+    expect(loja).toContain('salesContactHref(');
   });
 });
 

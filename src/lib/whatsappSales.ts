@@ -25,6 +25,23 @@ export function salesChannel(): 'whatsapp' | 'email' {
   return phone.length >= 12 ? 'whatsapp' : 'email';
 }
 
+/** Rota interna usada quando não há WhatsApp nem e-mail de vendas configurado. */
+export const SALES_UNAVAILABLE_HREF = '/suporte';
+
+/** Verdadeiro quando existe WhatsApp (>= 12 dígitos) ou e-mail Pix válido. */
+export function isSalesContactConfigured(fallbackEmail?: string): boolean {
+  return salesChannel() === 'whatsapp' || EMAIL_RE.test(salesPixEmail(fallbackEmail));
+}
+
+/**
+ * Link seguro para botões de pedido/suporte: igual a salesContactUrl, mas
+ * sem canal configurado devolve a página de Suporte em vez de
+ * "mailto:?subject=..." sem destinatário (auditoria 02/01/2027).
+ */
+export function salesContactHref(message: string, fallbackEmail?: string): string {
+  if (!isSalesContactConfigured(fallbackEmail)) return SALES_UNAVAILABLE_HREF;
+  return salesContactUrl(message, fallbackEmail);
+}
 export function salesContactUrl(message: string, fallbackEmail?: string): string {
   const phone = (process.env.NEXT_PUBLIC_WHATSAPP_VENDAS || '').replace(/\D/g, '');
   if (phone.length >= 12) {
