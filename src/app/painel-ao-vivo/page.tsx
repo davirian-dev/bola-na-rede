@@ -8,11 +8,9 @@ import { PRESENCE_CHANNEL } from '@/components/layout/PresenceHeartbeat';
 const SITES = [
   ['Bola na Rede', 'bolanarede.davirian.live'],
   ['Portal FutGamer', 'davirian.live'],
-  ['Loja / FutStore', 'loja.davirian.live'],
   ['Rian Bot', 'bot.davirian.live'],
   ['Tech', 'tech.davirian.live'],
   ['Família em Foco', 'familia.davirian.live'],
-  ['Acervo VIP', 'vip.davirian.live'],
 ] as const;
 
 export default function PainelAoVivo() {
