@@ -29,7 +29,8 @@ describe('Auditoria 2026-12-31 — Performance Celular Fraco', () => {
     expect(lazySrc).toContain('if (cached) return;');
 
     const chibiSrc = fs.readFileSync(path.resolve(process.cwd(), 'public/chibi3d/app.js'), 'utf8');
-    expect(chibiSrc).toContain('if (glbFaceMesh.visible && typeof drawGlbFace === "function")');
+    // 02/01/2027: a guarda antiga lia glbFaceMesh.visible antes de glbFaceMesh existir; agora exige a guarda contra undefined.
+    expect(chibiSrc).toContain('if (typeof glbFaceMesh !== "undefined" && glbFaceMesh && glbFaceMesh.visible && typeof drawGlbFace === "function")');
     expect(chibiSrc).toContain('pagehide');
   });
 });

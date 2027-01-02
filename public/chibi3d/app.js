@@ -1506,7 +1506,7 @@
     return new THREE.Color(want.r * 1.04, want.g * 0.84, want.b * 0.60);
   }
   function applyGlbColors() {
-    if (glbFaceMesh.visible && typeof drawGlbFace === "function") drawGlbFace();
+    if (typeof glbFaceMesh !== "undefined" && glbFaceMesh && glbFaceMesh.visible && typeof drawGlbFace === "function") drawGlbFace();
     if (skinUniform) skinUniform.value.copy(skinFactor());
     if (typeof skinOverlayMat !== "undefined" && skinOverlayMat)
       skinOverlayMat.color.set(shade(state.skin, 0.68));
