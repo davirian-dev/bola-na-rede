@@ -26,7 +26,12 @@ export interface CoachImpact {
   defense: number;
 }
 
-const ATTACK_STYLE = /press[aã]o|posse|ofensiv|(?<!contra-)ataque|protagonismo|associativo|vertical/i;
+const ATTACK_STYLE_BASE = /press[aã]o|posse|ofensiv|protagonismo|associativo|vertical/i;
+// Sem lookbehind negativo: Safari/iOS < 16.4 não interpreta e derruba o chunk.
+// Mesmo efeito: 'ataque' conta só quando não vem logo depois de 'contra-'.
+const ATTACK_STYLE = {
+  test: (style: string) => ATTACK_STYLE_BASE.test(style) || /ataque/i.test(style.replace(/contra-ataque/gi, '')),
+};
 const DEFENSE_STYLE = /defes|solidez|compact|contra-ataque|organiza|pragmat|equil[ií]brio/i;
 
 /** Assinatura do técnico em 3 níveis, igual jogador: I Craque · II Estrela · III Lenda. */
