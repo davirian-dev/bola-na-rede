@@ -42,7 +42,13 @@ export function StatusScreen({ variant, eyebrow, title, message, children }: Sta
         <p className="text-[11px] font-black uppercase tracking-[0.2em] text-amber-400">
           {eyebrow}
         </p>
-        <h1 className="font-display text-3xl font-black text-foreground">{title}</h1>
+        {/* Loading e fallback (Suspense) e convive no HTML inicial com o h1 da
+            pagina: titulo como <p> evita 2 h1. Erro/404 sao a pagina: h1. */}
+        {variant === 'loading' ? (
+          <p className="font-display text-3xl font-black text-foreground">{title}</p>
+        ) : (
+          <h1 className="font-display text-3xl font-black text-foreground">{title}</h1>
+        )}
         <p className="text-sm leading-relaxed text-muted-foreground">{message}</p>
 
         {variant === 'loading' && (
