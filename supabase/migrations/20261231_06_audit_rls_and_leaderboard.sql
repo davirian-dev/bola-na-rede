@@ -2,6 +2,7 @@
 -- submit_leaderboard compatível com multi-slots e entitlement avaliado no servidor.
 
 drop policy if exists "Perfis públicos para leitura" on public.profiles;
+drop policy if exists "Usuário lê apenas próprio perfil" on public.profiles;
 create policy "Usuário lê apenas próprio perfil"
   on public.profiles for select
   using (auth.uid() = id);

@@ -14,6 +14,7 @@ Colar e rodar **um arquivo por vez, nesta ordem**, parando se der erro:
 3. `supabase/migrations/20261221_03_profiles_plan_lock.sql`
 4. `supabase/migrations/20261221_04_pro_expiracao_slots.sql`
 5. `supabase/migrations/20261224_05_gate_final_rls_pro.sql`
+6. `supabase/migrations/20261231_06_audit_rls_and_leaderboard.sql`
 
 Se algum já rodou antes, rodar de novo não quebra (idempotentes; a 01
 apara ranking absurdo e duplicata de save, como diz o cabeçalho dela).
